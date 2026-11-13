@@ -9,8 +9,8 @@ export type UserTransaction = Parameters<Parameters<Database["transaction"]>[0]>
 /**
  * Satu-satunya jalan untuk membaca atau menulis data pengguna.
  *
- * Membuka transaksi, menyetel `app.user_id` (dibaca oleh aturan Row Level Security
- * di ./schema.ts), lalu menjalankan `fn`. Koneksi dibuat dan ditutup per panggilan
+ * Membuka transaksi, berpindah ke peran `app_user`, menyetel `app.user_id` (dibaca oleh
+ * aturan Row Level Security di ./schema.ts), lalu menjalankan `fn`. Koneksi dibuat dan ditutup per panggilan
  * karena Workers tidak boleh memakai ulang soket antar-permintaan.
  */
 export async function withUser<T>(
@@ -23,6 +23,8 @@ export async function withUser<T>(
   try {
     const db = drizzle(pool, { schema });
     return await db.transaction(async (tx) => {
+      // Peran koneksi adalah pemilik database dan melewati RLS; `app_user` tidak.
+      await tx.execute(sql`set local role app_user`);
       await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
       return fn(tx);
     });

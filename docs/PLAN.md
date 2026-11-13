@@ -87,10 +87,13 @@ transkripsi di Workers AI, batas paket gratis Neon, R2, Workers, dan Workflows, 
 pemakaian data Workers AI untuk pelatihan model, kecocokan Better Auth dengan Workers dan Neon, serta
 fitur Next.js yang belum didukung vinext.
 
-**Hak akses dengan Neon.** Aplikasi terhubung ke database dengan satu peran non-pemilik. Setiap permintaan
-berjalan dalam transaksi yang lebih dulu menyetel identitas pengguna (`set_config('app.user_id', ...)`), dan
-aturan Row Level Security membaca nilai itu. Semua kueri wajib lewat satu pembungkus di `src/lib/db/` yang
-melakukan penyetelan ini, sehingga tidak ada kueri yang berjalan tanpa identitas.
+**Hak akses dengan Neon.** Peran pemilik database Neon (`neondb_owner`) melewati Row Level Security, jadi
+aplikasi tidak pernah menjalankan kueri pengguna sebagai peran itu. Migrasi membuat peran `app_user` yang
+tidak bisa login dan tidak bisa melewati RLS. Setiap permintaan berjalan dalam transaksi yang lebih dulu
+berpindah ke `app_user` (`set local role`) dan menyetel identitas pengguna (`set_config('app.user_id', ...)`),
+dan aturan RLS membaca nilai itu. Semua kueri wajib lewat pembungkus `withUser` di `src/lib/db/`. Terbukti
+dengan tes terhadap Neon sungguhan (`npm run test:db`). Penguatan sebelum dibuka ke pengguna luar: koneksi
+aplikasi memakai peran login tersendiri yang bukan pemilik, sehingga tidak ada jalan kembali ke peran pemilik.
 
 ## 5. Model data
 
@@ -427,8 +430,9 @@ src/
     auth/               pemeriksaan sesi dan peran
 db/
   migrations/           skema dan aturan Row Level Security
-  tests/                tes hak akses
-tests/                  unit (Vitest) dan e2e (Playwright)
+tests/
+  db/                   tes hak akses terhadap Neon (npm run test:db)
+  e2e/                  alur utama di browser (Playwright)
 evals/                  set uji tetap dan skrip penilaian summary
 docs/                   PLAN.md, hasil uji teknis, RELEASE_REPORT.md
 ```
