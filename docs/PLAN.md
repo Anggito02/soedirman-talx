@@ -1,0 +1,417 @@
+# Rencana Pengembangan — Record to Summary
+
+Dokumen acuan untuk seluruh pengembangan. Dibuat 13 November 2026. Status: perencanaan selesai, belum ada kode.
+
+Aturan pakai dokumen ini: setiap fase dikerjakan berurutan, dan sebuah fase baru boleh dimulai setelah
+"Selesai jika" fase sebelumnya terpenuhi dan `release-gate` memberi vonis GO. Kalau ada keputusan yang
+berubah di tengah jalan, ubah dokumen ini dulu, baru kodenya.
+
+---
+
+## 1. Tujuan produk
+
+Aplikasi web untuk merekam sesi (pembelajaran, interview, rapat), yang setelah rekaman dihentikan otomatis
+menghasilkan:
+
+1. transkrip dengan cap waktu,
+2. summary berlapis yang mudah dipahami,
+3. peta pengetahuan (konsep dan hubungannya),
+
+lalu menggabungkan banyak rekaman ke dalam **brain** per topik, menyarankan keterhubungan antar-rekaman,
+dan menyesuaikan hasilnya dengan **Main Brain** tiap pengguna.
+
+Ukuran keberhasilan utama: **summary yang benar, lengkap, dan mudah dipahami.** Semua keputusan teknis
+di bawah tunduk pada ukuran ini.
+
+## 2. Keputusan yang sudah terkunci
+
+| Hal | Keputusan |
+|---|---|
+| Bentuk produk | Web app dulu. Aplikasi HP native dan hardware ditunda sampai ada bukti kebutuhan. |
+| Pengguna awal | Tim internal, tetapi akun dan workspace dibangun sejak awal. |
+| Jenis brain | Main Brain (1 per pengguna), Private Brain (banyak, per topik), Collective Brain (banyak, dipakai bersama). |
+| Penyedia AI | Cloudflare Workers AI sebagai pilihan utama (ada jatah gratis harian), dan bisa diganti tanpa merombak kode. |
+| Hosting | Cloudflare (Workers). Vercel tidak dipakai. |
+| Database | Neon (Postgres). |
+| Bahasa | Indonesia sebagai bahasa utama. Betawi, Sunda, Jawa, Madura, dan bahasa daerah lain didukung sebisanya. Summary selalu dalam bahasa Indonesia. |
+| Sesi panjang | Diproses bertingkat (potong, ekstrak per bagian, gabung), tidak diringkas sekaligus. |
+| Contoh rekaman | Belum ada. Uji bahasa daerah dilakukan setelah alur bahasa Indonesia berjalan. |
+
+## 3. Pengguna dan skenario utama
+
+- **Perekam:** membuka aplikasi di HP atau laptop, memilih brain tujuan dan jenis sesi, menekan rekam,
+  lalu berhenti. Beberapa menit kemudian summary dan peta tersedia.
+- **Pembaca:** membuka summary, membaca intinya dalam 30 detik, lalu mengklik poin untuk mendengar bagian
+  aslinya di rekaman.
+- **Pengelola brain:** menggabungkan beberapa rekaman dalam satu brain, menerima atau menolak saran
+  koneksi, dan mengundang anggota ke collective brain.
+
+## 4. Teknologi
+
+Versi tidak dikunci di sini. Pakai versi stabil terbaru saat Fase 0 dan catat di `package.json`.
+
+| Lapisan | Pilihan | Alasan |
+|---|---|---|
+| Framework | Next.js (App Router) + TypeScript mode strict | Satu kode untuk tampilan dan server, ekosistem besar |
+| Tampilan | Tailwind CSS + shadcn/ui | Cepat, konsisten, mudah diatur untuk HP |
+| Hosting | Cloudflare Workers lewat adapter OpenNext (`@opennextjs/cloudflare`) | Keputusan pengguna. Adapter ini yang dirujuk dokumentasi Cloudflare untuk Next.js |
+| Database | Neon (Postgres + pgvector + Row Level Security), diakses dengan driver `@neondatabase/serverless` dan Drizzle ORM | Keputusan pengguna. Ada paket gratis, hak akses tetap dijaga di tingkat database |
+| Login | Better Auth, data pengguna disimpan di Neon | Neon tidak menyediakan login seperti Supabase, jadi perlu pustaka tersendiri yang berjalan di Workers |
+| Penyimpanan audio | Cloudflare R2, unggah langsung dari browser lewat tautan bertanda tangan | Satu platform dengan hosting, tanpa biaya keluar data |
+| Pekerjaan latar belakang | Cloudflare Workflows (ditambah Queues bila perlu) | Pemrosesan rekaman 3 jam melampaui batas waktu satu permintaan, jadi butuh alur bertahap yang bisa diulang per langkah |
+| Peta pengetahuan | React Flow (concept map) dan markmap (mind map) | Dua tampilan dari data yang sama |
+| Validasi data | Zod | Keluaran AI wajib divalidasi sebelum disimpan |
+| Tes | Vitest (unit), Playwright (alur utama di browser) | |
+| Transkripsi (awal) | Workers AI: `@cf/openai/whisper-large-v3-turbo`, dibandingkan dengan Deepgram `nova-3` di Workers AI | Sekitar $0,0005 per menit audio menurut halaman harga Cloudflare |
+| Ekstraksi per segmen | Workers AI: model teks murah, kandidat `gpt-oss-20b` atau `qwen3-30b` | Volume besar |
+| Summary akhir | Workers AI: kandidat `gpt-oss-120b` dan `gemma-sea-lion-v4-27b-it` (dibuat untuk bahasa Asia Tenggara) | Mutu tulisan bahasa Indonesia menentukan nilai produk. Dipilih lewat uji di Fase 0 |
+| Embedding | Workers AI: `@cf/baai/bge-m3` (multibahasa) | Untuk saran koneksi dan penyatuan konsep |
+
+**Kelayakan Workers AI (dicek 13 November 2026 dari dokumentasi Cloudflare).** Layak untuk keempat kebutuhan:
+transkripsi, ekstraksi, summary, dan embedding semuanya tersedia. Jatah gratis 10.000 Neuron per hari,
+kira-kira setara 3,5 jam transkripsi Whisper per hari bila dipakai untuk itu saja. Di atas jatah itu $0,011
+per 1.000 Neuron. Yang belum terbukti: mutu summary bahasa Indonesia dari model terbuka di Workers AI.
+Kalau hasil uji Fase 0 tidak lulus rubrik bagian 9, hanya tahap summary akhir yang dipindah ke penyedia
+lain lewat lapisan penyedia AI; tahap lain tetap di Workers AI.
+
+**Lapisan penyedia AI.** Semua panggilan AI lewat empat antarmuka di `src/lib/ai/`: `Transcriber`,
+`Extractor`, `Summarizer`, `Embedder`. Kode lain tidak boleh memanggil SDK penyedia secara langsung.
+Penyedia dipilih lewat variabel lingkungan, sehingga pindah dari paket gratis ke berbayar hanya mengubah
+konfigurasi.
+
+Catatan yang wajib dicek di Fase 0 (belum diverifikasi): batas ukuran dan durasi audio per panggilan
+transkripsi di Workers AI, batas paket gratis Neon, R2, Workers, dan Workflows, kebijakan Cloudflare soal
+pemakaian data Workers AI untuk pelatihan model, kecocokan Better Auth dengan Workers dan Neon, serta
+fitur Next.js yang tidak didukung adapter OpenNext.
+
+**Hak akses dengan Neon.** Aplikasi terhubung ke database dengan satu peran non-pemilik. Setiap permintaan
+berjalan dalam transaksi yang lebih dulu menyetel identitas pengguna (`set_config('app.user_id', ...)`), dan
+aturan Row Level Security membaca nilai itu. Semua kueri wajib lewat satu pembungkus di `src/lib/db/` yang
+melakukan penyetelan ini, sehingga tidak ada kueri yang berjalan tanpa identitas.
+
+## 5. Model data
+
+Semua tabel memakai `id uuid`, `created_at`, `updated_at`. Nama akhir boleh disesuaikan saat migrasi pertama.
+
+**Akun dan tim**
+
+- `profiles` — data pengguna (terhubung ke tabel pengguna Better Auth): nama, bahasa tampilan.
+- `workspaces` — tim. Tim internal adalah workspace pertama.
+- `workspace_members` — pengguna, workspace, peran (`admin`, `member`).
+
+**Brain**
+
+- `brains` — `type` (`main`, `private`, `collective`), `owner_id`, `workspace_id`, `name`, `topic`,
+  `description`, `context_summary` (ringkasan isi brain yang dipakai sebagai konteks AI), `summary_prefs`.
+  Batasan: tepat satu brain `main` per pengguna, dibuat otomatis saat mendaftar.
+- `brain_members` — hanya untuk `collective`: pengguna, peran (`owner`, `editor`, `viewer`).
+- `glossary_terms` — kamus istilah per brain: istilah, ejaan lain, arti, bahasa.
+
+**Rekaman**
+
+- `recordings` — `owner_id`, `title`, `session_type` (`learning`, `interview`, `meeting`, `other`),
+  `language_hint`, `duration_ms`, `status`, `error`.
+- `recording_chunks` — potongan audio: urutan, lokasi di storage, `start_ms`, `end_ms`, status transkripsi.
+- `brain_recordings` — rekaman mana ada di brain mana, ditambahkan oleh siapa. Satu rekaman boleh di banyak brain.
+
+**Hasil pemrosesan yang netral (tidak bergantung brain, dibuat sekali per rekaman)**
+
+- `transcript_segments` — `recording_id`, `start_ms`, `end_ms`, `speaker`, `text`, `confidence`,
+  `is_uncertain`, `edited_text`, `edited_by`.
+- `topic_segments` — pembagian transkrip per topik: judul, rentang waktu.
+- `extractions` — satu baris per topik: JSON berisi poin kunci, konsep, hubungan, kutipan, tindak lanjut,
+  masing-masing dengan rujukan ke `transcript_segments`.
+
+**Hasil pemrosesan per brain (bergantung konteks brain)**
+
+- `summaries` — `recording_id` (kosong untuk summary tingkat brain), `brain_id`, `layers` (JSON lima lapis),
+  `version`, `quality_score`, `model`.
+- `concepts` — `brain_id`, `name`, `definition`, `aliases`, `embedding`.
+- `relations` — `brain_id`, konsep asal, konsep tujuan, `label` (misalnya "menyebabkan", "bagian dari").
+- `evidence` — menautkan konsep, hubungan, atau poin summary ke `transcript_segments` sumbernya.
+
+**Koneksi, umpan balik, dan operasional**
+
+- `link_suggestions` — dua hal yang disarankan terhubung, skor, alasan, status (`pending`, `accepted`, `rejected`).
+- `feedback` — penilaian dan suntingan pengguna atas summary.
+- `pipeline_runs` — status tiap tahap pemrosesan per rekaman, untuk mengulang tahap yang gagal.
+- `usage_log` — pemakaian AI per panggilan (penyedia, model, satuan, perkiraan biaya) untuk memantau biaya.
+
+**Prinsip pemisahan netral dan per brain.** Transkrip dan ekstraksi dibuat tanpa konteks pribadi siapa pun,
+jadi aman dibagikan. Penyesuaian dengan Main Brain atau konteks collective brain hanya terjadi saat menyusun
+summary dan peta untuk brain tertentu. Dengan begitu menambahkan satu rekaman ke brain lain cukup mengulang
+tahap terakhir, dan pengetahuan pribadi tidak bocor ke brain bersama.
+
+## 6. Aturan hak akses
+
+Dijaga oleh Row Level Security di database, tidak hanya di tampilan. Setiap aturan punya tes otomatis.
+
+1. Rekaman, transkrip, dan ekstraksi hanya terlihat oleh pemilik rekaman dan oleh anggota collective brain
+   tempat rekaman itu ditambahkan.
+2. Main Brain dan Private Brain hanya terlihat oleh pemiliknya, termasuk dari admin workspace.
+3. Collective Brain terlihat oleh anggotanya sesuai peran: `viewer` membaca, `editor` menambah rekaman dan
+   menyunting, `owner` mengelola anggota dan menghapus.
+4. Hanya pemilik rekaman yang boleh menambahkan rekamannya ke sebuah brain.
+5. Mengeluarkan rekaman dari collective brain menghapus summary, konsep, dan bukti rekaman itu di brain tersebut.
+6. Saran koneksi hanya dihitung dari data yang boleh diakses pengguna yang melihatnya.
+7. Summary di collective brain disusun dari konteks collective brain, tidak pernah dari Main Brain perorangan.
+8. File audio di storage hanya bisa diambil lewat tautan bertanda tangan berumur pendek.
+
+## 7. Perekaman sesi panjang
+
+- **Potongan mandiri.** Perekam browser dimulai ulang tiap sekitar 5 menit sehingga tiap potongan adalah
+  file utuh yang bisa diputar sendiri. Perekam berikutnya dimulai sekitar 2 detik sebelum yang lama
+  dihentikan, supaya tidak ada kata yang hilang di sambungan.
+- **Unggah sambil merekam.** Tiap potongan langsung diunggah. Kalau koneksi putus, potongan disimpan di
+  penyimpanan lokal browser (IndexedDB) dan diunggah ulang saat koneksi kembali.
+- **Layar tetap menyala.** Memakai Wake Lock API, ditambah peringatan jelas agar tab tidak ditutup.
+  Di iPhone perekaman bisa berhenti saat layar terkunci, jadi tersedia jalur kedua di bawah.
+- **Unggah file.** Pengguna bisa merekam dengan aplikasi perekam bawaan HP lalu mengunggah filenya.
+  Cara memotong file besar yang diunggah (di browser atau di server) diputuskan lewat uji teknis di Fase 0.
+- **Format.** Opus atau AAC mono bitrate rendah. Satu jam rekaman kira-kira 15 MB.
+
+## 8. Alur pemrosesan
+
+Dijalankan sebagai alur bertahap di Cloudflare Workflows. Tiap tahap menyimpan hasilnya dan aman diulang.
+
+| # | Tahap | Masukan | Keluaran | Catatan |
+|---|---|---|---|---|
+| 1 | Transkripsi | Potongan audio + kamus istilah brain | `transcript_segments` | Paralel per potongan. Bagian tumpang-tindih di sambungan dibuang. |
+| 2 | Koreksi | Transkrip mentah + kamus istilah | Transkrip terkoreksi, bagian ragu ditandai | AI hanya boleh memperbaiki salah dengar, tidak menambah isi. |
+| 3 | Segmentasi topik | Transkrip | `topic_segments` | Dipotong di pergantian topik. Segmen terlalu panjang dipecah lagi. |
+| 4 | Ekstraksi | Satu segmen topik + ringkasan berjalan | `extractions` (JSON tervalidasi) | Model murah. Setiap butir wajib merujuk segmen transkrip. |
+| 5 | Penggabungan | Semua ekstraksi + konsep yang sudah ada di brain | `concepts`, `relations`, `evidence` | Konsep sama dengan nama berbeda disatukan (kemiripan embedding, lalu dikonfirmasi AI). |
+| 6 | Summary | Hasil gabungan + konteks brain + preferensi pengguna | `summaries` lima lapis | Model lebih kuat. |
+| 7 | Pemeriksaan mutu | Summary + ekstraksi | Skor dan daftar masalah | Gagal berarti ditulis ulang, maksimal dua kali, lalu ditandai untuk ditinjau. |
+| 8 | Pembaruan brain | Summary baru | `context_summary` brain diperbarui, summary tingkat brain disusun ulang | |
+| 9 | Saran koneksi | Konsep dan embedding rekaman baru | `link_suggestions` | Lihat bagian 11. |
+
+Status rekaman yang dilihat pengguna: mengunggah → mentranskripsi → menyusun summary → selesai, atau gagal
+dengan tombol "coba lagi" yang melanjutkan dari tahap yang gagal.
+
+Menambahkan rekaman yang sudah diproses ke brain lain hanya menjalankan tahap 5 sampai 9.
+
+## 9. Standar summary dan peta pengetahuan
+
+### Lima lapis summary
+
+1. **Inti** — 3 sampai 5 kalimat: sesi ini tentang apa dan apa kesimpulannya.
+2. **Poin kunci** — 5 sampai 9 butir, satu gagasan utuh per butir.
+3. **Rincian per topik** — penjelasan tiap topik dengan tautan ke menit rekaman.
+4. **Peta pengetahuan** — konsep dan hubungan berlabel.
+5. **Tindak lanjut** — keputusan, tugas, dan pertanyaan yang belum terjawab.
+
+### Aturan penulisan (masuk ke instruksi AI)
+
+- Bahasa Indonesia sehari-hari, kalimat pendek, satu gagasan per kalimat.
+- Istilah teknis dan kata daerah dijelaskan saat pertama muncul.
+- Hal yang sudah tercatat dikuasai pengguna di Main Brain tidak dijelaskan ulang.
+- Tidak ada isi yang tidak ada di rekaman. Setiap butir punya rujukan cap waktu.
+- Bagian yang transkripnya ragu disebut ragu, tidak ditebak.
+
+### Format per jenis sesi
+
+| Jenis sesi | Teknik | Susunan tambahan |
+|---|---|---|
+| Pembelajaran | Concept map (Novak), mind map hierarkis, catatan Cornell | Pertanyaan uji diri, hubungan dengan konsep yang sudah dikenal |
+| Interview | Analisis tematik, affinity mapping (kutipan → kode → tema) | Kutipan asli per tema, pemisahan pembicara, perbedaan pendapat antar-narasumber |
+| Rapat | Keputusan dan tindak lanjut | Siapa mengerjakan apa, tenggat, hal yang belum diputuskan |
+
+Lintas rekaman memakai catatan atomik ala Zettelkasten: satu konsep satu catatan, saling ditautkan.
+
+### Rubrik pemeriksaan mutu (tahap 7)
+
+| Kriteria | Pertanyaan pemeriksa | Lulus jika |
+|---|---|---|
+| Sesuai sumber | Apakah tiap butir didukung transkrip yang dirujuk? | Tidak ada butir tanpa dukungan |
+| Lengkap | Apakah semua topik di `topic_segments` terwakili? | Tidak ada topik utama yang hilang |
+| Mudah dipahami | Apakah bisa dipahami tanpa mendengar rekaman? | Skor minimal 4 dari 5 |
+| Ringkas | Apakah ada pengulangan atau basa-basi? | Lapis inti maksimal 5 kalimat |
+
+### Set uji tetap
+
+Mulai Fase 1, kumpulkan 5 sampai 10 rekaman nyata dari tim dengan summary yang dinilai manusia. Setiap
+perubahan model atau instruksi dijalankan pada set ini dan dibandingkan sebelum dipakai.
+
+## 10. Bahasa daerah
+
+- Transkrip menyimpan teks asli. Summary selalu bahasa Indonesia, kutipan tetap dalam bahasa aslinya dengan terjemahan.
+- Bagian dengan keyakinan rendah ditandai di transkrip dan di summary. Pengguna bisa mengklik, mendengar, dan mengoreksi.
+- Koreksi pengguna otomatis menambah kamus istilah brain dan dipakai sebagai petunjuk transkripsi berikutnya.
+- Uji di Fase 4 dengan rekaman 3 sampai 5 menit dari anggota tim penutur Betawi, Sunda, Jawa, dan Madura,
+  ditambah dataset publik jika ada. Hasil uji menentukan tiga kemungkinan per bahasa: otomatis penuh,
+  otomatis dengan koreksi manual, atau hanya audio dengan catatan manual.
+
+## 11. Saran koneksi
+
+1. Tiap konsep dan tiap summary rekaman punya embedding.
+2. Saat rekaman baru selesai, cari konsep dan rekaman paling mirip di semua brain yang boleh diakses pengguna.
+3. Kandidat di atas ambang kemiripan diperiksa AI: benar terkait atau hanya mirip kata. AI menulis alasan satu kalimat.
+4. Saran muncul sebagai kartu: "Rekaman ini membahas X yang juga ada di brain Y. Hubungkan?" dengan pilihan terima atau tolak.
+5. Penolakan disimpan supaya saran yang sama tidak muncul lagi.
+
+## 12. Keamanan dan privasi
+
+- Hak akses dijaga Row Level Security (bagian 6) dengan tes otomatis untuk setiap aturan.
+- Kunci API hanya di server, tidak pernah dikirim ke browser, dan tidak pernah di-commit.
+- Transkrip adalah data tidak tepercaya: instruksi AI memisahkan tegas antara perintah sistem dan isi
+  transkrip, dan keluaran AI divalidasi dengan Zod sebelum disimpan atau ditampilkan.
+- Teks dari AI dan dari pengguna ditampilkan sebagai teks biasa, tidak sebagai HTML.
+- Unggahan dibatasi jenis dan ukurannya. Pemrosesan dibatasi per pengguna per hari untuk menahan biaya.
+- Rekaman interview asli tidak boleh diproses sebelum kebijakan data penyedia AI dipastikan (Fase 0): data tidak boleh dipakai untuk pelatihan model.
+  Sampai itu dipastikan, pakai rekaman contoh saja.
+- Persetujuan narasumber: aplikasi menampilkan pengingat sebelum merekam interview.
+- Hapus rekaman berarti menghapus audio, transkrip, ekstraksi, dan semua turunannya di semua brain.
+
+## 13. Perkiraan biaya
+
+Harga Workers AI diambil dari halaman harga Cloudflare pada 13 November 2026. Angka lain masih perkiraan
+dari ingatan dan wajib diverifikasi di Fase 0. Kurs kasar Rp16.500 per dolar.
+
+| Pos | Tahap testing | Setelah melewati jatah gratis |
+|---|---|---|
+| Transkripsi (Whisper di Workers AI) | Gratis dalam jatah 10.000 Neuron per hari | $0,0005 per menit, sekitar Rp500 per jam rekaman |
+| Ekstraksi, summary, pemeriksaan mutu, embedding | Berbagi jatah gratis yang sama | Hitungan kasar di bawah Rp2.000 per jam rekaman, tergantung model |
+| Workers, Workflows, R2 | Gratis dalam batas paket gratis | Paket Workers Paid sekitar $5 per bulan (perlu dicek) |
+| Database Neon | Gratis dalam batas paket gratis | Mulai sekitar belasan dolar per bulan (perlu dicek) |
+| Domain (opsional) | — | Sekitar Rp200.000 per tahun |
+
+Jatah gratis harian dipakai bersama oleh semua tahap AI. Satu rekaman 1 jam menghabiskan sekitar 2.800
+Neuron untuk transkripsi saja, jadi untuk testing tim beberapa rekaman per hari masih muat, tetapi pemakaian
+rutin seluruh tim kemungkinan butuh paket Workers Paid.
+
+Tabel `usage_log` mencatat pemakaian nyata sejak Fase 1, sehingga perkiraan ini diganti angka sebenarnya.
+
+## 14. Tahapan pengembangan
+
+Lama tiap fase adalah perkiraan untuk satu orang yang dibantu Claude.
+
+### Fase 0 — Fondasi dan uji teknis (sekitar 1 minggu)
+
+- Buat proyek Next.js dengan adapter OpenNext, Tailwind, shadcn/ui, Neon + Drizzle, R2, Workflows, skrip `check` (tipe, lint, tes), dan deploy pertama ke Cloudflare Workers.
+- Login email (Better Auth) dan pembuatan workspace serta Main Brain otomatis.
+- Uji teknis 4: summary bahasa Indonesia dari dua atau tiga model Workers AI pada transkrip yang sama, dinilai dengan rubrik bagian 9.
+- Uji teknis 1: rekam 30 menit di HP Android dan iPhone dengan potongan 5 menit, pastikan tidak ada kata hilang.
+- Uji teknis 2: bandingkan Whisper dan nova-3 di Workers AI pada satu rekaman bahasa Indonesia.
+- Uji teknis 3: cara memotong file audio besar yang diunggah.
+- Verifikasi kuota, harga, dan kebijakan data semua penyedia. Perbarui bagian 4 dan 13.
+
+**Selesai jika:** bisa login, empat uji teknis punya hasil tertulis di `docs/`, dan penyedia AI awal sudah dipilih.
+
+### Fase 1 — MVP satu rekaman (sekitar 2–3 minggu)
+
+- Rekam dan unggah dengan potongan, penyangga lokal, dan unggah ulang.
+- Alur pemrosesan tahap 1 sampai 7 untuk satu rekaman dalam Main Brain.
+- Halaman rekaman: summary lima lapis, transkrip, pemutar audio, klik poin untuk lompat ke menitnya.
+- Concept map sederhana.
+- Status pemrosesan dan tombol coba lagi.
+- `usage_log` dan set uji tetap pertama.
+
+**Selesai jika:** rekaman bahasa Indonesia 60 menit menghasilkan summary yang lulus rubrik dan dinilai
+"berguna" oleh minimal tiga anggota tim, dan rekaman 3 jam selesai diproses tanpa campur tangan.
+
+### Fase 2 — Brain per topik (sekitar 2 minggu)
+
+- Buat, ubah, hapus Private Brain. Tambah dan keluarkan rekaman.
+- Tahap 5 lintas rekaman, tahap 8, summary dan peta tingkat brain.
+- Main Brain: profil pengetahuan, preferensi summary, pemakaian sebagai konteks.
+- Kamus istilah per brain dan koreksi transkrip.
+- Umpan balik summary.
+
+**Selesai jika:** brain berisi lima rekaman punya satu summary dan satu peta gabungan yang konsisten, dan
+menambah rekaman keenam memperbaruinya tanpa memproses ulang audio.
+
+### Fase 3 — Collective Brain dan saran koneksi (sekitar 2 minggu)
+
+- Collective Brain, undangan anggota, tiga peran.
+- Semua aturan hak akses di bagian 6 beserta tesnya.
+- Saran koneksi (bagian 11).
+- Pencarian di dalam brain.
+
+**Selesai jika:** tes hak akses lulus untuk kedelapan aturan, dua pengguna bisa bekerja di satu collective
+brain tanpa melihat data pribadi satu sama lain, dan saran koneksi dinilai relevan pada set uji.
+
+### Fase 4 — Mutu dan bahasa daerah (sekitar 1–2 minggu)
+
+- Uji bahasa daerah dan keputusan per bahasa (bagian 10).
+- Format summary per jenis sesi, mind map, pemisahan pembicara untuk interview.
+- Penyempurnaan instruksi AI berdasarkan umpan balik dan set uji.
+- Pastikan kebijakan data penyedia AI sudah aman, dan aktifkan paket Workers Paid bila jatah gratis tidak cukup, sebelum memproses rekaman asli yang sensitif.
+
+**Selesai jika:** tiap bahasa daerah punya status tertulis, dan skor rubrik rata-rata set uji naik dibanding Fase 1.
+
+### Fase 5 — Pemakaian di HP (dijadwalkan setelah Fase 4)
+
+- Bisa dipasang ke layar utama HP (PWA) dan tampilan yang nyaman di layar kecil.
+- Keputusan: perlu aplikasi native untuk perekaman latar belakang atau tidak, berdasarkan keluhan nyata tim.
+
+## 15. Struktur folder
+
+```
+src/
+  app/                  halaman dan rute API (Next.js App Router)
+    (auth)/             login, daftar
+    (app)/              brain, rekaman, pengaturan
+    api/                unggah, pemicu alur pemrosesan
+  components/           komponen tampilan (ui/, recorder/, summary/, graph/)
+  lib/
+    ai/                 antarmuka dan penyedia AI, instruksi (prompts/), skema Zod
+    pipeline/           langkah Cloudflare Workflows per tahap
+    db/                 skema Drizzle, pembungkus kueri beridentitas, kueri
+    audio/              perekaman, pemotongan, penyangga lokal
+    auth/               pemeriksaan sesi dan peran
+db/
+  migrations/           skema dan aturan Row Level Security
+  tests/                tes hak akses
+tests/                  unit (Vitest) dan e2e (Playwright)
+evals/                  set uji tetap dan skrip penilaian summary
+docs/                   PLAN.md, hasil uji teknis, RELEASE_REPORT.md
+```
+
+## 16. Cara kerja selama pengembangan
+
+Perlengkapan yang sudah terpasang di proyek ini:
+
+| Perlengkapan | Kapan dipakai |
+|---|---|
+| `graphify` | Sebelum menjawab pertanyaan tentang kode. Jalankan `graphify update .` setelah mengubah kode. Peta pertama dibuat setelah Fase 0 menghasilkan kode. |
+| `release-gate` | Di akhir setiap fase dan sebelum push ke branch utama atau deploy. Hasilnya di `docs/RELEASE_REPORT.md`. |
+| 7 agent review di `.claude/agents/` | Dipanggil oleh `release-gate`, atau sendiri-sendiri setelah perubahan besar (misalnya `database-reviewer` setelah migrasi). |
+| `/code-review`, `/security-review`, `/simplify` (bawaan) | Setelah tiap fitur selesai, sebelum commit. |
+
+Plugin yang disarankan dan dipasang oleh pengguna lewat kartu di aplikasi: `frontend-design` (mutu tampilan),
+`Security Guidance` (peringatan keamanan saat menulis kode), `Cloudflare` (Workers, Next.js di Cloudflare, wrangler), dan `neon` (Postgres Neon, termasuk Neon Auth).
+
+Aturan kerja:
+
+1. Satu fitur satu branch. Commit kecil dengan pesan yang menjelaskan alasannya.
+2. Perubahan skema selalu lewat file migrasi, dan setiap tabel baru langsung diberi aturan hak akses beserta tesnya.
+3. Setiap instruksi AI disimpan sebagai file bernomor versi di `src/lib/ai/prompts/`. Mengubahnya wajib menjalankan set uji.
+4. Keluaran AI selalu divalidasi skema. Yang gagal validasi diulang, tidak disimpan.
+5. Tidak ada rahasia di kode atau commit. Contoh variabel ada di `.env.example`.
+6. Fase tidak ditutup sebelum "Selesai jika" terpenuhi dan `release-gate` memberi GO.
+
+## 17. Risiko
+
+| Risiko | Dampak | Penanganan |
+|---|---|---|
+| Transkripsi bahasa daerah buruk | Summary salah untuk sesi berbahasa daerah | Penanda ragu, koreksi manual, kamus istilah, status per bahasa di Fase 4 |
+| Perekaman di HP terputus saat layar terkunci | Rekaman hilang sebagian | Potongan 5 menit yang langsung diunggah, Wake Lock, jalur unggah file |
+| Jatah gratis Workers AI habis atau berubah | Pemrosesan berhenti | Lapisan penyedia yang bisa diganti, `usage_log`, batas harian, paket Workers Paid |
+| Mutu summary bahasa Indonesia dari model Workers AI kurang | Nilai utama produk tidak tercapai | Uji teknis 4 di Fase 0, tahap summary akhir bisa dipindah ke penyedia lain |
+| Fitur Next.js tidak didukung adapter OpenNext di Workers | Pengerjaan ulang | Deploy ke Cloudflare sejak hari pertama Fase 0, tidak ditunda ke akhir |
+| Summary mengarang isi | Pengguna kehilangan kepercayaan | Rujukan cap waktu wajib, pemeriksaan mutu, butir tanpa sumber dibuang |
+| Data pribadi bocor antar-pengguna | Pelanggaran kepercayaan tim | Row Level Security dengan tes, pemisahan hasil netral dan per brain |
+| Peta pengetahuan berantakan saat brain membesar | Sulit dibaca | Penyatuan konsep, batas jumlah konsep yang ditampilkan, tampilan bertingkat |
+| Data sensitif masuk ke penyedia sebelum kebijakannya dipastikan | Rekaman dipakai melatih model | Larangan di bagian 12, verifikasi kebijakan di Fase 0 |
+
+## 18. Keputusan yang masih terbuka
+
+Diputuskan paling lambat pada fase yang disebut.
+
+0. Login: Better Auth atau Neon Auth — Fase 0, pilih yang paling mulus di Workers.
+1. Model transkripsi dan model summary di Workers AI, atau penyedia lain untuk summary akhir — Fase 0, dari hasil uji teknis.
+2. Cara memotong file unggahan besar — Fase 0.
+3. Nama produk dan domain — sebelum Fase 3.
+4. Pemisahan pembicara otomatis atau penandaan manual — Fase 4.
+5. Aplikasi native atau cukup PWA — Fase 5.

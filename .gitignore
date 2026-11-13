@@ -1,0 +1,7 @@
+# project-kit:base:start
+# Rahasia & hasil generate
+.env
+.env.*
+!.env.example
+graphify-out/
+# project-kit:base:end
