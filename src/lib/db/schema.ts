@@ -1,5 +1,16 @@
 import { sql } from "drizzle-orm";
-import { pgEnum, pgPolicy, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  check,
+  index,
+  pgEnum,
+  pgPolicy,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 /**
  * Skema Fase 0: akun, workspace, dan brain (docs/PLAN.md bagian 5).
@@ -7,13 +18,23 @@ import { pgEnum, pgPolicy, pgTable, primaryKey, text, timestamp, uniqueIndex, uu
  *
  * Hak akses dijaga Row Level Security. Identitas pengguna dibaca dari
  * `app.user_id`, yang disetel per transaksi oleh `withUser` di ./client.ts.
+ *
+ * Tabel baru TIDAK otomatis bisa diakses aplikasi: migrasinya harus memberi
+ * GRANT ke `app_user` dan mengaktifkan RLS (dijaga tes di tests/db/rls.test.ts).
+ *
+ * `is_workspace_member` dan `is_workspace_admin` adalah fungsi SECURITY DEFINER dari
+ * migrasi 0002. Kebijakan memakainya, bukan subquery langsung ke workspace_members,
+ * supaya kebijakan antar-tabel tidak saling memanggil tanpa henti.
  */
 
 const currentUser = sql`current_setting('app.user_id', true)`;
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
 };
 
 /** `id` berupa teks karena mengikuti id pengguna dari pustaka login. */
@@ -34,13 +55,23 @@ export const workspaces = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     name: text("name").notNull(),
+    /** Pembuat boleh melihat workspace sebelum dirinya tercatat sebagai anggota. */
+    createdBy: text("created_by").notNull().references(() => profiles.id, { onDelete: "cascade" }),
     ...timestamps,
   },
-  () => [
+  (t) => [
+    index("workspaces_created_by_idx").on(t.createdBy),
     pgPolicy("workspaces_member_read", {
       for: "select",
-      using: sql`exists (select 1 from workspace_members m where m.workspace_id = workspaces.id and m.user_id = ${currentUser})`,
+      using: sql`created_by = ${currentUser} or is_workspace_member(id)`,
     }),
+    pgPolicy("workspaces_create", { for: "insert", withCheck: sql`created_by = ${currentUser}` }),
+    pgPolicy("workspaces_admin_update", {
+      for: "update",
+      using: sql`is_workspace_admin(id)`,
+      withCheck: sql`is_workspace_admin(id)`,
+    }),
+    pgPolicy("workspaces_admin_delete", { for: "delete", using: sql`is_workspace_admin(id)` }),
   ],
 ).enableRLS();
 
@@ -56,8 +87,24 @@ export const workspaceMembers = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.workspaceId, t.userId] }),
-    // Hanya baris milik sendiri: kebijakan yang membaca tabel ini lagi akan berulang tanpa henti.
-    pgPolicy("workspace_members_self_read", { for: "select", using: sql`user_id = ${currentUser}` }),
+    index("workspace_members_user_id_idx").on(t.userId),
+    // Anggota melihat rekan satu workspace.
+    pgPolicy("workspace_members_self_read", { for: "select", using: sql`is_workspace_member(workspace_id)` }),
+    // Pembuat workspace mendaftarkan dirinya sebagai admin pertama; setelah itu admin yang menambah anggota.
+    pgPolicy("workspace_members_add", {
+      for: "insert",
+      withCheck: sql`is_workspace_admin(workspace_id) or (user_id = ${currentUser} and role = 'admin' and exists (select 1 from workspaces w where w.id = workspace_members.workspace_id and w.created_by = ${currentUser}))`,
+    }),
+    pgPolicy("workspace_members_admin_update", {
+      for: "update",
+      using: sql`is_workspace_admin(workspace_id)`,
+      withCheck: sql`is_workspace_admin(workspace_id)`,
+    }),
+    // Admin mengeluarkan anggota; anggota boleh keluar sendiri.
+    pgPolicy("workspace_members_remove", {
+      for: "delete",
+      using: sql`is_workspace_admin(workspace_id) or user_id = ${currentUser}`,
+    }),
   ],
 ).enableRLS();
 
@@ -80,12 +127,17 @@ export const brains = pgTable(
   (t) => [
     // Tepat satu Main Brain per pengguna.
     uniqueIndex("brains_one_main_per_owner").on(t.ownerId).where(sql`type = 'main'`),
+    index("brains_owner_id_idx").on(t.ownerId),
+    index("brains_workspace_id_idx").on(t.workspaceId),
+    // Hanya collective brain yang terikat workspace; Main dan Private Brain tidak.
+    check("brains_collective_has_workspace", sql`(type = 'collective') = (workspace_id is not null)`),
     // Aturan 2 di docs/PLAN.md bagian 6: Main dan Private Brain hanya untuk pemiliknya.
-    // Akses anggota collective brain ditambahkan di Fase 3 bersama tabel brain_members.
+    // Brain hanya boleh ditempelkan ke workspace yang pemiliknya ikuti.
+    // Akses baca anggota collective brain ditambahkan di Fase 3 bersama tabel brain_members.
     pgPolicy("brains_owner", {
       for: "all",
       using: sql`owner_id = ${currentUser}`,
-      withCheck: sql`owner_id = ${currentUser}`,
+      withCheck: sql`owner_id = ${currentUser} and (workspace_id is null or is_workspace_member(workspace_id))`,
     }),
   ],
 ).enableRLS();

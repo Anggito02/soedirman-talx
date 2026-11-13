@@ -83,3 +83,21 @@ Satu temuan LOW dari react-reviewer tidak dimasukkan: nama `soedirman-talx` di r
 2. Sebelum alur pemrosesan Fase 1 dibuat: MEDIUM 1 sampai 4 di lapisan AI, bersama LOW 7 sampai 9.
 3. Sebelum dibuka ke pengguna luar: LOW 1 (peran login tersendiri untuk aplikasi).
 4. Uji pembaruan `vite` bersama vinext untuk menutup kerentanan audit.
+
+## Tindak lanjut 13 November 2026 (setelah vonis)
+
+Diperbaiki atas persetujuan pemilik proyek. Tahap 1 diulang dan lulus (17 tes unit, 18 tes hak akses terhadap
+Neon, build). Review paralel tahap 2 belum diulang atas perbaikan ini.
+
+| Temuan | Status |
+|---|---|
+| MEDIUM 1 sampai 4 (lapisan AI) | Diperbaiki: balasan tanpa segmen ditolak, segmen dan embedding divalidasi, `AiProviderError` dengan penanda coba-ulang dan batas waktu |
+| MEDIUM 5 (kebijakan tulis workspace) | Diperbaiki: pembuat workspace menjadi admin pertama, admin mengelola anggota, anggota melihat rekan |
+| MEDIUM 6 (`workspace_id` pada brain) | Diperbaiki: syarat keanggotaan pada kebijakan dan CHECK jenis brain |
+| MEDIUM 7 (hak tulis tabel baru) | Diperbaiki: hak otomatis dicabut, ditambah tes bahwa semua tabel mengaktifkan RLS |
+| LOW 2, 3, 4, 5, 6, 8, 9 | Diperbaiki |
+| LOW 1 (peran login tersendiri) | Belum, dijadwalkan sebelum dibuka ke pengguna luar |
+| LOW 7 (lint berbasis tipe) | Belum |
+| LOW 10 (warna tetap di `globals.css`, format font) | Belum |
+| Kerentanan audit di `vite` | Belum |
+

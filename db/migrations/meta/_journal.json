@@ -15,6 +15,20 @@
       "when": 1794584172095,
       "tag": "0001_app_role",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794585695499,
+      "tag": "0002_access_functions",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794585714750,
+      "tag": "0003_workspace_access",
+      "breakpoints": true
     }
   ]
 }

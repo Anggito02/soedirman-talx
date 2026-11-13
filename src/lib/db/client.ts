@@ -29,6 +29,7 @@ export async function withUser<T>(
       return fn(tx);
     });
   } finally {
-    await pool.end();
+    // Galat saat menutup koneksi tidak boleh menimpa hasil atau galat asli transaksi.
+    await pool.end().catch(() => {});
   }
 }
