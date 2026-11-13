@@ -4,10 +4,10 @@ import type { Embedder, SummarizeInput, Summarizer, TranscribeInput, Transcriber
 /**
  * Penyedia Cloudflare Workers AI.
  *
- * Bentuk masukan dan keluaran tiap model di bawah mengikuti dokumentasi Workers AI,
- * tetapi belum dijalankan terhadap layanan sungguhan. Uji teknis 2 dan 4 (docs/PLAN.md
- * bagian 14) yang membuktikannya; keluaran selalu divalidasi Zod sehingga perbedaan
- * bentuk muncul sebagai galat yang jelas, bukan data rusak.
+ * Summary dan embedding sudah dijalankan terhadap layanan sungguhan. Transkripsi belum:
+ * bentuknya mengikuti dokumentasi dan dibuktikan di uji teknis 2 (docs/PLAN.md bagian 14).
+ * Keluaran selalu divalidasi Zod sehingga perbedaan bentuk muncul sebagai galat yang
+ * jelas, bukan data rusak.
  */
 
 /** Bagian binding `AI` yang kita pakai. */
@@ -25,7 +25,14 @@ const whisperOutputSchema = z.object({
   segments: z.array(z.object({ start: z.number(), end: z.number(), text: z.string() })).default([]),
 });
 
-const textOutputSchema = z.object({ response: z.string() });
+/** Model teks Workers AI membalas dalam bentuk chat completion (terbukti 13 Nov 2026). */
+const textOutputSchema = z.object({
+  choices: z.array(z.object({ message: z.object({ content: z.string().min(1) }) })).min(1),
+});
+
+export function mapTextOutput(output: unknown): string {
+  return textOutputSchema.parse(output).choices[0].message.content.trim();
+}
 
 const embeddingOutputSchema = z.object({ data: z.array(z.array(z.number())) });
 
@@ -69,7 +76,7 @@ export class WorkersAiSummarizer implements Summarizer {
         { role: "user", content: input.prompt },
       ],
     });
-    return textOutputSchema.parse(output).response;
+    return mapTextOutput(output);
   }
 }
 

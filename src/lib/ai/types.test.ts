@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extractionSchema } from "./types";
-import { mapWhisperSegments } from "./workers-ai";
+import { mapTextOutput, mapWhisperSegments } from "./workers-ai";
 
 const empty = { keyPoints: [], concepts: [], relations: [], quotes: [], followUps: [] };
 
@@ -41,5 +41,18 @@ describe("mapWhisperSegments", () => {
 
   it("menolak keluaran yang bentuknya salah", () => {
     expect(() => mapWhisperSegments({ segments: [{ start: "0", end: 1, text: "x" }] })).toThrow();
+  });
+});
+
+describe("mapTextOutput", () => {
+  it("mengambil isi balasan dari bentuk chat completion", () => {
+    const text = mapTextOutput({ choices: [{ message: { role: "assistant", content: "Ringkasan.
+" } }] });
+    expect(text).toBe("Ringkasan.");
+  });
+
+  it("menolak balasan kosong", () => {
+    expect(() => mapTextOutput({ choices: [] })).toThrow();
+    expect(() => mapTextOutput({ response: "bentuk lama" })).toThrow();
   });
 });

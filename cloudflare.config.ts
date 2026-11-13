@@ -15,7 +15,7 @@ export default defineConfig({
       ASSETS: bindings.assets(),
       IMAGES: bindings.images(),
       // Workers AI: transkripsi, ekstraksi, summary, embedding.
-      AI: bindings.ai(),
+      AI: bindings.ai({ dev: { remote: true } }),
       // Potongan audio rekaman.
       AUDIO: bindings.r2({ name: "record-to-summary-audio" }),
       // Connection string Neon, diisi lewat secret (lihat .env.example).
