@@ -41,6 +41,9 @@ di bawah tunduk pada ukuran ini.
 
 - **Perekam:** membuka aplikasi di HP atau laptop, memilih brain tujuan dan jenis sesi, menekan rekam,
   lalu berhenti. Beberapa menit kemudian summary dan peta tersedia.
+- **Pengunggah:** sudah punya file rekaman (dari perekam HP, alat perekam, Zoom, atau WhatsApp), memilih
+  satu atau beberapa file, memilih brain tujuan dan jenis sesi, lalu mengunggah. Hasilnya sama persis dengan
+  rekaman langsung.
 - **Pembaca:** membuka summary, membaca intinya dalam 30 detik, lalu mengklik poin untuk mendengar bagian
   aslinya di rekaman.
 - **Pengelola brain:** menggabungkan beberapa rekaman dalam satu brain, menerima atau menolak saran
@@ -111,6 +114,8 @@ Semua tabel memakai `id uuid`, `created_at`, `updated_at`. Nama akhir boleh dise
 
 - `recordings` — `owner_id`, `title`, `session_type` (`learning`, `interview`, `meeting`, `other`),
   `language_hint`, `duration_ms`, `status`, `error`.
+  Tambahan untuk unggahan: `source` (`recorded`, `uploaded`), `original_filename`, `recorded_at` (tanggal sesi
+  sebenarnya, boleh berbeda dari tanggal unggah), `file_hash` (untuk mendeteksi file yang sama diunggah dua kali).
 - `recording_chunks` — potongan audio: urutan, lokasi di storage, `start_ms`, `end_ms`, status transkripsi.
 - `brain_recordings` — rekaman mana ada di brain mana, ditambahkan oleh siapa. Satu rekaman boleh di banyak brain.
 
@@ -166,9 +171,62 @@ Dijaga oleh Row Level Security di database, tidak hanya di tampilan. Setiap atur
   penyimpanan lokal browser (IndexedDB) dan diunggah ulang saat koneksi kembali.
 - **Layar tetap menyala.** Memakai Wake Lock API, ditambah peringatan jelas agar tab tidak ditutup.
   Di iPhone perekaman bisa berhenti saat layar terkunci, jadi tersedia jalur kedua di bawah.
-- **Unggah file.** Pengguna bisa merekam dengan aplikasi perekam bawaan HP lalu mengunggah filenya.
-  Cara memotong file besar yang diunggah (di browser atau di server) diputuskan lewat uji teknis di Fase 0.
-- **Format.** Opus atau AAC mono bitrate rendah. Satu jam rekaman kira-kira 15 MB.
+- **Unggah file.** Jalur kedua yang setara dengan rekam langsung, dirinci di bagian 7a.
+- **Format rekam langsung.** Opus atau AAC mono bitrate rendah. Satu jam rekaman kira-kira 15 MB.
+
+### 7a. Unggah rekaman yang sudah ada
+
+Fitur inti sejak Fase 1, setara dengan rekam langsung. Ini juga jalur utama untuk iPhone, untuk rekaman
+lama, dan untuk rekaman dari aplikasi lain.
+
+**Yang bisa dilakukan pengguna**
+
+- Memilih file dari perangkat atau menyeretnya ke halaman. Di HP, tombolnya membuka pemilih file bawaan.
+- Mengunggah beberapa file sekaligus. Pilihannya: tiap file jadi rekaman terpisah, atau digabung berurutan
+  jadi satu rekaman (untuk alat perekam yang memecah sesi panjang jadi beberapa file).
+- Mengisi judul, jenis sesi, bahasa, brain tujuan, dan tanggal sesi sebenarnya. Tanggal diisi otomatis dari
+  data file bila ada.
+- Melihat kemajuan unggah per file, menjeda, dan melanjutkan. Unggahan yang terputus dilanjutkan dari bagian
+  terakhir yang berhasil, tidak dari awal.
+- Menutup halaman setelah unggahan selesai. Pemrosesan berjalan di latar belakang.
+
+**Format dan batas**
+
+| Hal | Ketentuan awal |
+|---|---|
+| Format audio | MP3, M4A/AAC, WAV, OGG/Opus, WebM, FLAC, AMR (catatan suara HP lama) |
+| Format video | MP4, MOV, WebM. Hanya suaranya yang dipakai, gambarnya dibuang |
+| Ukuran maksimal per file | 500 MB |
+| Durasi maksimal per rekaman | 4 jam |
+| Jumlah file per unggahan | 10 |
+
+Angka batas adalah titik awal dan dikunci setelah uji teknis 3. Batas ditampilkan di layar sebelum pengguna
+memilih file, dan file yang melampauinya ditolak sebelum diunggah dengan pesan yang menyebut alasannya.
+
+**Cara kerja**
+
+1. Browser meminta izin unggah ke server. Server memeriksa login, kuota harian, ukuran, dan jenis file, lalu
+   memberi tautan unggah bertanda tangan berumur pendek.
+2. File diunggah langsung dari browser ke R2 dalam beberapa bagian (multipart), tidak melewati Worker.
+   Dengan begitu batas ukuran permintaan Worker tidak berlaku dan unggahan bisa dilanjutkan.
+3. Setelah selesai, server memeriksa isi file sebenarnya (bukan hanya ekstensinya) dan menghitung `file_hash`.
+   Kalau pengguna pernah mengunggah file yang sama, aplikasi bertanya dulu sebelum memproses ulang.
+4. File diubah menjadi potongan sekitar 5 menit dalam format yang sama dengan rekam langsung, dipotong di
+   jeda bicara dengan tumpang-tindih 2 detik, lalu dicatat di `recording_chunks`.
+5. Dari sini alurnya sama dengan rekam langsung: tahap 1 sampai 9 di bagian 8.
+
+Langkah 4 adalah bagian tersulit, karena Worker tidak bisa menjalankan alat pengubah audio biasa. Uji teknis
+3 memilih salah satu: mengubah dan memotong di browser sebelum unggah (lebih murah, tetapi berat untuk HP dan
+file besar), atau di server memakai Cloudflare Containers (lebih andal, ada biaya). File asli tetap disimpan
+sampai potongannya terbukti lengkap, lalu dihapus untuk menghemat penyimpanan.
+
+**Kegagalan yang ditangani**
+
+- File rusak atau tanpa suara: ditolak dengan pesan jelas, tidak masuk antrean pemrosesan.
+- Koneksi putus saat unggah: dilanjutkan otomatis, dan bagian yang terunggah tetapi tidak pernah diselesaikan
+  dibersihkan otomatis setelah 24 jam.
+- Kualitas suara buruk (bising, terlalu pelan): tetap diproses, tetapi rekaman diberi peringatan bahwa
+  transkripnya mungkin kurang akurat.
 
 ## 8. Alur pemrosesan
 
@@ -257,7 +315,9 @@ perubahan model atau instruksi dijalankan pada set ini dan dibandingkan sebelum 
 - Transkrip adalah data tidak tepercaya: instruksi AI memisahkan tegas antara perintah sistem dan isi
   transkrip, dan keluaran AI divalidasi dengan Zod sebelum disimpan atau ditampilkan.
 - Teks dari AI dan dari pengguna ditampilkan sebagai teks biasa, tidak sebagai HTML.
-- Unggahan dibatasi jenis dan ukurannya. Pemrosesan dibatasi per pengguna per hari untuk menahan biaya.
+- Unggahan dibatasi jenis, ukuran, durasi, dan jumlahnya (bagian 7a). Jenis file diperiksa dari isinya, nama
+  file dari pengguna tidak pernah dipakai sebagai lokasi penyimpanan, dan tautan unggah hanya berlaku untuk
+  satu file milik satu pengguna. Pemrosesan dibatasi per pengguna per hari untuk menahan biaya.
 - Rekaman interview asli tidak boleh diproses sebelum kebijakan data penyedia AI dipastikan (Fase 0): data tidak boleh dipakai untuk pelatihan model.
   Sampai itu dipastikan, pakai rekaman contoh saja.
 - Persetujuan narasumber: aplikasi menampilkan pengingat sebelum merekam interview.
@@ -293,14 +353,17 @@ Lama tiap fase adalah perkiraan untuk satu orang yang dibantu Claude.
 - Uji teknis 4: summary bahasa Indonesia dari dua atau tiga model Workers AI pada transkrip yang sama, dinilai dengan rubrik bagian 9.
 - Uji teknis 1: rekam 30 menit di HP Android dan iPhone dengan potongan 5 menit, pastikan tidak ada kata hilang.
 - Uji teknis 2: bandingkan Whisper dan nova-3 di Workers AI pada satu rekaman bahasa Indonesia.
-- Uji teknis 3: cara memotong file audio besar yang diunggah.
+- Uji teknis 3: unggah file 200 MB dari HP dan laptop langsung ke R2 dengan lanjut-otomatis, lalu bandingkan
+  dua cara mengubahnya jadi potongan 5 menit (di browser dan di server). Hasilnya mengunci batas di bagian 7a.
 - Verifikasi kuota, harga, dan kebijakan data semua penyedia. Perbarui bagian 4 dan 13.
 
 **Selesai jika:** bisa login, empat uji teknis punya hasil tertulis di `docs/`, dan penyedia AI awal sudah dipilih.
 
 ### Fase 1 — MVP satu rekaman (sekitar 2–3 minggu)
 
-- Rekam dan unggah dengan potongan, penyangga lokal, dan unggah ulang.
+- Rekam langsung dengan potongan, penyangga lokal, dan unggah ulang.
+- Unggah rekaman yang sudah ada (bagian 7a): satu atau banyak file, audio dan video, kemajuan dan lanjut-otomatis,
+  pemeriksaan file, deteksi duplikat.
 - Alur pemrosesan tahap 1 sampai 7 untuk satu rekaman dalam Main Brain.
 - Halaman rekaman: summary lima lapis, transkrip, pemutar audio, klik poin untuk lompat ke menitnya.
 - Concept map sederhana.
@@ -308,7 +371,9 @@ Lama tiap fase adalah perkiraan untuk satu orang yang dibantu Claude.
 - `usage_log` dan set uji tetap pertama.
 
 **Selesai jika:** rekaman bahasa Indonesia 60 menit menghasilkan summary yang lulus rubrik dan dinilai
-"berguna" oleh minimal tiga anggota tim, dan rekaman 3 jam selesai diproses tanpa campur tangan.
+"berguna" oleh minimal tiga anggota tim, dan rekaman 3 jam selesai diproses tanpa campur tangan. File
+unggahan MP3 dan M4A berdurasi 60 menit menghasilkan summary setara rekaman langsung, dan unggahan yang
+diputus di tengah berhasil dilanjutkan.
 
 ### Fase 2 — Brain per topik (sekitar 2 minggu)
 
@@ -396,6 +461,7 @@ Aturan kerja:
 | Risiko | Dampak | Penanganan |
 |---|---|---|
 | Transkripsi bahasa daerah buruk | Summary salah untuk sesi berbahasa daerah | Penanda ragu, koreksi manual, kamus istilah, status per bahasa di Fase 4 |
+| Pengubahan file unggahan gagal untuk format tertentu atau terlalu berat di HP | Unggahan tidak bisa diproses | Uji teknis 3 dengan file nyata dari beberapa HP, daftar format yang dibatasi, pesan penolakan yang jelas |
 | Perekaman di HP terputus saat layar terkunci | Rekaman hilang sebagian | Potongan 5 menit yang langsung diunggah, Wake Lock, jalur unggah file |
 | Jatah gratis Workers AI habis atau berubah | Pemrosesan berhenti | Lapisan penyedia yang bisa diganti, `usage_log`, batas harian, paket Workers Paid |
 | Mutu summary bahasa Indonesia dari model Workers AI kurang | Nilai utama produk tidak tercapai | Uji teknis 4 di Fase 0, tahap summary akhir bisa dipindah ke penyedia lain |
@@ -411,7 +477,7 @@ Diputuskan paling lambat pada fase yang disebut.
 
 0. Login: Better Auth atau Neon Auth — Fase 0, pilih yang paling mulus di Workers.
 1. Model transkripsi dan model summary di Workers AI, atau penyedia lain untuk summary akhir — Fase 0, dari hasil uji teknis.
-2. Cara memotong file unggahan besar — Fase 0.
+2. Tempat mengubah dan memotong file unggahan (browser atau Cloudflare Containers) dan batas akhir ukuran serta durasi — Fase 0.
 3. Nama produk dan domain — sebelum Fase 3.
 4. Pemisahan pembicara otomatis atau penandaan manual — Fase 4.
 5. Aplikasi native atau cukup PWA — Fase 5.
