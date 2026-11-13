@@ -5,3 +5,16 @@
 !.env.example
 graphify-out/
 # project-kit:base:end
+
+# Aplikasi
+node_modules
+.next
+next-env.d.ts
+/dist/
+.vinext/
+.cloudflare/
+.wrangler/
+.dev.vars
+test-results/
+playwright-report/
+tsconfig.tsbuildinfo

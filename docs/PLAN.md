@@ -52,9 +52,9 @@ Versi tidak dikunci di sini. Pakai versi stabil terbaru saat Fase 0 dan catat di
 
 | Lapisan | Pilihan | Alasan |
 |---|---|---|
-| Framework | Next.js (App Router) + TypeScript mode strict | Satu kode untuk tampilan dan server, ekosistem besar |
+| Framework | Next.js App Router (dijalankan oleh vinext di atas Vite) + TypeScript mode strict | Satu kode untuk tampilan dan server, ekosistem besar |
 | Tampilan | Tailwind CSS + shadcn/ui | Cepat, konsisten, mudah diatur untuk HP |
-| Hosting | Cloudflare Workers lewat adapter OpenNext (`@opennextjs/cloudflare`) | Keputusan pengguna. Adapter ini yang dirujuk dokumentasi Cloudflare untuk Next.js |
+| Hosting | Cloudflare Workers lewat vinext (masih beta) | Keputusan pengguna. Dokumentasi Cloudflare merekomendasikan vinext untuk aplikasi Next.js baru; adapter OpenNext hanya untuk aplikasi lama. Cadangan bila vinext bermasalah: pindah ke OpenNext |
 | Database | Neon (Postgres + pgvector + Row Level Security), diakses dengan driver `@neondatabase/serverless` dan Drizzle ORM | Keputusan pengguna. Ada paket gratis, hak akses tetap dijaga di tingkat database |
 | Login | Better Auth, data pengguna disimpan di Neon | Neon tidak menyediakan login seperti Supabase, jadi perlu pustaka tersendiri yang berjalan di Workers |
 | Penyimpanan audio | Cloudflare R2, unggah langsung dari browser lewat tautan bertanda tangan | Satu platform dengan hosting, tanpa biaya keluar data |
@@ -82,7 +82,7 @@ konfigurasi.
 Catatan yang wajib dicek di Fase 0 (belum diverifikasi): batas ukuran dan durasi audio per panggilan
 transkripsi di Workers AI, batas paket gratis Neon, R2, Workers, dan Workflows, kebijakan Cloudflare soal
 pemakaian data Workers AI untuk pelatihan model, kecocokan Better Auth dengan Workers dan Neon, serta
-fitur Next.js yang tidak didukung adapter OpenNext.
+fitur Next.js yang belum didukung vinext.
 
 **Hak akses dengan Neon.** Aplikasi terhubung ke database dengan satu peran non-pemilik. Setiap permintaan
 berjalan dalam transaksi yang lebih dulu menyetel identitas pengguna (`set_config('app.user_id', ...)`), dan
@@ -288,7 +288,7 @@ Lama tiap fase adalah perkiraan untuk satu orang yang dibantu Claude.
 
 ### Fase 0 — Fondasi dan uji teknis (sekitar 1 minggu)
 
-- Buat proyek Next.js dengan adapter OpenNext, Tailwind, shadcn/ui, Neon + Drizzle, R2, Workflows, skrip `check` (tipe, lint, tes), dan deploy pertama ke Cloudflare Workers.
+- Buat proyek Next.js dengan vinext, Tailwind, shadcn/ui, Neon + Drizzle, R2, Workflows, skrip `check` (tipe, lint, tes), dan deploy pertama ke Cloudflare Workers.
 - Login email (Better Auth) dan pembuatan workspace serta Main Brain otomatis.
 - Uji teknis 4: summary bahasa Indonesia dari dua atau tiga model Workers AI pada transkrip yang sama, dinilai dengan rubrik bagian 9.
 - Uji teknis 1: rekam 30 menit di HP Android dan iPhone dengan potongan 5 menit, pastikan tidak ada kata hilang.
@@ -399,7 +399,7 @@ Aturan kerja:
 | Perekaman di HP terputus saat layar terkunci | Rekaman hilang sebagian | Potongan 5 menit yang langsung diunggah, Wake Lock, jalur unggah file |
 | Jatah gratis Workers AI habis atau berubah | Pemrosesan berhenti | Lapisan penyedia yang bisa diganti, `usage_log`, batas harian, paket Workers Paid |
 | Mutu summary bahasa Indonesia dari model Workers AI kurang | Nilai utama produk tidak tercapai | Uji teknis 4 di Fase 0, tahap summary akhir bisa dipindah ke penyedia lain |
-| Fitur Next.js tidak didukung adapter OpenNext di Workers | Pengerjaan ulang | Deploy ke Cloudflare sejak hari pertama Fase 0, tidak ditunda ke akhir |
+| vinext masih beta: fitur Next.js bisa belum didukung atau berubah | Pengerjaan ulang | Deploy ke Cloudflare sejak awal Fase 0, kunci versi lewat package-lock, cadangan adapter OpenNext |
 | Summary mengarang isi | Pengguna kehilangan kepercayaan | Rujukan cap waktu wajib, pemeriksaan mutu, butir tanpa sumber dibuang |
 | Data pribadi bocor antar-pengguna | Pelanggaran kepercayaan tim | Row Level Security dengan tes, pemisahan hasil netral dan per brain |
 | Peta pengetahuan berantakan saat brain membesar | Sulit dibaca | Penyatuan konsep, batas jumlah konsep yang ditampilkan, tampilan bertingkat |
