@@ -46,8 +46,7 @@ describe("mapWhisperSegments", () => {
 
 describe("mapTextOutput", () => {
   it("mengambil isi balasan dari bentuk chat completion", () => {
-    const text = mapTextOutput({ choices: [{ message: { role: "assistant", content: "Ringkasan.
-" } }] });
+    const text = mapTextOutput({ choices: [{ message: { role: "assistant", content: " Ringkasan.  " } }] });
     expect(text).toBe("Ringkasan.");
   });
 
