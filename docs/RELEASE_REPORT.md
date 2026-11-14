@@ -112,7 +112,7 @@ Alur daftar, masuk, keluar, dan sandi salah sudah diuji di browser pada aplikasi
 1. **Pendaftaran terbuka tanpa verifikasi email dan tanpa pembatasan laju** — `src/app/daftar/page.tsx`,
    `src/app/api/auth/[...path]/route.ts`. Siapa pun yang tahu alamatnya bisa membuat akun, termasuk dengan
    email orang lain atau secara massal; tiap akun menulis profil, brain, dan workspace. Data pengguna lain tetap
-   aman karena RLS. **Belum diperbaiki**: butuh keputusan pemilik proyek (verifikasi email, undangan, atau daftar izin).
+   aman karena RLS. **Diterima untuk sementara**: pemilik proyek memutuskan pada 14 November 2026 membiarkan pendaftaran terbuka dulu. Ditinjau lagi sebelum alamat dibagikan di luar tim (verifikasi email, undangan, atau daftar izin).
 2. Promise klien login yang gagal dimuat tersimpan selamanya — `src/lib/auth/client.ts`. **Diperbaiki.**
 3. Tombol Keluar beralih ke `/masuk` walau keluar gagal — `src/components/auth/sign-out-button.tsx`. **Diperbaiki.**
 
