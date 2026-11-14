@@ -47,7 +47,15 @@ export const profiles = pgTable(
     ...timestamps,
   },
   () => [
-    pgPolicy("profiles_self", { for: "all", using: sql`id = ${currentUser}`, withCheck: sql`id = ${currentUser}` }),
+    // Pengguna membaca, membuat, dan mengubah profilnya sendiri, tetapi tidak menghapusnya:
+    // penghapusan akun berantai ke workspace, jadi kelak dilakukan lewat prosedur khusus.
+    pgPolicy("profiles_self", { for: "select", using: sql`id = ${currentUser}` }),
+    pgPolicy("profiles_self_insert", { for: "insert", withCheck: sql`id = ${currentUser}` }),
+    pgPolicy("profiles_self_update", {
+      for: "update",
+      using: sql`id = ${currentUser}`,
+      withCheck: sql`id = ${currentUser}`,
+    }),
   ],
 ).enableRLS();
 

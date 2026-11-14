@@ -130,3 +130,31 @@ beranda dan sekarang menjadi sisa waktu tunggu terbesar. Angka di Cloudflare aka
 
 Vonis tetap **NO-GO** karena HIGH 1 belum diperbaiki.
 
+## Tindak lanjut 14 November 2026 (keamanan database)
+
+Dikerjakan atas persetujuan pemilik proyek. Tahap 1 diulang dan lulus: 17 tes unit, 33 tes database terhadap
+Neon, build. Diperiksa ulang oleh database-reviewer dan security-reviewer; code-reviewer, typescript-reviewer,
+react-reviewer, dan performance-optimizer belum diulang atas perubahan sejak `c761c6b`.
+
+| Temuan | Status |
+|---|---|
+| HIGH 1 (fungsi bisa dikelabui lewat tabel sementara) | Tertutup: nama tabel lengkap dengan schema, `search_path = pg_catalog, pg_temp`, dan peran aplikasi tidak bisa membuat tabel sementara (migrasi 0004) |
+| MEDIUM 1 (workspace ganda) | Tertutup: pembuatan akun diserialkan dengan advisory lock per pengguna |
+| MEDIUM 2 (pembuat mendaftar ulang sebagai admin) | Tertutup: hanya saat workspace masih kosong (migrasi 0005) |
+| MEDIUM 3 (admin terakhir keluar) | Tertutup: pemicu menolak; perubahan admin per workspace diantrekan (migrasi 0006); pengguna tidak bisa menghapus profilnya sendiri lewat aplikasi (migrasi 0007) |
+
+Temuan dari review ulang dan statusnya:
+
+- [MEDIUM] Admin terakhir bisa meninggalkan workspace dengan menghapus akunnya — **tertutup** (migrasi 0007).
+- [LOW] Dua admin yang turun bersamaan bisa sama-sama lolos — **tertutup** (migrasi 0006, dengan tes).
+- [LOW] Tes belum mencakup hapus workspace dan admin bersamaan — **tertutup** (tiga tes baru).
+
+Keputusan yang tercatat: penghapusan akun belum ada di aplikasi. Saat dibuat, ia harus berjalan lewat prosedur
+khusus yang memastikan workspace yang ditinggalkan masih punya admin.
+
+## Vonis terbaru: GO dengan catatan
+
+Tidak ada lagi temuan CRITICAL atau HIGH yang terbuka. Yang tersisa: MEDIUM 5 (halaman galat), MEDIUM 6 (kontras
+tepi kolom isian), MEDIUM 9 (skrip uji model), dan LOW 1 sampai 3, 5, 6. Empat agent yang belum diulang sebaiknya
+dijalankan lagi sebelum deploy berikutnya.
+

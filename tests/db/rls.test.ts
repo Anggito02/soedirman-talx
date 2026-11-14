@@ -143,6 +143,12 @@ describe.skipIf(!url)("Row Level Security", () => {
       expect(result.profile.map((r) => r.name)).toEqual([alice]);
     });
 
+    it("pengguna tidak bisa menghapus profilnya sendiri", async () => {
+      await withUser(url, budi, (tx) => tx.delete(profiles).where(eq(profiles.id, budi)));
+      const rows = await withUser(url, budi, (tx) => tx.select().from(profiles));
+      expect(rows.map((r) => r.id)).toEqual([budi]);
+    });
+
     it("satu pengguna hanya boleh punya satu Main Brain", async () => {
       await expectRejected(
         withUser(url, alice, (tx) => tx.insert(brains).values({ type: "main", ownerId: alice, name: "Main kedua" })),
@@ -266,6 +272,38 @@ describe.skipIf(!url)("Row Level Security", () => {
         tx.insert(brains).values({ type: "collective", ownerId: budi, workspaceId, name: "Brain Tim" }).returning(),
       );
       expect(row.workspaceId).toBe(workspaceId);
+    });
+
+    it("dua admin yang turun bersamaan: salah satunya ditolak", async () => {
+      // Saat ini Budi admin dan Alice anggota; Alice dinaikkan agar ada dua admin.
+      await withUser(url, budi, (tx) =>
+        tx.update(workspaceMembers).set({ role: "admin" }).where(eq(workspaceMembers.userId, alice)),
+      );
+      const demote = (who: string) =>
+        withUser(url, who, (tx) =>
+          tx.update(workspaceMembers).set({ role: "member" }).where(eq(workspaceMembers.userId, who)),
+        );
+      const results = await Promise.allSettled([demote(alice), demote(budi)]);
+      const rejected = results.filter((r) => r.status === "rejected");
+      expect(rejected).toHaveLength(1);
+      expect(fullMessage((rejected[0] as PromiseRejectedResult).reason)).toMatch(/workspace_last_admin/);
+      const admins = await withUser(url, alice, (tx) =>
+        tx.select().from(workspaceMembers).where(eq(workspaceMembers.role, "admin")),
+      );
+      expect(admins).toHaveLength(1);
+    });
+
+    it("admin bisa menghapus workspace beserta anggota dan collective brain-nya", async () => {
+      const admin = await withUser(url, alice, async (tx) => {
+        const rows = await tx.select().from(workspaceMembers).where(eq(workspaceMembers.role, "admin"));
+        return rows[0].userId;
+      });
+      await withUser(url, admin, (tx) => tx.delete(workspaces).where(eq(workspaces.id, workspaceId)));
+      const sqlOwner = neon(url);
+      const left = await sqlOwner`
+        select (select count(*) from workspace_members where workspace_id = ${workspaceId}) as members,
+               (select count(*) from brains where workspace_id = ${workspaceId}) as brains`;
+      expect(left[0]).toEqual({ members: "0", brains: "0" });
     });
   });
 });

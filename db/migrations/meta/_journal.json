@@ -43,6 +43,20 @@
       "when": 1794652913531,
       "tag": "0005_creator_first_admin_only",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794653465098,
+      "tag": "0006_serialize_last_admin",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794653468268,
+      "tag": "0007_profiles_no_self_delete",
+      "breakpoints": true
     }
   ]
 }
