@@ -67,7 +67,7 @@ Versi tidak dikunci di sini. Pakai versi stabil terbaru saat Fase 0 dan catat di
 | Peta pengetahuan | React Flow (concept map) dan markmap (mind map) | Dua tampilan dari data yang sama |
 | Validasi data | Zod | Keluaran AI wajib divalidasi sebelum disimpan |
 | Tes | Vitest (unit), Playwright (alur utama di browser) | |
-| Transkripsi (awal) | Workers AI: `@cf/openai/whisper-large-v3-turbo`, dibandingkan dengan Deepgram `nova-3` di Workers AI | Sekitar $0,0005 per menit audio menurut halaman harga Cloudflare |
+| Transkripsi | Workers AI: `@cf/openai/whisper-large-v3-turbo` (nova-3 di Workers AI tidak mendukung bahasa Indonesia; lihat uji teknis 2) | Sekitar $0,0005 per menit audio menurut halaman harga Cloudflare |
 | Ekstraksi per segmen | Workers AI: model teks murah, kandidat `gpt-oss-20b` atau `qwen3-30b` | Volume besar |
 | Summary akhir | Workers AI: kandidat `gpt-oss-120b` dan `gemma-sea-lion-v4-27b-it` (dibuat untuk bahasa Asia Tenggara) | Mutu tulisan bahasa Indonesia menentukan nilai produk. Dipilih lewat uji di Fase 0 |
 | Embedding | Workers AI: `@cf/baai/bge-m3` (multibahasa) | Untuk saran koneksi dan penyatuan konsep |
@@ -330,20 +330,28 @@ perubahan model atau instruksi dijalankan pada set ini dan dibandingkan sebelum 
 
 ## 13. Perkiraan biaya
 
-Harga Workers AI diambil dari halaman harga Cloudflare pada 13 November 2026. Angka lain masih perkiraan
-dari ingatan dan wajib diverifikasi di Fase 0. Kurs kasar Rp16.500 per dolar.
+Diverifikasi dari halaman harga resmi pada 14 November 2026. Kurs kasar Rp16.500 per dolar.
 
-| Pos | Tahap testing | Setelah melewati jatah gratis |
+| Pos | Gratis | Setelah melewati batas gratis |
 |---|---|---|
-| Transkripsi (Whisper di Workers AI) | Gratis dalam jatah 10.000 Neuron per hari | $0,0005 per menit, sekitar Rp500 per jam rekaman |
-| Ekstraksi, summary, pemeriksaan mutu, embedding | Berbagi jatah gratis yang sama | Hitungan kasar di bawah Rp2.000 per jam rekaman, tergantung model |
-| Workers, Workflows, R2 | Gratis dalam batas paket gratis | Paket Workers Paid sekitar $5 per bulan (perlu dicek) |
-| Database Neon | Gratis dalam batas paket gratis | Mulai sekitar belasan dolar per bulan (perlu dicek) |
+| Transkripsi (Whisper di Workers AI) | Jatah 10.000 Neuron per hari, dipakai bersama semua model | $0,0005 per menit audio, sekitar Rp500 per jam rekaman |
+| Ekstraksi dan summary | Jatah yang sama | Sekitar Rp35 per summary sepanjang uji teknis 4; rekaman panjang lebih mahal |
+| Workers dan Workflows | 100.000 permintaan per hari, **10 ms CPU per permintaan dan per langkah Workflow**, 100 Workflow berjalan bersamaan | Workers Paid $5 per bulan: CPU hingga 5 menit per permintaan |
+| R2 (audio) | 10 GB penyimpanan, 1 juta operasi tulis, 10 juta operasi baca per bulan, unduh gratis | $0,015 per GB per bulan |
+| Neon (database) | 1 GB per proyek, 100 CU-jam per bulan, 5 GB transfer, mati otomatis setelah 5 menit tanpa query | Paket Launch: $0,106 per CU-jam dan $0,35 per GB per bulan, tanpa minimum |
+| Neon Auth | Hingga 60.000 pengguna aktif per bulan | — |
 | Domain (opsional) | — | Sekitar Rp200.000 per tahun |
 
-Jatah gratis harian dipakai bersama oleh semua tahap AI. Satu rekaman 1 jam menghabiskan sekitar 2.800
-Neuron untuk transkripsi saja, jadi untuk testing tim beberapa rekaman per hari masih muat, tetapi pemakaian
-rutin seluruh tim kemungkinan butuh paket Workers Paid.
+Catatan penting:
+
+- **Batas 10 ms CPU di paket Workers gratis** adalah risiko terbesar untuk alur pemrosesan. Audio dialirkan
+  langsung dari R2 ke Workers AI supaya Worker hampir tidak memakai CPU, tetapi kalau langkah-langkahnya tetap
+  melewati batas, paket Workers Paid ($5 per bulan) diperlukan. Akun saat ini memakai paket Workers gratis.
+- **Kebijakan data Workers AI:** Cloudflare tidak memakai isi yang diproses Workers AI untuk melatih model, dan
+  tidak menyimpannya setelah permintaan selesai. Rekaman interview asli boleh diproses.
+- Neon mati otomatis setelah 5 menit tanpa query, jadi permintaan pertama setelah sepi sedikit lebih lambat.
+- Satu jam rekaman sekitar 2.800 Neuron untuk transkripsi saja, jadi jatah gratis harian cukup untuk beberapa jam
+  rekaman per hari selama uji coba tim.
 
 Tabel `usage_log` mencatat pemakaian nyata sejak Fase 1, sehingga perkiraan ini diganti angka sebenarnya.
 
@@ -357,10 +365,10 @@ Lama tiap fase adalah perkiraan untuk satu orang yang dibantu Claude.
 - Login email (Neon Auth) dan pembuatan profil, workspace, serta Main Brain otomatis saat pertama masuk.
 - Uji teknis 4: summary bahasa Indonesia dari dua atau tiga model Workers AI pada transkrip yang sama, dinilai dengan rubrik bagian 9. Putaran pertama selesai (`docs/uji-teknis-4-summary.md`); perlu diulang dengan transkrip sungguhan.
 - Uji teknis 1: rekam 30 menit di HP Android dan iPhone dengan potongan 5 menit, pastikan tidak ada kata hilang.
-- Uji teknis 2: bandingkan Whisper dan nova-3 di Workers AI pada satu rekaman bahasa Indonesia.
+- Uji teknis 2: bandingkan Whisper dan nova-3 di Workers AI pada satu rekaman bahasa Indonesia. Hasil (`docs/uji-teknis-2-transkripsi.md`): nova-3 tidak mendukung bahasa Indonesia, jadi Whisper dipakai; akurasinya diukur dengan rekaman asli di Fase 1.
 - Uji teknis 3: unggah file 200 MB dari HP dan laptop langsung ke R2 dengan lanjut-otomatis, lalu bandingkan
   dua cara mengubahnya jadi potongan 5 menit (di browser dan di server). Hasilnya mengunci batas di bagian 7a.
-- Verifikasi kuota, harga, dan kebijakan data semua penyedia. Perbarui bagian 4 dan 13.
+- Verifikasi kuota, harga, dan kebijakan data semua penyedia. Perbarui bagian 4 dan 13. Selesai 14 November 2026 (bagian 13).
 
 **Selesai jika:** bisa login, empat uji teknis punya hasil tertulis di `docs/`, dan penyedia AI awal sudah dipilih.
 
