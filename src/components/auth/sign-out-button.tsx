@@ -6,19 +6,33 @@ import { getAuthClient } from "@/lib/auth/client";
 
 export function SignOutButton() {
   const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   async function signOut() {
     setPending(true);
+    setFailed(false);
     try {
-      await (await getAuthClient()).signOut();
-    } finally {
+      const result = await (await getAuthClient()).signOut();
+      if (result.error) throw new Error(result.error.message);
+      // Hanya beralih setelah sesi benar-benar berakhir; kalau tidak, /masuk akan
+      // mengembalikan pengguna ke beranda dan ia mengira sudah keluar.
       window.location.assign("/masuk");
+    } catch {
+      setFailed(true);
+      setPending(false);
     }
   }
 
   return (
-    <Button variant="outline" onClick={signOut} disabled={pending}>
-      {pending ? "Keluar…" : "Keluar"}
-    </Button>
+    <div className="flex flex-col items-end gap-1">
+      <Button variant="outline" onClick={signOut} disabled={pending}>
+        {pending ? "Keluar…" : "Keluar"}
+      </Button>
+      {failed && (
+        <p role="alert" className="text-sm text-destructive">
+          Gagal keluar. Coba lagi.
+        </p>
+      )}
+    </div>
   );
 }

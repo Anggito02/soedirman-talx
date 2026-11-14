@@ -101,3 +101,33 @@ Neon, build). Review paralel tahap 2 belum diulang atas perbaikan ini.
 | LOW 10 (warna tetap di `globals.css`, format font) | Belum |
 | Kerentanan audit di `vite` | Belum |
 
+## Gate login — 14 November 2026 (commit `ec1b025` ditambah perbaikan di bawah)
+
+**Vonis: GO dengan catatan.** Tahap 1 lulus: 17 tes unit, 22 tes database terhadap Neon, build. Review paralel
+dijalankan untuk kode login saja (security-reviewer dan react-reviewer); tiga agent lain tidak diulang.
+Alur daftar, masuk, keluar, dan sandi salah sudah diuji di browser pada aplikasi lokal.
+
+### MEDIUM
+
+1. **Pendaftaran terbuka tanpa verifikasi email dan tanpa pembatasan laju** — `src/app/daftar/page.tsx`,
+   `src/app/api/auth/[...path]/route.ts`. Siapa pun yang tahu alamatnya bisa membuat akun, termasuk dengan
+   email orang lain atau secara massal; tiap akun menulis profil, brain, dan workspace. Data pengguna lain tetap
+   aman karena RLS. **Belum diperbaiki**: butuh keputusan pemilik proyek (verifikasi email, undangan, atau daftar izin).
+2. Promise klien login yang gagal dimuat tersimpan selamanya — `src/lib/auth/client.ts`. **Diperbaiki.**
+3. Tombol Keluar beralih ke `/masuk` walau keluar gagal — `src/components/auth/sign-out-button.tsx`. **Diperbaiki.**
+
+### LOW
+
+1. Pesan galat server yang tidak dikenal ditampilkan apa adanya, dan "sudah terdaftar" memungkinkan menebak email terdaftar — `src/components/auth/auth-form.tsx`. Belum.
+2. URL database aplikasi masih peran pemilik — sama dengan LOW 1 pada gate sebelumnya. Belum.
+3. Tombol aktif lagi sebelum navigasi selesai — `auth-form.tsx`. **Diperbaiki.**
+4. Nama berisi spasi saja lolos — `auth-form.tsx`. **Diperbaiki.**
+
+### Audit paket produksi
+
+25 kerentanan: 1 kritis, 4 tinggi. Yang kritis ada di `better-auth` (pembatas laju pada adapter Drizzle), yang
+ikut terpasang sebagai ketergantungan `@neondatabase/auth`; aplikasi ini tidak menjalankan server Better Auth
+sendiri, jadi jalur kode itu tidak dipakai di Worker. Yang tinggi: `zod` versi yang dibawa `@neondatabase/auth`
+(kehabisan memori pada koleksi sangat besar) dan `vite` (server pengembangan). Belum ada yang diperbarui;
+`@neondatabase/auth` masih versi beta.
+

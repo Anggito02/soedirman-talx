@@ -50,6 +50,10 @@ export function AuthForm({ mode }: { mode: "masuk" | "daftar" }) {
     const email = String(form.get("email") ?? "").trim();
     const password = String(form.get("password") ?? "");
     const name = String(form.get("name") ?? "").trim();
+    if (mode === "daftar" && !name) {
+      setError("Nama tidak boleh kosong.");
+      return;
+    }
     setError(null);
     setPending(true);
     try {
@@ -59,16 +63,17 @@ export function AuthForm({ mode }: { mode: "masuk" | "daftar" }) {
           : await (await getAuthClient()).signIn.email({ email, password });
       if (result.error) {
         setError(explain(result.error.message));
+        setPending(false);
         return;
       }
-      // Muat ulang penuh supaya server membaca sesi yang baru.
+      // Muat ulang penuh supaya server membaca sesi yang baru. Tombol tetap nonaktif
+      // sampai halaman berganti supaya formulir tidak terkirim dua kali.
       window.location.assign("/beranda");
     } catch (cause) {
       // Klien Neon Auth melempar galat untuk balasan seperti 401 (sandi salah); hanya
       // kegagalan jaringan (TypeError dari fetch) yang berarti server tidak terjangkau.
       const message = cause instanceof Error && !(cause instanceof TypeError) ? cause.message : "";
       setError(message ? explain(message) : "Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.");
-    } finally {
       setPending(false);
     }
   }
