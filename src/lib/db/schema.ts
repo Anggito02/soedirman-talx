@@ -22,8 +22,9 @@ import {
  * Tabel baru TIDAK otomatis bisa diakses aplikasi: migrasinya harus memberi
  * GRANT ke `app_user` dan mengaktifkan RLS (dijaga tes di tests/db/rls.test.ts).
  *
- * `is_workspace_member` dan `is_workspace_admin` adalah fungsi SECURITY DEFINER dari
- * migrasi 0002. Kebijakan memakainya, bukan subquery langsung ke workspace_members,
+ * `is_workspace_member`, `is_workspace_admin`, dan `workspace_has_members` adalah fungsi SECURITY
+ * DEFINER (migrasi 0002 dan 0004). Migrasi 0004 juga memasang pemicu yang menolak keluarnya admin
+ * terakhir sebuah workspace. Kebijakan memakainya, bukan subquery langsung ke workspace_members,
  * supaya kebijakan antar-tabel tidak saling memanggil tanpa henti.
  */
 
@@ -90,10 +91,11 @@ export const workspaceMembers = pgTable(
     index("workspace_members_user_id_idx").on(t.userId),
     // Anggota melihat rekan satu workspace.
     pgPolicy("workspace_members_self_read", { for: "select", using: sql`is_workspace_member(workspace_id)` }),
-    // Pembuat workspace mendaftarkan dirinya sebagai admin pertama; setelah itu admin yang menambah anggota.
+    // Pembuat workspace mendaftarkan dirinya sebagai admin pertama selagi workspace masih kosong;
+    // setelah itu hanya admin yang menambah anggota.
     pgPolicy("workspace_members_add", {
       for: "insert",
-      withCheck: sql`is_workspace_admin(workspace_id) or (user_id = ${currentUser} and role = 'admin' and exists (select 1 from workspaces w where w.id = workspace_members.workspace_id and w.created_by = ${currentUser}))`,
+      withCheck: sql`is_workspace_admin(workspace_id) or (user_id = ${currentUser} and role = 'admin' and not workspace_has_members(workspace_id) and exists (select 1 from workspaces w where w.id = workspace_members.workspace_id and w.created_by = ${currentUser}))`,
     }),
     pgPolicy("workspace_members_admin_update", {
       for: "update",

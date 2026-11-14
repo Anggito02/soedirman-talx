@@ -1,0 +1,1 @@
+ALTER POLICY "workspace_members_add" ON "workspace_members" TO public WITH CHECK (is_workspace_admin(workspace_id) or (user_id = current_setting('app.user_id', true) and role = 'admin' and not workspace_has_members(workspace_id) and exists (select 1 from workspaces w where w.id = workspace_members.workspace_id and w.created_by = current_setting('app.user_id', true))));

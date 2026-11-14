@@ -39,11 +39,15 @@ describe.skipIf(!url)("ensureAccount", () => {
     expect(counts).toEqual({ brains: 1, workspaces: 1 });
   });
 
-  it("akun baru yang dibuat bersamaan tetap hanya punya satu Main Brain", async () => {
-    const results = await Promise.allSettled([ensureAccount(url, dedi), ensureAccount(url, dedi)]);
-    expect(results.some((r) => r.status === "fulfilled")).toBe(true);
-    const rows = await withUser(url, dedi.id, (tx) => tx.select().from(brains));
-    expect(rows.filter((r) => r.type === "main")).toHaveLength(1);
+  it("akun baru yang dibuat bersamaan berhasil dan hanya punya satu Main Brain dan satu workspace", async () => {
+    const results = await Promise.all([ensureAccount(url, dedi), ensureAccount(url, dedi), ensureAccount(url, dedi)]);
+    expect(results[1]).toEqual(results[0]);
+    expect(results[2]).toEqual(results[0]);
+    const counts = await withUser(url, dedi.id, async (tx) => ({
+      main: (await tx.select().from(brains)).filter((r) => r.type === "main").length,
+      workspaces: (await tx.select().from(workspaces)).length,
+    }));
+    expect(counts).toEqual({ main: 1, workspaces: 1 });
   });
 
   it("pengguna lain tidak melihat workspace atau brain akun ini", async () => {

@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { readAsUser, withUser } from "@/lib/db/client";
 import { brains, profiles, workspaceMembers, workspaces } from "@/lib/db/schema";
@@ -65,6 +65,9 @@ export async function getAccount(databaseUrl: string, user: { id: string; name: 
  */
 export async function ensureAccount(databaseUrl: string, user: { id: string; name: string }): Promise<Account> {
   return withUser(databaseUrl, user.id, async (tx) => {
+    // Satu pembuatan akun per pengguna pada satu waktu: permintaan kedua (mis. tab lain) menunggu di
+    // sini sampai yang pertama selesai, lalu hanya membaca, sehingga tidak ada workspace ganda.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`ensure-account:${user.id}`}, 0))`);
     await tx.insert(profiles).values({ id: user.id, name: user.name }).onConflictDoNothing();
     const [profile] = await tx.select().from(profiles).where(eq(profiles.id, user.id));
 

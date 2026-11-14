@@ -1,5 +1,5 @@
 import { neon, Pool } from "@neondatabase/serverless";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withUser } from "@/lib/db/client";
 import { brains, profiles, workspaceMembers, workspaces } from "@/lib/db/schema";
@@ -77,6 +77,30 @@ describe.skipIf(!url)("Row Level Security", () => {
         }
       } finally {
         await pool.end();
+      }
+    });
+  });
+
+  describe("pengamanan lapisan database", () => {
+    it("peran aplikasi tidak bisa membuat tabel sementara", async () => {
+      await expectRejected(
+        withUser(url, alice, (tx) =>
+          tx.execute(sql`create temp table workspace_members (workspace_id uuid, user_id text, role text)`),
+        ),
+        /permission denied/,
+      );
+    });
+
+    it("fungsi pemeriksa keanggotaan memakai tabel public, bukan nama yang bisa ditimpa", async () => {
+      const sqlOwner = neon(url);
+      const rows = await sqlOwner`
+        select p.proname, p.proconfig, p.prosrc
+        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public' and p.prosecdef`;
+      expect(rows.length).toBeGreaterThanOrEqual(4);
+      for (const row of rows) {
+        expect(row.proconfig, String(row.proname)).toContain("search_path=pg_catalog, pg_temp");
+        expect(String(row.prosrc), String(row.proname)).not.toMatch(/from\s+workspace_members\b/i);
       }
     });
   });
@@ -208,6 +232,33 @@ describe.skipIf(!url)("Row Level Security", () => {
       }));
       expect(result.workspaces[0].name).toBe("Tim P3MD");
       expect(result.members[0].role).toBe("member");
+    });
+
+    it("admin terakhir tidak bisa keluar atau menurunkan perannya", async () => {
+      await expectRejected(
+        withUser(url, alice, (tx) => tx.delete(workspaceMembers).where(eq(workspaceMembers.userId, alice))),
+        /workspace_last_admin/,
+      );
+      await expectRejected(
+        withUser(url, alice, (tx) =>
+          tx.update(workspaceMembers).set({ role: "member" }).where(eq(workspaceMembers.userId, alice)),
+        ),
+        /workspace_last_admin/,
+      );
+    });
+
+    it("pembuat yang sudah keluar tidak bisa mendaftarkan ulang dirinya sebagai admin", async () => {
+      // Budi dinaikkan jadi admin, lalu Alice (pembuat) keluar.
+      await withUser(url, alice, (tx) =>
+        tx.update(workspaceMembers).set({ role: "admin" }).where(eq(workspaceMembers.userId, budi)),
+      );
+      await withUser(url, alice, (tx) => tx.delete(workspaceMembers).where(eq(workspaceMembers.userId, alice)));
+      await expectRejected(
+        withUser(url, alice, (tx) => tx.insert(workspaceMembers).values({ workspaceId, userId: alice, role: "admin" })),
+        RLS,
+      );
+      // Admin yang tersisa mengembalikan Alice sebagai anggota biasa untuk tes berikutnya.
+      await withUser(url, budi, (tx) => tx.insert(workspaceMembers).values({ workspaceId, userId: alice }));
     });
 
     it("anggota bisa membuat collective brain di workspace-nya", async () => {

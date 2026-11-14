@@ -29,6 +29,20 @@
       "when": 1794585714750,
       "tag": "0003_workspace_access",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794652886740,
+      "tag": "0004_harden_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794652913531,
+      "tag": "0005_creator_first_admin_only",
+      "breakpoints": true
     }
   ]
 }
