@@ -1,5 +1,6 @@
 import { createNeonAuth, type NeonAuth } from "@neondatabase/auth/next/server";
 import { cookies } from "next/headers";
+import { hasSessionCookie } from "./session-cookie";
 
 /**
  * Login memakai Neon Auth (Better Auth yang dikelola Neon). Pengguna dan sesi tersimpan di
@@ -27,9 +28,6 @@ export interface SessionUser {
   email: string;
 }
 
-/** Awalan nama cookie sesi Neon Auth (`__Secure-neon-auth.session_token` dan kawan-kawan). */
-const SESSION_COOKIE_PREFIX = "__Secure-neon-auth.";
-
 /**
  * Pengguna yang sedang masuk, atau `null`. Dipakai di halaman dan rute sebelum membaca data.
  *
@@ -38,9 +36,7 @@ const SESSION_COOKIE_PREFIX = "__Secure-neon-auth.";
  */
 export async function getSessionUser(): Promise<SessionUser | null> {
   const store = await cookies();
-  if (!store.getAll().some((c) => c.name.startsWith(SESSION_COOKIE_PREFIX) && c.name.includes("session"))) {
-    return null;
-  }
+  if (!hasSessionCookie(store.getAll().map((c) => c.name))) return null;
   const { data: session } = await getAuth().getSession();
   const user = session?.user;
   if (!user) return null;

@@ -66,11 +66,11 @@ export default function Home() {
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Button className="h-12 px-6 text-base" render={<Link href="/daftar" />}>
-            <LinkPending>Buat akun</LinkPending>
-          </Button>
+                <LinkPending>Buat akun</LinkPending>
+              </Button>
               <Button variant="outline" className="h-12 bg-card px-6 text-base" render={<Link href="/masuk" />}>
-            <LinkPending>Masuk</LinkPending>
-          </Button>
+                <LinkPending>Masuk</LinkPending>
+              </Button>
             </div>
             <p className="mt-5 text-sm text-muted-foreground">
               Fitur rekam dan unggah sedang dibangun. Akun yang dibuat sekarang langsung siap dipakai begitu rilis.

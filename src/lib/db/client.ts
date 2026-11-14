@@ -13,7 +13,8 @@ type ReadQuery = (sql: NeonQueryFunctionInTransaction<false, false>) => NeonQuer
  *
  * Seperti `withUser`, transaksinya lebih dulu berpindah ke `app_user` dan menyetel `app.user_id`,
  * jadi aturan Row Level Security tetap berlaku. Hanya untuk SELECT; tulis lewat `withUser`.
- * Mengembalikan baris hasil `query`; validasi bentuknya di pemanggil.
+ * Mengembalikan baris hasil `query`; validasi bentuknya di pemanggil. Tipe `query` tidak membatasi
+ * jenis pernyataan; yang menjamin hanya-baca adalah opsi `readOnly` transaksi (ada tesnya).
  */
 export async function readAsUser(databaseUrl: string, userId: string, query: ReadQuery): Promise<unknown[]> {
   if (!userId) throw new Error("readAsUser dipanggil tanpa identitas pengguna");
@@ -22,7 +23,10 @@ export async function readAsUser(databaseUrl: string, userId: string, query: Rea
     (tx) => [tx`set local role app_user`, tx`select set_config('app.user_id', ${userId}, true)`, query(tx)],
     { readOnly: true },
   );
-  return results[2] ?? [];
+  // Hasil `query` selalu yang terakhir; hasil yang hilang adalah galat, bukan "tidak ada baris".
+  const rows = results.at(-1);
+  if (results.length !== 3 || !rows) throw new Error("readAsUser: hasil query tidak ditemukan");
+  return rows;
 }
 
 /**

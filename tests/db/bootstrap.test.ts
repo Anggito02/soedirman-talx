@@ -1,5 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import { afterAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 import { ensureAccount, getAccount, readAccount } from "@/lib/account/bootstrap";
 import { readAsUser, withUser } from "@/lib/db/client";
 import { brains, workspaceMembers, workspaces } from "@/lib/db/schema";
@@ -62,10 +63,11 @@ describe.skipIf(!url)("ensureAccount", () => {
 
 describe.skipIf(!url)("readAccount", () => {
   const eka = { id: `${run}-eka`, name: "Eka" };
+  const fajar = { id: `${run}-fajar`, name: "Fajar" };
 
   afterAll(async () => {
     const sql = neon(url);
-    await sql`delete from profiles where id = ${eka.id}`;
+    await sql`delete from profiles where id in (${eka.id}, ${fajar.id})`;
   });
 
   it("mengembalikan null untuk pengguna yang belum punya akun", async () => {
@@ -78,10 +80,16 @@ describe.skipIf(!url)("readAccount", () => {
     expect(await getAccount(url, eka)).toEqual(created);
   });
 
-  it("tetap tunduk pada Row Level Security", async () => {
-    const rows = await readAsUser(url, eka.id, (sql) => sql`select owner_id from brains`);
-    expect(rows.length).toBeGreaterThan(0);
-    expect(rows.every((r) => (r as { owner_id: string }).owner_id === eka.id)).toBe(true);
+  it("tetap tunduk pada Row Level Security: data pengguna lain tidak terlihat", async () => {
+    await ensureAccount(url, fajar);
+    const owners = z.array(z.object({ owner_id: z.string() }));
+    const ids = z.array(z.object({ id: z.string() }));
+    const brainRows = owners.parse(await readAsUser(url, eka.id, (sql) => sql`select owner_id from brains`));
+    const profileRows = ids.parse(await readAsUser(url, eka.id, (sql) => sql`select id from profiles`));
+    const fajarBrains = owners.parse(await readAsUser(url, fajar.id, (sql) => sql`select owner_id from brains`));
+    expect(brainRows.map((r) => r.owner_id)).toEqual([eka.id]);
+    expect(profileRows.map((r) => r.id)).toEqual([eka.id]);
+    expect(fajarBrains.map((r) => r.owner_id)).toEqual([fajar.id]);
   });
 
   it("menolak menulis karena transaksinya hanya-baca", async () => {

@@ -21,17 +21,24 @@ export default function BerandaLoading() {
       </header>
 
       <main className="mx-auto w-full max-w-5xl px-5 py-10 sm:px-8 lg:py-14">
-        <div className="flex items-center gap-3">
-          <Skeleton className="h-9 w-48 sm:h-10" />
+        <div className="flex h-9 items-center gap-3 sm:h-10">
+          <Skeleton className="h-full w-48" />
           <Spinner className="size-5 text-muted-foreground" />
         </div>
+        {/* Email di bawah sapaan, hanya di layar HP (sama dengan beranda). */}
+        <Skeleton className="mt-2 h-6 w-56 sm:hidden" />
         <div className="mt-8 rounded-2xl border border-dashed border-input bg-card px-6 py-10 sm:px-10">
           <Skeleton className="h-10 w-28" />
-          <Skeleton className="mt-5 h-6 w-52" />
-          <Skeleton className="mt-3 h-4 w-full max-w-xl" />
-          <Skeleton className="mt-2 h-4 w-3/4 max-w-md" />
+          <Skeleton className="mt-5 h-7 w-52" />
+          {/* Paragraf: dua baris di layar lebar, empat sampai lima baris di HP. */}
+          <div className="mt-2 flex max-w-xl flex-col gap-2 py-1">
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-full sm:w-3/4" />
+            <Skeleton className="h-4 w-full sm:hidden" />
+            <Skeleton className="h-4 w-2/3 sm:hidden" />
+          </div>
         </div>
-        <Skeleton className="mt-12 h-6 w-32" />
+        <Skeleton className="mt-12 h-7 w-32" />
         <div className="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
           {[0, 1].map((i) => (
             <div key={i} className="grid gap-x-8 gap-y-2 px-6 py-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-center">

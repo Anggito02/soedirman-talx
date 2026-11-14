@@ -158,3 +158,29 @@ Tidak ada lagi temuan CRITICAL atau HIGH yang terbuka. Yang tersisa: MEDIUM 5 (h
 tepi kolom isian), MEDIUM 9 (skrip uji model), dan LOW 1 sampai 3, 5, 6. Empat agent yang belum diulang sebaiknya
 dijalankan lagi sebelum deploy berikutnya.
 
+## Review ulang empat agent — 14 November 2026 (sebelum deploy)
+
+code-reviewer, typescript-reviewer, react-reviewer, dan performance-optimizer dijalankan ulang atas perubahan
+sejak `c761c6b`. Tidak ada temuan CRITICAL atau HIGH. Ketiga HIGH performa lama dinyatakan **tertutup**.
+
+| Temuan | Status |
+|---|---|
+| [MEDIUM] Deteksi cookie sesi tanpa tes dan bergantung pada nama internal paket | Diperbaiki: `src/lib/auth/session-cookie.ts` mencocokkan nama persis, dengan tes yang juga mengunci nama itu terhadap isi paket |
+| [MEDIUM] Tes isolasi `readAsUser` tidak membuktikan apa-apa | Diperbaiki: tes kini memakai dua pengguna dan memastikan data pengguna lain tidak terlihat |
+| [MEDIUM] Kerangka masuk dan daftar tidak setinggi formulir asli | Diperbaiki: tinggi tiap baris disamakan |
+| [MEDIUM] Kerangka beranda kurang baris email di HP | Diperbaiki |
+| [MEDIUM] `readAsUser` secara tipe menerima query tulis | Diterima: `readOnly` transaksi yang menjaga, ada tesnya, dan dicatat di komentar |
+| [MEDIUM] Sisa tunggu terbesar adalah `getSession` ke Neon Auth | Belum: cache cookie sesi (5 menit) sudah aktif bawaan; perlu diukur di produksi sebelum menaikkan TTL |
+| [LOW] Hasil transaksi diambil lewat indeks tetap | Diperbaiki: mengambil hasil terakhir dan melempar galat bila hilang |
+| [LOW] Asersi `as` di tes | Diperbaiki dengan type guard dan Zod |
+| [LOW] Indentasi JSX halaman depan | Diperbaiki |
+| [LOW] Spinner melebarkan tombol, pengumuman tunggu pembaca layar, tautan logo tanpa spinner | Belum |
+| [LOW] Penempatan Worker dekat Neon, biaya kunjungan pertama | Belum; perlu diukur di produksi |
+
+Pengecekan setelah perbaikan: 20 tes unit, 33 tes database terhadap Neon, dan build lulus. Pengguna yang sudah
+masuk tetap dikenali dengan deteksi cookie yang baru (diuji di browser).
+
+## Vonis akhir: GO dengan catatan
+
+Tersisa MEDIUM 5 (halaman galat), MEDIUM 6 (kontras tepi kolom isian), MEDIUM 9 (skrip uji model), dan beberapa LOW.
+

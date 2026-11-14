@@ -4,7 +4,7 @@ import { AuthShell } from "@/components/auth/auth-shell";
 export default function Loading() {
   return (
     <AuthShell>
-      <AuthFormSkeleton fields={2} label="Memuat halaman masuk" />
+      <AuthFormSkeleton mode="masuk" label="Memuat halaman masuk" />
     </AuthShell>
   );
 }

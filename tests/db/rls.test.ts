@@ -284,9 +284,9 @@ describe.skipIf(!url)("Row Level Security", () => {
           tx.update(workspaceMembers).set({ role: "member" }).where(eq(workspaceMembers.userId, who)),
         );
       const results = await Promise.allSettled([demote(alice), demote(budi)]);
-      const rejected = results.filter((r) => r.status === "rejected");
+      const rejected = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
       expect(rejected).toHaveLength(1);
-      expect(fullMessage((rejected[0] as PromiseRejectedResult).reason)).toMatch(/workspace_last_admin/);
+      expect(fullMessage(rejected[0].reason)).toMatch(/workspace_last_admin/);
       const admins = await withUser(url, alice, (tx) =>
         tx.select().from(workspaceMembers).where(eq(workspaceMembers.role, "admin")),
       );
