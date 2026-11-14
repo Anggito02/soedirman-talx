@@ -485,6 +485,7 @@ Aturan kerja:
 | Data pribadi bocor antar-pengguna | Pelanggaran kepercayaan tim | Row Level Security dengan tes, pemisahan hasil netral dan per brain |
 | Peta pengetahuan berantakan saat brain membesar | Sulit dibaca | Penyatuan konsep, batas jumlah konsep yang ditampilkan, tampilan bertingkat |
 | Data sensitif masuk ke penyedia sebelum kebijakannya dipastikan | Rekaman dipakai melatih model | Larangan di bagian 12, verifikasi kebijakan di Fase 0 |
+| Kuota gratis Deepgram dan Gemini dipakai untuk rekaman asli | Isi rekaman atau rekap dipakai penyedia untuk meningkatkan model | Keputusan bagian 19 dan 20: hanya rekaman contoh selama uji coba; matikan pemakaian data sebelum rekaman asli |
 
 ## 18. Keputusan yang masih terbuka
 
@@ -493,13 +494,26 @@ Diputuskan paling lambat pada fase yang disebut.
 1. Model transkripsi dan model summary di Workers AI, atau penyedia lain untuk summary akhir — Fase 0, dari hasil uji teknis.
 2. Tempat mengubah dan memotong file unggahan (browser atau Cloudflare Containers) dan batas akhir ukuran serta durasi — Fase 0.
 3. Domain — sebelum Fase 3. Nama produk sudah diputuskan: Soedirman-Talx.
-4. Pemisahan pembicara: penyedia dan jadwal — lewat tanya jawab sebelum dikerjakan (bagian 19).
-5. Rekap suara: penyedia suara, gaya, dan kapan dibuat — lewat tanya jawab sebelum dikerjakan (bagian 20).
+4. Pemisahan pembicara — **diputuskan 15 November 2026**: Deepgram nova-3 (bagian 19).
+5. Rekap suara — **diputuskan 15 November 2026**: satu narator, dibuat saat diminta, Gemini Flash TTS (bagian 20).
 6. Aplikasi native atau cukup PWA — Fase 5.
 
 ## 19. Fitur baru: pemisahan pembicara
 
-Status: **rancangan, menunggu tanya jawab dengan pemilik proyek** sebelum dikerjakan (diminta 15 November 2026).
+Status: **disepakati lewat tanya jawab 15 November 2026**; menunggu kunci API Deepgram untuk mulai dikerjakan.
+
+### Keputusan
+
+| Hal | Keputusan |
+|---|---|
+| Penyedia | **Deepgram nova-3 lewat API Deepgram langsung** (bukan lewat Workers AI, yang tidak mendukung bahasa Indonesia). Bahasa Indonesia didukung, pemisahan pembicara termasuk harga. |
+| Biaya | Kredit gratis $200 tanpa kartu dan tanpa kedaluwarsa, sekitar 775 jam audio. Setelah itu $0,0043 per menit (sekitar Rp4.300 per jam). Dicek dari halaman harga Deepgram, 15 November 2026. |
+| Bahasa Jawa dan Sunda | Tidak didukung Deepgram. Rekaman yang bahasanya dipilih Jawa atau Sunda tetap ditranskripsi Whisper, tanpa label pembicara; pengguna bisa menandai pembicara manual. |
+| Kebijakan data | Selama uji coba dengan rekaman contoh, kuota gratis dipakai apa adanya. **Sebelum memproses rekaman asli yang sensitif**, panggilan Deepgram wajib memakai opsi keluar dari program peningkatan model (`mip_opt_out`). |
+| Kunci API | `DEEPGRAM_API_KEY` sebagai secret Worker, dibuat pemilik proyek di akun Deepgram. |
+
+Pemilihan penyedia per rekaman: bahasa Indonesia atau "deteksi otomatis" memakai Deepgram; Jawa dan Sunda memakai
+Whisper. Lapisan penyedia AI (`src/lib/ai`) mendapat `Transcriber` kedua, sehingga alur pemrosesan tidak berubah.
 
 ### Tujuan
 
@@ -542,7 +556,17 @@ tiap orang.
 
 ## 20. Fitur baru: rekap suara
 
-Status: **rancangan, menunggu tanya jawab dengan pemilik proyek** sebelum dikerjakan (diminta 15 November 2026).
+Status: **disepakati lewat tanya jawab 15 November 2026**; menunggu kunci API Google AI Studio untuk mulai dikerjakan.
+
+### Keputusan
+
+| Hal | Keputusan |
+|---|---|
+| Gaya | Satu narator, rekap 2 sampai 3 menit. |
+| Kapan dibuat | Saat pengguna menekan tombol di halaman rekaman, tidak otomatis. |
+| Penyedia suara | **Gemini Flash TTS** (Google AI Studio). Gaya baca diarahkan lewat instruksi (santai, hangat, tempo sedang). Ada kuota gratis; tingkat berbayar sekitar $0,04 per rekap 3 menit (dicek dari halaman harga Gemini API, 15 November 2026; harga keluaran audio naik dua kali lipat mulai 1 Januari 2027). |
+| Kebijakan data | Selama uji coba, kuota gratis dipakai (Google memakai isinya untuk meningkatkan produk). **Sebelum memproses rekaman asli yang sensitif**, pindah ke tingkat berbayar yang tidak memakai isinya. |
+| Kunci API | `GEMINI_API_KEY` sebagai secret Worker, dibuat pemilik proyek di Google AI Studio. |
 
 ### Tujuan
 
