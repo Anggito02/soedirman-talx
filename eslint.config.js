@@ -7,6 +7,8 @@ export default tseslint.config(
   { ignores: ["dist", ".vinext", ".cloudflare", ".next", "node_modules", "graphify-out", "db/migrations"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  // Skrip Node di luar aplikasi (uji dan alat bantu).
+  { files: ["**/*.mjs"], languageOptions: { globals: globals.node } },
   {
     files: ["**/*.{ts,tsx}"],
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
