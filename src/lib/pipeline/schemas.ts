@@ -1,0 +1,118 @@
+import { z } from "zod";
+
+/**
+ * Bentuk keluaran AI pada alur pemrosesan (docs/PLAN.md bagian 8 dan 9).
+ *
+ * Skema sengaja longgar soal jumlah butir: model kadang memberi lebih atau kurang dari yang diminta,
+ * dan itu dirapikan oleh `./postprocess.ts`, bukan dijadikan galat. Yang tidak ditawar: bentuk dan
+ * rujukan sumber. `sumber` berisi nomor segmen transkrip yang mendukung butir itu.
+ *
+ * Model kadang menulis sumber di dalam teks ("Jalan rusak [4, 5].") atau memberi butir sebagai teks
+ * polos. `cited` merapikan kedua bentuk itu sebelum divalidasi (terlihat pada uji 14 Nov 2026).
+ */
+
+const CITATION = /\s*\[(\d+(?:\s*[,;]\s*\d+)*)\]/g;
+
+/** Nomor sumber yang ditulis di dalam teks, mis. "[4, 5]". */
+export function citationsIn(text: string): number[] {
+  return [...text.matchAll(CITATION)].flatMap((m) => m[1].split(/[,;]/).map((n) => Number(n.trim())));
+}
+
+export function stripCitations(text: string): string {
+  return text.replace(CITATION, "").replace(/\s+([.,;:])/g, "$1").trim();
+}
+
+const sumber = z.array(z.coerce.number().int().nonnegative());
+const teks = z.string().trim().min(1);
+
+/**
+ * Butir bersumber. Menerima objek lengkap, objek tanpa `sumber` (sumber diambil dari teksnya), atau
+ * teks polos (dijadikan `{ teks, sumber }`). Penanda sumber selalu dibuang dari teks yang ditampilkan.
+ */
+function cited<S extends z.ZodRawShape>(shape: S, textKeys: Array<keyof S & string>) {
+  return z.preprocess(
+    (value) => {
+      if (typeof value === "string") return { [textKeys[0]]: stripCitations(value), sumber: citationsIn(value) };
+      if (!value || typeof value !== "object") return value;
+      const record = { ...(value as Record<string, unknown>) };
+      const found: number[] = [];
+      for (const key of textKeys) {
+        if (typeof record[key] === "string") {
+          found.push(...citationsIn(record[key]));
+          record[key] = stripCitations(record[key]);
+        }
+      }
+      if (!Array.isArray(record.sumber)) record.sumber = found;
+      return record;
+    },
+    z.object({ ...shape, sumber }),
+  );
+}
+
+export const followUpKind = z.enum(["keputusan", "tugas", "pertanyaan"]);
+
+/** Tahap 4: ekstraksi satu bagian rekaman. */
+export const extractionSchema = z.object({
+  judul: teks,
+  poinKunci: z.array(cited({ teks }, ["teks"])),
+  konsep: z.array(cited({ nama: teks, definisi: teks }, ["definisi", "nama"])),
+  hubungan: z.array(cited({ dari: teks, ke: teks, label: teks }, ["label"])),
+  kutipan: z.array(cited({ teks }, ["teks"])),
+  tindakLanjut: z.array(cited({ jenis: followUpKind, teks }, ["teks"])),
+});
+export type Extraction = z.infer<typeof extractionSchema>;
+
+/** Tahap 6: summary lima lapis (docs/PLAN.md bagian 9). */
+export const summarySchema = z.object({
+  inti: z.string().trim().min(1).transform(stripCitations),
+  poinKunci: z.array(cited({ teks }, ["teks"])),
+  topik: z.array(cited({ judul: teks, isi: teks }, ["isi", "judul"])),
+  peta: z.object({
+    konsep: z.array(z.object({ nama: teks, definisi: teks.transform(stripCitations) })),
+    hubungan: z.array(z.object({ dari: teks, ke: teks, label: teks })),
+  }),
+  tindakLanjut: z.array(cited({ jenis: followUpKind, teks }, ["teks"])),
+});
+export type SummaryLayers = z.infer<typeof summarySchema>;
+
+/** Tahap 7: pemeriksaan mutu terhadap rubrik. */
+export const qualitySchema = z.object({
+  skorMudahDipahami: z.coerce.number().int().min(1).max(5),
+  masalah: z.array(
+    z.object({
+      jenis: z.enum(["tidak_didukung", "topik_hilang", "sulit_dipahami"]),
+      butir: z.string(),
+      alasan: z.string(),
+    }),
+  ),
+});
+export type QualityReport = z.infer<typeof qualitySchema>;
+
+/** Contoh bentuk yang disertakan di instruksi; model lebih patuh pada contoh daripada pada skema. */
+export const EXTRACTION_EXAMPLE = {
+  judul: "Biaya perbaikan jalan",
+  poinKunci: [{ teks: "Dana desa yang tersisa 95 juta rupiah.", sumber: [13] }],
+  konsep: [{ nama: "Dana desa", definisi: "Anggaran desa untuk pembangunan.", sumber: [13] }],
+  hubungan: [{ dari: "Jalan dusun", ke: "Dana desa", label: "dibiayai", sumber: [15] }],
+  kutipan: [{ teks: "Yang 150 meter paling parah kita cor dulu.", sumber: [15] }],
+  tindakLanjut: [{ jenis: "tugas", teks: "Pak Carik menyiapkan usulan ke kabupaten.", sumber: [17] }],
+};
+
+export const SUMMARY_EXAMPLE = {
+  inti: "Rapat membahas perbaikan jalan dusun. Warga sepakat memperbaiki bagian terparah lebih dulu.",
+  poinKunci: [{ teks: "Bagian terparah 150 meter dicor dengan dana desa.", sumber: [15] }],
+  topik: [{ judul: "Biaya", isi: "Dana desa tersisa 95 juta. Pengecoran penuh butuh 180 juta.", sumber: [12, 13] }],
+  peta: {
+    konsep: [
+      { nama: "Jalan dusun", definisi: "Jalan dari pertigaan masjid sampai jembatan." },
+      { nama: "Dana desa", definisi: "Anggaran desa untuk pembangunan." },
+    ],
+    hubungan: [{ dari: "Jalan dusun", ke: "Dana desa", label: "dibiayai" }],
+  },
+  tindakLanjut: [{ jenis: "keputusan", teks: "Gotong royong tiap Minggu mulai tanggal 9.", sumber: [19] }],
+};
+
+export const QUALITY_EXAMPLE = {
+  skorMudahDipahami: 4,
+  masalah: [{ jenis: "tidak_didukung", butir: "Gotong royong mulai 9 April", alasan: "Bahan sumber tidak menyebut bulan." }],
+};

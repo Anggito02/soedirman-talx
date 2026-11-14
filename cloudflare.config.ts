@@ -1,15 +1,19 @@
-import { bindings, defineConfig, defineWorker } from "cf/config";
+import { bindings, defineConfig, defineWorker, exports } from "cf/config";
 
 export default defineConfig({
   worker: defineWorker({
     name: "soedirman-talx",
-    entrypoint: "vinext/server/fetch-handler",
+    entrypoint: "./src/worker.ts",
     compatibilityDate: "2026-11-13",
     compatibilityFlags: ["nodejs_compat"],
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
       runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
+    },
+    exports: {
+      // Alur pemrosesan rekaman (docs/PLAN.md bagian 8).
+      RecordingPipeline: exports.workflow({ name: "soedirman-talx-pipeline" }),
     },
     env: {
       ASSETS: bindings.assets(),
@@ -23,6 +27,11 @@ export default defineConfig({
       // Neon Auth: alamat layanan login dan rahasia penanda tangan cookie sesi.
       NEON_AUTH_BASE_URL: bindings.secret(),
       NEON_AUTH_COOKIE_SECRET: bindings.secret(),
+      PIPELINE: bindings.workflow({
+        name: "soedirman-talx-pipeline",
+        worker: "soedirman-talx",
+        exportName: "RecordingPipeline",
+      }),
     },
   }),
 });
