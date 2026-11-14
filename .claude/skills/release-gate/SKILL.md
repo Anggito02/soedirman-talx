@@ -3,7 +3,7 @@ name: release-gate
 description: Pemeriksaan multi-agent "siap rilis?" untuk Record to Summary — dari kesehatan build & tes sampai review kode dan keamanan — lalu memberi vonis GO / NO-GO di docs/RELEASE_REPORT.md. Pakai sebelum push ke branch utama/deploy, di akhir setiap fase, atau saat user minta "cek siap rilis", "audit keamanan", "release gate".
 ---
 
-# Release Gate — Record to Summary
+# Release Gate — Soedirman-Talx
 
 Tiga tahap berurutan. Tahap 2 memakai subagent **paralel** (satu pesan, banyak panggilan Agent) agar cepat
 dan konteks utama tetap ringan.

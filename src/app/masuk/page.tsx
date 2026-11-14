@@ -3,7 +3,7 @@ import { AuthForm } from "@/components/auth/auth-form";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { getSessionUser } from "@/lib/auth/server";
 
-export const metadata = { title: "Masuk — Record to Summary" };
+export const metadata = { title: "Masuk — Soedirman-Talx" };
 
 export default async function MasukPage() {
   if (await getSessionUser()) redirect("/beranda");

@@ -41,7 +41,7 @@ export default function Home() {
   return (
     <div className="min-h-screen">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
-        <Link href="/" aria-label="Record to Summary, halaman depan">
+        <Link href="/" aria-label="Soedirman-Talx, halaman depan">
           <Logo />
         </Link>
         <nav className="flex items-center gap-1.5">

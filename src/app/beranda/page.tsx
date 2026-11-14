@@ -5,7 +5,7 @@ import { Logo } from "@/components/brand/logo";
 import { getAccount } from "@/lib/account/bootstrap";
 import { getSessionUser } from "@/lib/auth/server";
 
-export const metadata = { title: "Beranda — Record to Summary" };
+export const metadata = { title: "Beranda — Soedirman-Talx" };
 
 export default async function BerandaPage() {
   const user = await getSessionUser();
@@ -35,7 +35,7 @@ export default async function BerandaPage() {
     <div className="min-h-screen">
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
-          <Link href="/beranda" aria-label="Record to Summary, beranda">
+          <Link href="/beranda" aria-label="Soedirman-Talx, beranda">
             <Logo />
           </Link>
           <div className="flex items-center gap-4">

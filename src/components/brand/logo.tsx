@@ -19,7 +19,7 @@ export function Logo({ className, inverted = false }: { className?: string; inve
     <span className={cn("inline-flex items-center gap-2.5", className)}>
       <LogoMark className={inverted ? "rounded-[7px] ring-1 ring-white/25" : undefined} />
       <span className={cn("text-[15px] font-bold tracking-tight whitespace-nowrap", inverted ? "text-white" : "text-nila-pekat")}>
-        Record to Summary
+        Soedirman-Talx
       </span>
     </span>
   );

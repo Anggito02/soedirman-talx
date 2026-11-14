@@ -1,4 +1,6 @@
-# Rencana Pengembangan — Record to Summary
+# Rencana Pengembangan — Soedirman-Talx
+
+Nama produk: **Soedirman-Talx** (sebelumnya bernama kerja "Record to Summary"). Nama folder proyek tetap `record-to-summary`.
 
 Dokumen acuan untuk seluruh pengembangan. Dibuat 13 November 2026. Status: perencanaan selesai, belum ada kode.
 
@@ -481,6 +483,6 @@ Diputuskan paling lambat pada fase yang disebut.
 
 1. Model transkripsi dan model summary di Workers AI, atau penyedia lain untuk summary akhir — Fase 0, dari hasil uji teknis.
 2. Tempat mengubah dan memotong file unggahan (browser atau Cloudflare Containers) dan batas akhir ukuran serta durasi — Fase 0.
-3. Nama produk dan domain — sebelum Fase 3.
+3. Domain — sebelum Fase 3. Nama produk sudah diputuskan: Soedirman-Talx.
 4. Pemisahan pembicara otomatis atau penandaan manual — Fase 4.
 5. Aplikasi native atau cukup PWA — Fase 5.

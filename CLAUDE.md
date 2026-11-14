@@ -17,7 +17,7 @@ Rules:
 - After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
 - A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.
 
-## Proyek: Record to Summary
+## Proyek: Soedirman-Talx
 
 Web app perekam sesi yang menghasilkan transkrip, summary berlapis, dan peta pengetahuan per brain.
 Rencana lengkap ada di `docs/PLAN.md` dan menjadi acuan utama; baca bagian yang relevan sebelum mengerjakan fitur.

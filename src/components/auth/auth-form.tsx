@@ -84,7 +84,7 @@ export function AuthForm({ mode }: { mode: "masuk" | "daftar" }) {
 
   return (
     <div className="w-full max-w-[25rem]">
-      <Link href="/" className="inline-block lg:hidden" aria-label="Record to Summary, halaman depan">
+      <Link href="/" className="inline-block lg:hidden" aria-label="Soedirman-Talx, halaman depan">
         <Logo />
       </Link>
       <h1 className="mt-8 text-3xl font-extrabold tracking-[-0.025em] text-nila-pekat lg:mt-0">{t.title}</h1>

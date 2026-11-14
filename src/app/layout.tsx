@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Record to Summary",
+  title: "Soedirman-Talx",
   description: "Rekam sesi, dapatkan ringkasan dan peta pengetahuannya.",
 };
 
