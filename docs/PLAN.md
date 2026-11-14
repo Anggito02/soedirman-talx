@@ -493,5 +493,96 @@ Diputuskan paling lambat pada fase yang disebut.
 1. Model transkripsi dan model summary di Workers AI, atau penyedia lain untuk summary akhir — Fase 0, dari hasil uji teknis.
 2. Tempat mengubah dan memotong file unggahan (browser atau Cloudflare Containers) dan batas akhir ukuran serta durasi — Fase 0.
 3. Domain — sebelum Fase 3. Nama produk sudah diputuskan: Soedirman-Talx.
-4. Pemisahan pembicara otomatis atau penandaan manual — Fase 4.
-5. Aplikasi native atau cukup PWA — Fase 5.
+4. Pemisahan pembicara: penyedia dan jadwal — lewat tanya jawab sebelum dikerjakan (bagian 19).
+5. Rekap suara: penyedia suara, gaya, dan kapan dibuat — lewat tanya jawab sebelum dikerjakan (bagian 20).
+6. Aplikasi native atau cukup PWA — Fase 5.
+
+## 19. Fitur baru: pemisahan pembicara
+
+Status: **rancangan, menunggu tanya jawab dengan pemilik proyek** sebelum dikerjakan (diminta 15 November 2026).
+
+### Tujuan
+
+Dalam satu rekaman dengan beberapa orang (interview, rapat, diskusi), pengguna bisa melihat dan mendengar apa
+yang disampaikan masing-masing orang secara terpisah, termasuk kekhawatiran (concern), usulan, dan pertanyaan
+tiap orang.
+
+### Yang dilihat pengguna
+
+1. **Transkrip berlabel pembicara.** Setiap bagian transkrip diberi label "Pembicara 1", "Pembicara 2", dan
+   seterusnya, dengan warna berbeda.
+2. **Memberi nama pembicara.** Pengguna mengganti label menjadi nama ("Pak Kades", "Bu Sri"). Nama itu dipakai di
+   seluruh halaman dan di summary.
+3. **Ringkasan per pembicara.** Satu kartu per orang berisi: pokok yang disampaikan, kekhawatiran, usulan, dan
+   pertanyaan, masing-masing dengan cap waktu sumber.
+4. **Dengar satu pembicara saja.** Pemutar bisa memutar berurutan hanya bagian-bagian yang diucapkan satu orang,
+   melompati yang lain.
+5. **Summary utama** menyebut siapa mengusulkan atau memutuskan apa, memakai nama yang sudah diberikan pengguna.
+
+### Kendala teknis
+
+- Whisper di Workers AI **tidak** memisahkan pembicara.
+- nova-3 di Workers AI memisahkan pembicara tetapi **tidak** mendukung bahasa Indonesia (uji teknis 2).
+- Jadi pemisahan pembicara membutuhkan salah satu dari:
+  - **Penyedia transkripsi lain** yang mendukung bahasa Indonesia dan pemisahan pembicara sekaligus, misalnya
+    ElevenLabs Scribe (menurut halamannya: bahasa Indonesia akurasi tinggi, bahasa Jawa akurasi sedang, bahasa
+    Sunda tidak disebut; sekitar $0,40 per jam audio, belum diverifikasi), AssemblyAI, Deepgram langsung, atau
+    Speechmatics. Audio dikirim ke luar Cloudflare, jadi kebijakan data penyedia itu harus diperiksa dulu.
+  - **Penandaan manual** oleh pengguna (memilih bagian transkrip lalu menandai pembicaranya). Gratis, tetapi
+    melelahkan untuk rekaman panjang.
+  - **Tebakan AI dari teks** (siapa berbicara berdasarkan isi kalimat). Murah, tetapi tidak bisa diandalkan dan
+    tidak disarankan sebagai satu-satunya cara.
+
+### Perubahan data (rancangan)
+
+- `recording_speakers`: rekaman, label asal (S1, S2), nama tampilan, warna.
+- `transcript_segments.speaker`: label pembicara per segmen.
+- Lapis summary baru `perPembicara`: daftar orang dengan pokok, kekhawatiran, usulan, dan pertanyaan bersumber.
+- Hak akses mengikuti rekaman (pemilik rekaman), dengan tes RLS seperti tabel rekaman lain.
+
+## 20. Fitur baru: rekap suara
+
+Status: **rancangan, menunggu tanya jawab dengan pemilik proyek** sebelum dikerjakan (diminta 15 November 2026).
+
+### Tujuan
+
+Setiap summary bisa didengarkan sebagai rekap suara berdurasi pendek, dengan suara yang enak didengar dan tidak
+terdengar seperti mesin, untuk didengar sambil berkendara atau berjalan.
+
+### Cara kerja (rancangan)
+
+1. **Naskah lisan.** AI menulis ulang summary menjadi naskah untuk didengar, bukan dibaca: kalimat pendek,
+   kata penghubung antarbagian ("Pertama", "Yang belum diputuskan"), angka ditulis seperti diucapkan
+   ("sembilan puluh lima juta rupiah"), tanpa daftar berpoin dan tanpa cap waktu. Isinya tetap hanya dari summary
+   yang sudah lolos pemeriksaan sumber.
+2. **Suara.** Naskah diubah menjadi suara dengan text-to-speech neural berbahasa Indonesia, dengan jeda alami
+   antarbagian. Berkas MP3 disimpan di R2.
+3. **Pemutar** di halaman rekaman, di atas summary, dengan tombol unduh. Kecepatan putar bisa diatur.
+4. Bila summary berubah (diproses ulang atau disunting), rekap suara dibuat ulang.
+
+### Agar terdengar manusiawi
+
+- Naskah ditulis untuk telinga (lihat langkah 1); ini sama pentingnya dengan pilihan suara.
+- Memakai suara neural kelas tertinggi yang tersedia untuk bahasa Indonesia, dengan pengaturan jeda dan intonasi.
+- Uji dengar oleh tim pada beberapa pilihan suara sebelum memilih satu sebagai bawaan.
+
+### Kendala teknis
+
+- Workers AI **tidak** punya suara bahasa Indonesia: MeloTTS tidak mencakup bahasa Indonesia, dan Aura hanya
+  Inggris dan Spanyol (dicek 15 November 2026).
+- Jadi rekap suara membutuhkan penyedia luar, misalnya ElevenLabs (paling natural, sekitar $0,08 per 1.000
+  karakter, belum diverifikasi), Google Cloud Text-to-Speech Chirp 3 HD (mendukung `id-ID`; harga belum dicek),
+  Azure Speech (suara neural `id-ID`, ada jatah gratis bulanan), atau OpenAI TTS.
+- Yang dikirim ke penyedia hanya naskah rekap, bukan audio rekaman asli.
+- Bahasa Jawa dan Sunda: tidak ada penyedia di atas yang menyebut suara Jawa atau Sunda, jadi rekap selalu dalam
+  bahasa Indonesia, sesuai aturan summary di bagian 10.
+
+### Perkiraan biaya (kasar, belum diverifikasi)
+
+Rekap 2 sampai 3 menit sekitar 2.000 sampai 3.000 karakter. Dengan ElevenLabs itu sekitar $0,16 sampai $0,24
+(Rp2.600 sampai Rp4.000) per rekap; dengan Google atau Azure jauh lebih murah.
+
+## 21. Catatan uji dari pemilik proyek
+
+- 15 November 2026: perekaman mikrofon di halaman Rekam sudah dicoba pemilik proyek dan berhasil.
+- Uji bahasa Jawa dan Sunda akan dilakukan pemilik proyek dengan rekaman asli.
