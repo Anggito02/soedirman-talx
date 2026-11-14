@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { authClient } from "@/lib/auth/client";
+import { getAuthClient } from "@/lib/auth/client";
 
 export function SignOutButton() {
   const [pending, setPending] = useState(false);
@@ -10,7 +10,7 @@ export function SignOutButton() {
   async function signOut() {
     setPending(true);
     try {
-      await authClient.signOut();
+      await (await getAuthClient()).signOut();
     } finally {
       window.location.assign("/masuk");
     }

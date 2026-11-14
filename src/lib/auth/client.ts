@@ -1,6 +1,17 @@
 "use client";
 
-import { createAuthClient } from "@neondatabase/auth/next";
+type AuthClient = ReturnType<typeof import("@neondatabase/auth/next").createAuthClient>;
 
-/** Klien login di browser; berbicara dengan /api/auth di aplikasi ini. */
-export const authClient = createAuthClient();
+let client: Promise<AuthClient> | undefined;
+
+/**
+ * Klien login di browser; berbicara dengan /api/auth di aplikasi ini.
+ *
+ * Paketnya dimuat saat pertama dipakai (di dalam event handler), tidak lewat import biasa:
+ * komponen client ikut dievaluasi saat render di server, dan paket ini menjalankan timer
+ * atau nilai acak saat dimuat, yang dilarang Workers di luar penanganan permintaan.
+ */
+export function getAuthClient(): Promise<AuthClient> {
+  client ??= import("@neondatabase/auth/next").then((m) => m.createAuthClient());
+  return client;
+}

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { authClient } from "@/lib/auth/client";
+import { getAuthClient } from "@/lib/auth/client";
 
 const copy = {
   masuk: {
@@ -55,16 +55,19 @@ export function AuthForm({ mode }: { mode: "masuk" | "daftar" }) {
     try {
       const result =
         mode === "daftar"
-          ? await authClient.signUp.email({ email, password, name })
-          : await authClient.signIn.email({ email, password });
+          ? await (await getAuthClient()).signUp.email({ email, password, name })
+          : await (await getAuthClient()).signIn.email({ email, password });
       if (result.error) {
         setError(explain(result.error.message));
         return;
       }
       // Muat ulang penuh supaya server membaca sesi yang baru.
       window.location.assign("/beranda");
-    } catch {
-      setError("Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.");
+    } catch (cause) {
+      // Klien Neon Auth melempar galat untuk balasan seperti 401 (sandi salah); hanya
+      // kegagalan jaringan (TypeError dari fetch) yang berarti server tidak terjangkau.
+      const message = cause instanceof Error && !(cause instanceof TypeError) ? cause.message : "";
+      setError(message ? explain(message) : "Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.");
     } finally {
       setPending(false);
     }
