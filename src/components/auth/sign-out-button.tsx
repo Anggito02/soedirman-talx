@@ -25,7 +25,7 @@ export function SignOutButton() {
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <Button variant="outline" onClick={signOut} disabled={pending}>
+      <Button variant="outline" className="h-10 bg-card px-4 text-sm" onClick={signOut} disabled={pending}>
         {pending ? "Keluar…" : "Keluar"}
       </Button>
       {failed && (

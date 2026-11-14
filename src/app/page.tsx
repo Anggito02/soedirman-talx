@@ -1,20 +1,130 @@
 import Link from "next/link";
+import { Logo } from "@/components/brand/logo";
+import { Specimen } from "@/components/brand/specimen";
 import { Button } from "@/components/ui/button";
+
+const steps = [
+  {
+    title: "Rekam atau unggah",
+    text: "Rekam langsung dari HP atau laptop, atau unggah file rekaman yang sudah ada. Sesi berjam-jam tetap bisa.",
+  },
+  {
+    title: "Aplikasi menyusun hasilnya",
+    text: "Setelah rekaman selesai, kamu mendapat transkrip, ringkasan berlapis, dan peta konsepnya dalam bahasa Indonesia.",
+  },
+  {
+    title: "Kumpulkan dalam brain",
+    text: "Gabungkan beberapa rekaman dalam satu topik. Aplikasi menyarankan rekaman mana yang saling berhubungan.",
+  },
+];
+
+const brains = [
+  {
+    name: "Main Brain",
+    who: "Hanya kamu",
+    text: "Dasar pengetahuanmu: bidang, istilah, dan hal yang sudah kamu kuasai. Ringkasan menyesuaikan diri dengannya.",
+  },
+  {
+    name: "Private Brain",
+    who: "Hanya kamu",
+    text: "Satu brain untuk satu topik pribadi, misalnya satu mata kuliah atau satu rangkaian interview.",
+  },
+  {
+    name: "Collective Brain",
+    who: "Anggota yang kamu undang",
+    text: "Pengetahuan bersama tim. Rekaman baru masuk ke sini kalau pemiliknya sendiri yang menambahkannya.",
+  },
+];
 
 export default function Home() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-4 py-10">
-      <h1 className="text-3xl font-semibold">Record to Summary</h1>
-      <p className="text-muted-foreground">
-        Rekam sesi belajar, interview, atau rapat. Setelah rekaman selesai, aplikasi menyusun transkrip,
-        ringkasan, dan peta pengetahuannya.
-      </p>
-      <div className="flex gap-3">
-        <Button render={<Link href="/masuk" />}>Masuk</Button>
-        <Button variant="outline" render={<Link href="/daftar" />}>
-          Daftar
-        </Button>
-      </div>
-    </main>
+    <div className="min-h-screen">
+      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
+        <Link href="/" aria-label="Record to Summary, halaman depan">
+          <Logo />
+        </Link>
+        <nav className="flex items-center gap-1.5">
+          <Button variant="ghost" className="hidden h-10 px-3.5 text-sm sm:inline-flex" render={<Link href="/masuk" />}>
+            Masuk
+          </Button>
+          <Button className="h-10 px-4 text-sm" render={<Link href="/daftar" />}>
+            Buat akun
+          </Button>
+        </nav>
+      </header>
+
+      <main>
+        <section className="mx-auto grid w-full max-w-6xl gap-10 px-5 pt-8 pb-16 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-14 lg:pt-14 lg:pb-24">
+          <div>
+            <h1 className="text-[2.5rem] leading-[1.05] font-extrabold tracking-[-0.035em] text-nila-pekat sm:text-6xl lg:text-[4rem]">
+              Sesi dua jam, dipahami dalam dua menit.
+            </h1>
+            <p className="mt-6 max-w-[34rem] text-lg leading-relaxed text-muted-foreground">
+              Rekam sesi belajar, interview, atau rapat. Aplikasi menyusun ringkasan dan peta pengetahuannya, dan
+              setiap poin menunjuk ke menit rekaman tempat hal itu dibicarakan.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Button className="h-12 px-6 text-base" render={<Link href="/daftar" />}>
+                Buat akun
+              </Button>
+              <Button variant="outline" className="h-12 bg-card px-6 text-base" render={<Link href="/masuk" />}>
+                Masuk
+              </Button>
+            </div>
+            <p className="mt-5 text-sm text-muted-foreground">
+              Fitur rekam dan unggah sedang dibangun. Akun yang dibuat sekarang langsung siap dipakai begitu rilis.
+            </p>
+          </div>
+          <Specimen />
+        </section>
+
+        <section className="border-y border-border bg-card">
+          <div className="mx-auto w-full max-w-6xl px-5 py-16 sm:px-8 lg:py-20">
+            <h2 className="max-w-xl text-3xl leading-tight font-extrabold tracking-[-0.025em] text-nila-pekat">
+              Dari tombol rekam sampai pengetahuan yang bisa dicari
+            </h2>
+            <ol className="mt-10 grid gap-8 md:grid-cols-3 md:gap-10">
+              {steps.map((step, i) => (
+                <li key={step.title} className="border-t-2 border-nila pt-5">
+                  <span className="text-sm font-bold tabular-nums text-accent-foreground">Langkah {i + 1}</span>
+                  <h3 className="mt-1.5 text-lg font-bold text-nila-pekat">{step.title}</h3>
+                  <p className="mt-2 leading-relaxed text-muted-foreground">{step.text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section className="mx-auto grid w-full max-w-6xl gap-8 px-5 py-16 sm:px-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-14 lg:py-20">
+          <div>
+            <h2 className="text-3xl leading-tight font-extrabold tracking-[-0.025em] text-nila-pekat">
+              Tiga jenis brain, satu aturan privasi
+            </h2>
+            <p className="mt-4 leading-relaxed text-muted-foreground">
+              Rekamanmu selalu milikmu dulu. Orang lain baru bisa melihatnya kalau kamu sendiri menaruhnya di brain
+              bersama.
+            </p>
+          </div>
+          <dl className="divide-y divide-border border-y border-border">
+            {brains.map((brain) => (
+              <div key={brain.name} className="grid gap-x-8 gap-y-1 py-5 sm:grid-cols-[11rem_1fr]">
+                <dt>
+                  <span className="block font-bold text-nila-pekat">{brain.name}</span>
+                  <span className="mt-0.5 block text-sm text-muted-foreground">Dilihat: {brain.who}</span>
+                </dt>
+                <dd className="leading-relaxed text-foreground/85">{brain.text}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </main>
+
+      <footer className="border-t border-border">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-muted-foreground sm:px-8">
+          <Logo />
+          <p>Dibangun untuk tim internal.</p>
+        </div>
+      </footer>
+    </div>
   );
 }

@@ -2,26 +2,26 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getAuthClient } from "@/lib/auth/client";
 
 const copy = {
   masuk: {
-    title: "Masuk",
-    description: "Masuk untuk melihat rekaman dan brain kamu.",
+    title: "Masuk ke akunmu",
+    description: "Lanjutkan ke rekaman dan brain kamu.",
     submit: "Masuk",
     pending: "Sedang masuk…",
     otherPrompt: "Belum punya akun?",
-    otherLabel: "Daftar",
+    otherLabel: "Buat akun",
     otherHref: "/daftar",
   },
   daftar: {
     title: "Buat akun",
     description: "Akun baru langsung mendapat Main Brain dan workspace sendiri.",
-    submit: "Daftar",
+    submit: "Buat akun",
     pending: "Membuat akun…",
     otherPrompt: "Sudah punya akun?",
     otherLabel: "Masuk",
@@ -38,6 +38,8 @@ function explain(message: string | undefined): string {
   if (/not verified/i.test(text)) return "Email belum diverifikasi. Periksa kotak masuk email kamu.";
   return text || "Terjadi kesalahan. Coba lagi.";
 }
+
+const field = "h-11 bg-card px-3.5 text-[15px]";
 
 export function AuthForm({ mode }: { mode: "masuk" | "daftar" }) {
   const t = copy[mode];
@@ -79,54 +81,64 @@ export function AuthForm({ mode }: { mode: "masuk" | "daftar" }) {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-sm flex-col justify-center px-4 py-10">
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.title}</CardTitle>
-          <CardDescription>{t.description}</CardDescription>
-        </CardHeader>
-        <form onSubmit={onSubmit}>
-          <CardContent className="flex flex-col gap-4">
-            {mode === "daftar" && (
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="name">Nama</Label>
-                <Input id="name" name="name" autoComplete="name" required />
-              </div>
-            )}
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" name="email" type="email" autoComplete="email" required />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="password">Kata sandi</Label>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete={mode === "daftar" ? "new-password" : "current-password"}
-                minLength={8}
-                required
-              />
-            </div>
-            {error && (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
-          </CardContent>
-          <CardFooter className="mt-4 flex flex-col gap-3">
-            <Button type="submit" className="w-full" disabled={pending}>
-              {pending ? t.pending : t.submit}
-            </Button>
-            <p className="text-sm text-muted-foreground">
-              {t.otherPrompt}{" "}
-              <Link href={t.otherHref} className="font-medium text-foreground underline underline-offset-4">
-                {t.otherLabel}
-              </Link>
+    <div className="w-full max-w-[25rem]">
+      <Link href="/" className="inline-block lg:hidden" aria-label="Record to Summary, halaman depan">
+        <Logo />
+      </Link>
+      <h1 className="mt-8 text-3xl font-extrabold tracking-[-0.025em] text-nila-pekat lg:mt-0">{t.title}</h1>
+      <p className="mt-2 text-muted-foreground">{t.description}</p>
+
+      <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-5">
+        {mode === "daftar" && (
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="name">Nama</Label>
+            <Input id="name" name="name" autoComplete="name" required className={field} />
+          </div>
+        )}
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="email">Email</Label>
+          <Input id="email" name="email" type="email" autoComplete="email" required className={field} />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="password">Kata sandi</Label>
+          <Input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete={mode === "daftar" ? "new-password" : "current-password"}
+            minLength={8}
+            required
+            aria-describedby={mode === "daftar" ? "password-hint" : undefined}
+            className={field}
+          />
+          {mode === "daftar" && (
+            <p id="password-hint" className="text-sm text-muted-foreground">
+              Minimal 8 karakter.
             </p>
-          </CardFooter>
-        </form>
-      </Card>
-    </main>
+          )}
+        </div>
+        {error && (
+          <p
+            role="alert"
+            className="rounded-lg border border-destructive/25 bg-destructive/5 px-3.5 py-2.5 text-sm font-medium text-destructive"
+          >
+            {error}
+          </p>
+        )}
+        <Button type="submit" className="mt-1 h-12 w-full text-base" disabled={pending}>
+          {pending ? t.pending : t.submit}
+        </Button>
+      </form>
+
+      <p className="mt-6 text-sm text-muted-foreground">
+        {t.otherPrompt}{" "}
+        <Link
+          href={t.otherHref}
+          className="font-bold text-nila underline decoration-kunyit decoration-2 underline-offset-4"
+        >
+          {t.otherLabel}
+        </Link>
+      </p>
+    </div>
   );
 }

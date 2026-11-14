@@ -1,10 +1,15 @@
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/auth/auth-form";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { getSessionUser } from "@/lib/auth/server";
 
 export const metadata = { title: "Masuk — Record to Summary" };
 
 export default async function MasukPage() {
   if (await getSessionUser()) redirect("/beranda");
-  return <AuthForm mode="masuk" />;
+  return (
+    <AuthShell>
+      <AuthForm mode="masuk" />
+    </AuthShell>
+  );
 }
