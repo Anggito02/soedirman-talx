@@ -5,6 +5,7 @@
   "packageManager": "npm",
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@neondatabase/auth": "^0.6.0-beta",
     "@neondatabase/serverless": "^1.2.0",
     "@vinext/cloudflare": "latest",
     "class-variance-authority": "^0.7.1",

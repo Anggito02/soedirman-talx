@@ -59,7 +59,7 @@ Versi tidak dikunci di sini. Pakai versi stabil terbaru saat Fase 0 dan catat di
 | Tampilan | Tailwind CSS + shadcn/ui | Cepat, konsisten, mudah diatur untuk HP |
 | Hosting | Cloudflare Workers lewat vinext (masih beta) | Keputusan pengguna. Dokumentasi Cloudflare merekomendasikan vinext untuk aplikasi Next.js baru; adapter OpenNext hanya untuk aplikasi lama. Cadangan bila vinext bermasalah: pindah ke OpenNext |
 | Database | Neon (Postgres + pgvector + Row Level Security), diakses dengan driver `@neondatabase/serverless` dan Drizzle ORM | Keputusan pengguna. Ada paket gratis, hak akses tetap dijaga di tingkat database |
-| Login | Better Auth, data pengguna disimpan di Neon | Neon tidak menyediakan login seperti Supabase, jadi perlu pustaka tersendiri yang berjalan di Workers |
+| Login | Neon Auth (Better Auth yang dikelola Neon), paket `@neondatabase/auth` | Hitungan sandi dan email verifikasi dikerjakan Neon. Better Auth yang berjalan di dalam Worker ditolak karena hashing sandi melampaui batas CPU paket gratis Cloudflare. Pengguna tersimpan di schema `neon_auth` pada database yang sama |
 | Penyimpanan audio | Cloudflare R2, unggah langsung dari browser lewat tautan bertanda tangan | Satu platform dengan hosting, tanpa biaya keluar data |
 | Pekerjaan latar belakang | Cloudflare Workflows (ditambah Queues bila perlu) | Pemrosesan rekaman 3 jam melampaui batas waktu satu permintaan, jadi butuh alur bertahap yang bisa diulang per langkah |
 | Peta pengetahuan | React Flow (concept map) dan markmap (mind map) | Dua tampilan dari data yang sama |
@@ -84,7 +84,7 @@ konfigurasi.
 
 Catatan yang wajib dicek di Fase 0 (belum diverifikasi): batas ukuran dan durasi audio per panggilan
 transkripsi di Workers AI, batas paket gratis Neon, R2, Workers, dan Workflows, kebijakan Cloudflare soal
-pemakaian data Workers AI untuk pelatihan model, kecocokan Better Auth dengan Workers dan Neon, serta
+pemakaian data Workers AI untuk pelatihan model, SMTP sendiri untuk email Neon Auth sebelum produksi, serta
 fitur Next.js yang belum didukung vinext.
 
 **Hak akses dengan Neon.** Peran pemilik database Neon (`neondb_owner`) melewati Row Level Security, jadi
@@ -101,7 +101,7 @@ Semua tabel memakai `id uuid`, `created_at`, `updated_at`. Nama akhir boleh dise
 
 **Akun dan tim**
 
-- `profiles` — data pengguna (terhubung ke tabel pengguna Better Auth): nama, bahasa tampilan.
+- `profiles` — data pengguna (`id` sama dengan id pengguna Neon Auth): nama, bahasa tampilan.
 - `workspaces` — tim. Tim internal adalah workspace pertama.
 - `workspace_members` — pengguna, workspace, peran (`admin`, `member`).
 
@@ -352,7 +352,7 @@ Lama tiap fase adalah perkiraan untuk satu orang yang dibantu Claude.
 ### Fase 0 — Fondasi dan uji teknis (sekitar 1 minggu)
 
 - Buat proyek Next.js dengan vinext, Tailwind, shadcn/ui, Neon + Drizzle, R2, Workflows, skrip `check` (tipe, lint, tes), dan deploy pertama ke Cloudflare Workers.
-- Login email (Better Auth) dan pembuatan workspace serta Main Brain otomatis.
+- Login email (Neon Auth) dan pembuatan profil, workspace, serta Main Brain otomatis saat pertama masuk.
 - Uji teknis 4: summary bahasa Indonesia dari dua atau tiga model Workers AI pada transkrip yang sama, dinilai dengan rubrik bagian 9.
 - Uji teknis 1: rekam 30 menit di HP Android dan iPhone dengan potongan 5 menit, pastikan tidak ada kata hilang.
 - Uji teknis 2: bandingkan Whisper dan nova-3 di Workers AI pada satu rekaman bahasa Indonesia.
@@ -479,7 +479,6 @@ Aturan kerja:
 
 Diputuskan paling lambat pada fase yang disebut.
 
-0. Login: Better Auth atau Neon Auth — Fase 0, pilih yang paling mulus di Workers.
 1. Model transkripsi dan model summary di Workers AI, atau penyedia lain untuk summary akhir — Fase 0, dari hasil uji teknis.
 2. Tempat mengubah dan memotong file unggahan (browser atau Cloudflare Containers) dan batas akhir ukuran serta durasi — Fase 0.
 3. Nama produk dan domain — sebelum Fase 3.

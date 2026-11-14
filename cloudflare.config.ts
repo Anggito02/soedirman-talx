@@ -20,6 +20,9 @@ export default defineConfig({
       AUDIO: bindings.r2({ name: "soedirman-talx-audio" }),
       // Connection string Neon, diisi lewat secret (lihat .env.example).
       DATABASE_URL: bindings.secret(),
+      // Neon Auth: alamat layanan login dan rahasia penanda tangan cookie sesi.
+      NEON_AUTH_BASE_URL: bindings.secret(),
+      NEON_AUTH_COOKIE_SECRET: bindings.secret(),
     },
   }),
 });
