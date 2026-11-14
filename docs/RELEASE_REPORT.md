@@ -1,133 +1,109 @@
 # Laporan Release Gate — Record to Summary
 
-- **Tanggal:** 13 November 2026
-- **Commit yang diperiksa:** `9172f61` (branch `fase-0`)
-- **Lingkup:** kerangka Fase 0 (aplikasi, skema awal, lapisan AI, tes). Login, unggah, dan alur pemrosesan belum ada.
+- **Tanggal:** 14 November 2026
+- **Commit yang diperiksa:** `c761c6b` (branch `fase-0`)
+- **Lingkup:** pemeriksaan ulang menyeluruh setelah login, pembuatan akun otomatis, rombak desain, dan uji model
+  summary. Gate sebelumnya ada di riwayat git file ini (commit `ee2f528`).
 
-## Vonis: GO dengan catatan
+## Vonis: NO-GO
 
-Tahap 1 lulus. Tahap 2 tidak menemukan temuan CRITICAL atau HIGH: 7 MEDIUM dan 10 LOW. Tidak ada temuan yang
-bisa dieksploitasi pada kode yang ada sekarang, tetapi beberapa MEDIUM harus beres sebelum fitur yang
-bergantung padanya dibuat (lihat "Langkah berikutnya").
+Tahap 1 lulus, tetapi tahap 2 menemukan 4 temuan HIGH: satu di keamanan database dan tiga di kecepatan muat
+beranda. Temuan database dan kecepatan berlaku juga untuk versi live (`fe73ca3`).
 
 ## Tahap 1 — Kesehatan build
 
 | Pemeriksaan | Hasil |
 |---|---|
-| `npm run check` (tipe, lint, tes unit) | Lulus, 7 tes |
+| `npm run check` (tipe, lint, tes unit) | Lulus, 17 tes |
 | `npm run build` | Lulus |
-| `npm run test:db` (hak akses terhadap Neon) | Lulus, 6 tes |
+| `npm run test:db` (hak akses dan pembuatan akun terhadap Neon) | Lulus, 22 tes |
 | Tes alur utama (Playwright) | Belum ada, dijadwalkan sejak Fase 1 |
-| File rahasia ter-track git | Tidak ada (hanya `.env.example`) |
-| `npm audit --omit=dev` | 12 kerentanan: 1 tinggi, 9 sedang, 2 rendah |
-
-Catatan audit: kerentanan tinggi ada di `vite` 8.3.0 (fitur `launch-editor` pada server pengembangan lokal),
-yang ikut terhitung karena `vinext` bergantung padanya. Kode itu tidak berjalan di Worker yang di-deploy.
-Versi `vite` dikunci oleh templat Cloudflare, jadi pembaruannya perlu diuji bersama vinext.
+| File rahasia ter-track git | Tidak ada (hanya `.env.example` yang kosong) |
+| `npm audit --omit=dev` | 25 kerentanan: 1 kritis, 4 tinggi (rincian di bawah) |
 
 ## Tahap 2 — Review paralel
 
-Dijalankan: code-reviewer, security-reviewer, typescript-reviewer, react-reviewer, database-reviewer.
-Dilewati: performance-optimizer, karena `src/lib/pipeline/`, `src/lib/audio/`, dan `src/components/graph/` belum ada.
+Dijalankan keenam agent. performance-optimizer kali ini memeriksa kecepatan muat halaman yang sudah ada, karena
+folder pipeline, audio, dan peta belum dibuat.
+
+| Agent | Vonis | Ringkas |
+|---|---|---|
+| security-reviewer | Aman | 1 LOW |
+| code-reviewer | Ada temuan | 1 MEDIUM, 2 LOW |
+| typescript-reviewer | Ada temuan | 1 MEDIUM, 3 LOW |
+| react-reviewer | Ada temuan | 3 MEDIUM, 2 LOW |
+| database-reviewer | Ada temuan | 1 HIGH, 3 MEDIUM, 1 LOW |
+| performance-optimizer | Ada temuan | 3 HIGH, 3 MEDIUM, 1 LOW |
+
+### HIGH
+
+1. **Fungsi pemeriksa keanggotaan bisa dikelabui lewat tabel sementara** — `db/migrations/0002_access_functions.sql:6,13`.
+   `search_path = public` membuat `pg_temp` dicari lebih dulu, dan `workspace_members` dirujuk tanpa nama schema.
+   Kode yang bisa menjalankan SQL mentah sebagai `app_user` dapat membuat tabel sementara bernama sama berisi baris
+   palsu, lalu melewati aturan akses workspace dan brain. Aplikasi sekarang hanya memakai Drizzle, jadi belum ada
+   jalan nyata, tetapi ini lapisan pengaman utama.
+   Saran: migrasi baru dengan `search_path = pg_catalog, public, pg_temp`, rujukan `public.workspace_members`, dan
+   cabut hak `TEMP` dari `PUBLIC`.
+2. **Beranda menunggu dua layanan berurutan tanpa penanda apa pun** — `src/app/beranda/page.tsx:11-16`. Satu
+   panggilan ke Neon Auth lalu koneksi database baru; layar kosong sampai keduanya selesai.
+3. **Pembuatan akun dijalankan ulang di setiap muat beranda** — `src/lib/account/bootstrap.ts:20-48`. Pengguna lama
+   tetap menjalankan dua INSERT yang tidak berguna dan tiga SELECT berurutan, sekitar 9 pernyataan SQL dalam satu
+   transaksi.
+4. **Koneksi database baru (WebSocket) di setiap muat** — `src/lib/db/client.ts:19-35`. Jabat tangan koneksi
+   berulang sebelum query pertama; lokasi Worker juga tidak diatur dekat Neon (us-east-2).
 
 ### MEDIUM
 
-1. **Transkrip kosong diterima tanpa galat** — `src/lib/ai/workers-ai.ts:25`
-   Kalau Workers AI membalas tanpa `segments`, `.default([])` menghasilkan transkrip kosong dan rekaman tampak sukses.
-   Saran: hapus `.default([])`, atau lempar galat bila `segments` kosong sementara `text` ada.
-2. **Segmen Whisper tidak divalidasi `transcriptSegmentSchema`** — `src/lib/ai/workers-ai.ts:48-54`
-   Waktu negatif atau `end < start` lolos ke `startMs`/`endMs`.
-   Saran: validasi hasil pemetaan dengan `z.array(transcriptSegmentSchema)` dan syarat `endMs >= startMs`.
-3. **Hasil embedding tidak dicek jumlah dan dimensinya** — `src/lib/ai/workers-ai.ts:86-90`
-   Kalau jumlah vektor berbeda dari jumlah teks, vektor terpasang ke teks yang salah tanpa galat.
-   Saran: lempar galat bila `data.length !== texts.length` atau dimensi tidak seragam.
-4. **Kegagalan penyedia AI tidak dibungkus** — `src/lib/ai/workers-ai.ts:60,73,88`
-   Batas laju, timeout, dan galat validasi keluar mentah, sehingga alur pemrosesan tidak bisa membedakan yang layak dicoba ulang.
-   Saran: `AiProviderError` dengan penanda `retryable` dan nama model, plus batas waktu.
-5. **Workspace dan anggotanya tidak punya kebijakan tulis** — `src/lib/db/schema.ts:40,60`
-   Lewat `withUser`, workspace tidak bisa dibuat dan anggota tidak bisa melihat rekan satu workspace. Tidak ada komentar bahwa ini disengaja.
-   Saran: tambahkan kebijakan tulis bersama fitur login (pembuat belum menjadi anggota saat workspace dibuat), atau catat sebagai disengaja.
-6. **`brains.workspace_id` tidak diperiksa keanggotaannya** — `src/lib/db/schema.ts:72,85-89`
-   Pengguna bisa membuat brain miliknya dengan `workspace_id` workspace lain. Belum bisa dibaca orang lain sekarang, tetapi akan terbawa ke workspace korban saat kebijakan brain bersama ditambahkan.
-   Saran: CHECK `(type = 'collective') = (workspace_id is not null)` dan syarat keanggotaan pada `with check`.
-7. **Hak tulis diberikan otomatis ke semua tabel baru** — `db/migrations/0001_app_role.sql:13-14`
-   Tabel baru yang lupa mengaktifkan Row Level Security langsung terbuka untuk semua pengguna.
-   Saran: GRANT per tabel di migrasinya, atau tes yang memeriksa RLS aktif di semua tabel `public`.
+1. **Akun baru bisa mendapat dua workspace** bila dua permintaan pertama datang bersamaan (dua tab) —
+   `src/lib/account/bootstrap.ts:31-44`. Tes bersamaan yang ada tidak mencakup akun baru. (code dan database)
+2. **Pembuat workspace bisa mendaftarkan ulang dirinya sebagai admin** setelah dikeluarkan —
+   `db/migrations/0003_workspace_access.sql:8`.
+3. **Admin terakhir bisa keluar atau menurunkan perannya**, sehingga workspace tanpa admin —
+   `db/migrations/0003_workspace_access.sql:9-10`.
+4. **Tidak ada penanda tunggu saat berpindah halaman** — tidak ada `loading.tsx`; tautan masuk, daftar, dan beranda
+   tidak memberi tanda; setelah login dan keluar layar kosong sampai halaman tujuan siap. (react dan performa)
+5. **Tidak ada halaman galat berbahasa Indonesia** (`error.tsx`, `not-found.tsx`); kegagalan database di beranda
+   menampilkan halaman galat bawaan.
+6. **Tepi kolom isian terlalu pucat** — `src/app/globals.css:30`. `--input` sekitar 1,6:1 terhadap latar; WCAG
+   meminta minimal 3:1 untuk batas kontrol.
+7. **`/masuk` dan `/daftar` menunggu Neon Auth sebelum menampilkan formulir**, padahal pengunjung hampir pasti belum
+   login — `src/app/masuk/page.tsx:9`, `src/app/daftar/page.tsx:9`.
+8. **Hasil pembuatan akun tidak di-cache** — `src/app/beranda/page.tsx:16`.
+9. **Skrip uji model tidak tahan galat dan tanpa batas waktu** — `evals/uji-summary.mjs:52-57`.
 
 ### LOW
 
-1. Peran dan identitas bisa dialihkan balik oleh SQL di dalam transaksi, karena koneksi login sebagai pemilik — `src/lib/db/client.ts:27-29`. Sudah dicatat di `docs/PLAN.md` bagian 4; belum ada jalan nyata karena tidak ada SQL mentah dari pengguna.
-2. `.env.example` menyebut peran aplikasi "bukan pemilik", sedangkan kode dan migrasi memakai satu `DATABASE_URL` milik pemilik — `.env.example:2`. Saran: pisahkan URL aplikasi dan URL migrasi.
-3. Indeks hilang: `workspace_members(user_id)`, `brains(workspace_id)`, `brains(owner_id)` — `src/lib/db/schema.ts:53,71-72`.
-4. `updated_at` tidak pernah diperbarui saat UPDATE — `src/lib/db/schema.ts:16`.
-5. Tes hak akses belum mencakup `workspaces`, `workspace_members`, kueri tanpa identitas, dan ubah/hapus profil lintas pengguna — `tests/db/rls.test.ts`.
-6. `rejects.toThrow()` menerima galat apa pun, termasuk koneksi putus — `tests/db/rls.test.ts:50-53,65-69`. Saran: cocokkan pesan galat Postgres.
-7. Lint tidak berbasis tipe, sehingga promise yang tidak ditunggu tidak terdeteksi — `eslint.config.js:9`.
-8. Galat dari `pool.end()` bisa menimpa hasil atau galat asli transaksi — `src/lib/db/client.ts:31-33`.
-9. `toBase64`, kelas `WorkersAi*`, dan `withUser` tanpa identitas belum punya tes unit — `src/lib/ai/types.test.ts`.
-10. `:root` di `globals.css` menyetel warna dan font dengan nilai tetap yang bersaing dengan token tema; deklarasi font di `layout.tsx` tidak diformat — `src/app/globals.css:9-12`, `src/app/layout.tsx:6`.
+1. Belum ada header keamanan (CSP, `frame-ancestors`, `nosniff`) dan `Cache-Control: no-store` di halaman berlogin.
+2. Fungsi tinggi batang gelombang terduplikasi di `specimen.tsx` dan `auth-shell.tsx`.
+3. Pesan galat Neon Auth yang tidak dikenal tampil apa adanya dalam bahasa Inggris — `auth-form.tsx:33-39`.
+4. Teks tombol "Sedang masuk…" tidak diumumkan ke pembaca layar, dan fokus hilang saat tombol dinonaktifkan.
+5. Hasil `select` di `bootstrap.ts` didestrukturisasi tanpa pemeriksaan; `noUncheckedIndexedAccess` mati.
+6. `JSON.parse` fixture uji tanpa penanganan galat — `evals/uji-summary.mjs`.
+7. `skipLibCheck` aktif — praktik umum, tidak perlu diubah.
+8. Ukuran bundel client wajar (chunk terbesar sekitar 68 KB gzip); font di-host sendiri oleh vinext.
 
-Satu temuan LOW dari react-reviewer tidak dimasukkan: nama `soedirman-talx` di rute kesehatan disengaja atas permintaan pemilik proyek.
+### Masih berlaku dari gate sebelumnya (risiko yang diterima)
 
-### Terverifikasi aman
-
-- Semua tabel mengaktifkan Row Level Security, dan kebijakan `workspaces` ke `workspace_members` tidak berulang maupun bocor lintas pengguna.
-- `set_config('app.user_id', ...)` memakai parameter terikat, jadi tidak ada injeksi SQL. `set local` aman pada mode transaction pooling Neon.
-- Rahasia tidak ter-commit dan tidak tercetak di log. `DATABASE_URL` di Cloudflare memakai binding secret.
-- Panggilan penyedia AI hanya ada di `src/lib/ai/`, dan keluarannya divalidasi Zod.
-- Tidak ada `any`, mode strict aktif, dan tidak ada rahasia atau kode server di komponen client.
-
-## Langkah berikutnya
-
-1. Sebelum fitur login dibuat: MEDIUM 5, 6, dan 7 (kebijakan workspace, pemeriksaan `workspace_id`, hak tulis tabel baru), bersama LOW 2 sampai 6.
-2. Sebelum alur pemrosesan Fase 1 dibuat: MEDIUM 1 sampai 4 di lapisan AI, bersama LOW 7 sampai 9.
-3. Sebelum dibuka ke pengguna luar: LOW 1 (peran login tersendiri untuk aplikasi).
-4. Uji pembaruan `vite` bersama vinext untuk menutup kerentanan audit.
-
-## Tindak lanjut 13 November 2026 (setelah vonis)
-
-Diperbaiki atas persetujuan pemilik proyek. Tahap 1 diulang dan lulus (17 tes unit, 18 tes hak akses terhadap
-Neon, build). Review paralel tahap 2 belum diulang atas perbaikan ini.
-
-| Temuan | Status |
-|---|---|
-| MEDIUM 1 sampai 4 (lapisan AI) | Diperbaiki: balasan tanpa segmen ditolak, segmen dan embedding divalidasi, `AiProviderError` dengan penanda coba-ulang dan batas waktu |
-| MEDIUM 5 (kebijakan tulis workspace) | Diperbaiki: pembuat workspace menjadi admin pertama, admin mengelola anggota, anggota melihat rekan |
-| MEDIUM 6 (`workspace_id` pada brain) | Diperbaiki: syarat keanggotaan pada kebijakan dan CHECK jenis brain |
-| MEDIUM 7 (hak tulis tabel baru) | Diperbaiki: hak otomatis dicabut, ditambah tes bahwa semua tabel mengaktifkan RLS |
-| LOW 2, 3, 4, 5, 6, 8, 9 | Diperbaiki |
-| LOW 1 (peran login tersendiri) | Belum, dijadwalkan sebelum dibuka ke pengguna luar |
-| LOW 7 (lint berbasis tipe) | Belum |
-| LOW 10 (warna tetap di `globals.css`, format font) | Belum |
-| Kerentanan audit di `vite` | Belum |
-
-## Gate login — 14 November 2026 (commit `ec1b025` ditambah perbaikan di bawah)
-
-**Vonis: GO dengan catatan.** Tahap 1 lulus: 17 tes unit, 22 tes database terhadap Neon, build. Review paralel
-dijalankan untuk kode login saja (security-reviewer dan react-reviewer); tiga agent lain tidak diulang.
-Alur daftar, masuk, keluar, dan sandi salah sudah diuji di browser pada aplikasi lokal.
-
-### MEDIUM
-
-1. **Pendaftaran terbuka tanpa verifikasi email dan tanpa pembatasan laju** — `src/app/daftar/page.tsx`,
-   `src/app/api/auth/[...path]/route.ts`. Siapa pun yang tahu alamatnya bisa membuat akun, termasuk dengan
-   email orang lain atau secara massal; tiap akun menulis profil, brain, dan workspace. Data pengguna lain tetap
-   aman karena RLS. **Diterima untuk sementara**: pemilik proyek memutuskan pada 14 November 2026 membiarkan pendaftaran terbuka dulu. Ditinjau lagi sebelum alamat dibagikan di luar tim (verifikasi email, undangan, atau daftar izin).
-2. Promise klien login yang gagal dimuat tersimpan selamanya — `src/lib/auth/client.ts`. **Diperbaiki.**
-3. Tombol Keluar beralih ke `/masuk` walau keluar gagal — `src/components/auth/sign-out-button.tsx`. **Diperbaiki.**
-
-### LOW
-
-1. Pesan galat server yang tidak dikenal ditampilkan apa adanya, dan "sudah terdaftar" memungkinkan menebak email terdaftar — `src/components/auth/auth-form.tsx`. Belum.
-2. URL database aplikasi masih peran pemilik — sama dengan LOW 1 pada gate sebelumnya. Belum.
-3. Tombol aktif lagi sebelum navigasi selesai — `auth-form.tsx`. **Diperbaiki.**
-4. Nama berisi spasi saja lolos — `auth-form.tsx`. **Diperbaiki.**
+- Pendaftaran terbuka tanpa verifikasi email (keputusan pemilik proyek, 14 November 2026).
+- Koneksi aplikasi memakai peran pemilik database lalu berpindah ke `app_user`; dipisah sebelum dibuka ke pengguna luar.
 
 ### Audit paket produksi
 
-25 kerentanan: 1 kritis, 4 tinggi. Yang kritis ada di `better-auth` (pembatas laju pada adapter Drizzle), yang
-ikut terpasang sebagai ketergantungan `@neondatabase/auth`; aplikasi ini tidak menjalankan server Better Auth
-sendiri, jadi jalur kode itu tidak dipakai di Worker. Yang tinggi: `zod` versi yang dibawa `@neondatabase/auth`
-(kehabisan memori pada koleksi sangat besar) dan `vite` (server pengembangan). Belum ada yang diperbarui;
-`@neondatabase/auth` masih versi beta.
+1 kritis di `better-auth` (pembatas laju pada adapter Drizzle) yang ikut terpasang bersama `@neondatabase/auth`;
+aplikasi tidak menjalankan server Better Auth sendiri. Tinggi: `zod` versi bawaan `@neondatabase/auth`, `vite`
+(server pengembangan), dan dua paket Neon Auth karena ketergantungan tadi. Belum diperbarui; Neon Auth masih beta.
 
+### Terverifikasi aman
+
+- Sesi diperiksa di server sebelum data dibaca, dan id pengguna hanya berasal dari sesi server.
+- Tidak ada rute sementara yang tertinggal, rahasia ter-commit, `console` di `src/`, atau HTML mentah.
+- Hak `GRANT` tabel lama tetap benar setelah hak otomatis dicabut.
+- Galat penyedia AI dibungkus dengan penanda coba-ulang, dan timer dibersihkan.
+- `prefers-reduced-motion` dihormati; kontras teks utama memenuhi 4,5:1.
+
+## Langkah berikutnya
+
+1. Penanda loading dan kecepatan muat (HIGH 2 sampai 4, MEDIUM 4, 7, 8): dikerjakan sekarang atas permintaan
+   pemilik proyek.
+2. Keamanan database (HIGH 1, MEDIUM 1 sampai 3): butuh persetujuan pemilik proyek, sebelum deploy berikutnya.
+3. Halaman galat, kontras kolom isian, dan sisa LOW: sebelum Fase 1 selesai.
