@@ -1,0 +1,367 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { CHUNK_OVERLAP_MS, formatTime } from "@/lib/pipeline/parts";
+import { createRecording, finishRecording, uploadChunk } from "@/lib/recordings/client";
+import { CHUNK_MS, MAX_DURATION_MS } from "@/lib/recordings/limits";
+import { listPending, removePending, savePending, type PendingChunk } from "@/lib/recordings/pending-store";
+import { SessionFields, type SessionFieldValues } from "./session-fields";
+
+type Phase = "setup" | "starting" | "recording" | "stopping" | "error";
+
+const BARS = 48;
+
+/** Format rekaman yang didukung browser ini, dengan urutan prioritas. */
+function pickMimeType(): string {
+  const candidates = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4", "audio/webm"];
+  return candidates.find((type) => MediaRecorder.isTypeSupported(type)) ?? "";
+}
+
+const noSubscribe = () => () => {};
+const canRecord = () => typeof window.MediaRecorder !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
+
+interface WakeLockLike {
+  release(): Promise<void>;
+}
+
+/**
+ * Perekam langsung (docs/PLAN.md bagian 7). Setiap 5 menit perekam baru dimulai 2 detik sebelum yang
+ * lama berhenti, sehingga tiap potongan adalah file utuh dan tidak ada kata yang hilang di sambungan.
+ * Potongan disimpan ke IndexedDB, diunggah segera, dan baru dihapus dari penyangga setelah diterima server.
+ */
+export function Recorder() {
+  const router = useRouter();
+  const [fields, setFields] = useState<SessionFieldValues>({ title: "", sessionType: "meeting", language: "" });
+  const [phase, setPhase] = useState<Phase>("setup");
+  const [elapsed, setElapsed] = useState(0);
+  const [levels, setLevels] = useState<number[]>(() => Array(BARS).fill(0.04));
+  const [saved, setSaved] = useState(0);
+  const [waiting, setWaiting] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  // Di server dianggap bisa, supaya tampilan pertama sama; browser lalu memeriksa sungguhan.
+  const supported = useSyncExternalStore(noSubscribe, canRecord, () => true);
+  const [leftovers, setLeftovers] = useState<PendingChunk[]>([]);
+  const [recovering, setRecovering] = useState(false);
+
+  const streamRef = useRef<MediaStream | null>(null);
+  const recordingIdRef = useRef<string | null>(null);
+  const startRef = useRef(0);
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const activeRef = useRef(new Map<number, { recorder: MediaRecorder; stopped: Promise<void> }>());
+  const queueRef = useRef<Promise<void>>(Promise.resolve());
+  const failedRef = useRef(false);
+  const wakeLockRef = useRef<WakeLockLike | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const frameRef = useRef<number | null>(null);
+  const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    void listPending().then(setLeftovers);
+  }, []);
+
+  // Peringatan sebelum menutup tab selama merekam atau masih ada potongan yang belum terunggah.
+  useEffect(() => {
+    if (phase !== "recording" && phase !== "stopping") return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [phase]);
+
+  const requestWakeLock = useCallback(async () => {
+    const nav = navigator as Navigator & { wakeLock?: { request(type: "screen"): Promise<WakeLockLike> } };
+    try {
+      wakeLockRef.current = (await nav.wakeLock?.request("screen")) ?? null;
+    } catch {
+      wakeLockRef.current = null;
+    }
+  }, []);
+
+  // Layar yang dimatikan melepas wake lock; minta lagi saat tab kembali terlihat.
+  useEffect(() => {
+    if (phase !== "recording") return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void requestWakeLock();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [phase, requestWakeLock]);
+
+  const cleanup = useCallback(() => {
+    for (const timer of timersRef.current) clearTimeout(timer);
+    timersRef.current = [];
+    if (tickRef.current) clearInterval(tickRef.current);
+    if (frameRef.current) cancelAnimationFrame(frameRef.current);
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    void audioContextRef.current?.close().catch(() => {});
+    audioContextRef.current = null;
+    void wakeLockRef.current?.release().catch(() => {});
+    wakeLockRef.current = null;
+  }, []);
+
+  useEffect(() => cleanup, [cleanup]);
+
+  const enqueueUpload = useCallback((chunk: PendingChunk) => {
+    setWaiting((n) => n + 1);
+    queueRef.current = queueRef.current.then(async () => {
+      try {
+        await uploadChunk(chunk.recordingId, chunk.seq, chunk.blob, chunk);
+        await removePending(chunk.recordingId, chunk.seq);
+        setSaved((n) => n + 1);
+      } catch {
+        failedRef.current = true;
+      } finally {
+        setWaiting((n) => n - 1);
+      }
+    });
+  }, []);
+
+  const startSegment = useCallback(
+    (seq: number, mimeType: string) => {
+      const stream = streamRef.current;
+      const recordingId = recordingIdRef.current;
+      if (!stream || !recordingId) return;
+      const startMs = performance.now() - startRef.current;
+      const recorder = new MediaRecorder(stream, { ...(mimeType ? { mimeType } : {}), audioBitsPerSecond: 32_000 });
+      const parts: Blob[] = [];
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) parts.push(event.data);
+      };
+      const stopped = new Promise<void>((resolve) => {
+        recorder.onstop = () => {
+          const chunk: PendingChunk = {
+            recordingId,
+            seq,
+            blob: new Blob(parts, { type: recorder.mimeType || "audio/webm" }),
+            startMs: Math.round(startMs),
+            endMs: Math.round(performance.now() - startRef.current),
+            title: fields.title,
+            savedAt: Date.now(),
+          };
+          activeRef.current.delete(seq);
+          void savePending(chunk).then(() => enqueueUpload(chunk));
+          resolve();
+        };
+      });
+      recorder.start();
+      activeRef.current.set(seq, { recorder, stopped });
+      // Perekam berikutnya mulai sebelum yang ini berhenti: tumpang-tindih menjaga kata di sambungan.
+      timersRef.current.push(setTimeout(() => startSegment(seq + 1, mimeType), CHUNK_MS - CHUNK_OVERLAP_MS));
+      timersRef.current.push(setTimeout(() => recorder.state !== "inactive" && recorder.stop(), CHUNK_MS));
+    },
+    [enqueueUpload, fields.title],
+  );
+
+  const watchLevels = useCallback((stream: MediaStream) => {
+    try {
+      const context = new AudioContext();
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 1024;
+      context.createMediaStreamSource(stream).connect(analyser);
+      audioContextRef.current = context;
+      const data = new Float32Array(analyser.fftSize);
+      let last = 0;
+      const tick = (now: number) => {
+        if (now - last > 120) {
+          last = now;
+          analyser.getFloatTimeDomainData(data);
+          let sum = 0;
+          for (const v of data) sum += v * v;
+          const level = Math.min(1, Math.sqrt(sum / data.length) * 6);
+          setLevels((prev) => [...prev.slice(1), Math.max(0.04, level)]);
+        }
+        frameRef.current = requestAnimationFrame(tick);
+      };
+      frameRef.current = requestAnimationFrame(tick);
+    } catch {
+      // Tanpa meteran suara pun rekaman tetap berjalan.
+    }
+  }, []);
+
+  async function start() {
+    if (!fields.title.trim()) {
+      setError("Isi judul rekaman dulu.");
+      return;
+    }
+    setError(null);
+    setPhase("starting");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      streamRef.current = stream;
+      recordingIdRef.current = await createRecording({
+        title: fields.title.trim(),
+        sessionType: fields.sessionType,
+        source: "recorded",
+        languageHint: fields.language || null,
+        recordedAt: new Date().toISOString(),
+      });
+      failedRef.current = false;
+      setSaved(0);
+      setElapsed(0);
+      startRef.current = performance.now();
+      startSegment(0, pickMimeType());
+      watchLevels(stream);
+      void requestWakeLock();
+      tickRef.current = setInterval(() => {
+        const ms = performance.now() - startRef.current;
+        setElapsed(ms);
+        if (ms >= MAX_DURATION_MS) void stop();
+      }, 500);
+      setPhase("recording");
+    } catch (cause) {
+      cleanup();
+      const denied = cause instanceof DOMException && (cause.name === "NotAllowedError" || cause.name === "SecurityError");
+      setError(
+        denied
+          ? "Izin mikrofon ditolak. Izinkan mikrofon untuk situs ini di pengaturan browser, lalu coba lagi."
+          : cause instanceof Error
+            ? cause.message
+            : "Perekaman tidak bisa dimulai.",
+      );
+      setPhase("error");
+    }
+  }
+
+  async function stop() {
+    setPhase("stopping");
+    for (const timer of timersRef.current) clearTimeout(timer);
+    timersRef.current = [];
+    const durationMs = performance.now() - startRef.current;
+    const active = [...activeRef.current.values()];
+    for (const { recorder } of active) if (recorder.state !== "inactive") recorder.stop();
+    await Promise.all(active.map((a) => a.stopped));
+    cleanup();
+    // Tunggu semua potongan terunggah (antreannya berurutan).
+    await new Promise((r) => setTimeout(r, 50));
+    await queueRef.current;
+    const recordingId = recordingIdRef.current;
+    if (!recordingId) return;
+    if (failedRef.current) {
+      setError("Sebagian rekaman belum terunggah. Rekaman aman tersimpan di perangkat ini; unggah ulang di bawah.");
+      setLeftovers(await listPending());
+      setPhase("error");
+      return;
+    }
+    try {
+      await finishRecording(recordingId, durationMs);
+      router.push(`/rekaman/${recordingId}`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Rekaman tidak bisa diproses.");
+      setPhase("error");
+    }
+  }
+
+  /** Mengunggah potongan yang tertinggal dari sesi sebelumnya, lalu memulai pemrosesannya. */
+  async function recover() {
+    setRecovering(true);
+    setError(null);
+    const groups = new Map<string, PendingChunk[]>();
+    for (const chunk of leftovers) groups.set(chunk.recordingId, [...(groups.get(chunk.recordingId) ?? []), chunk]);
+    let lastId: string | null = null;
+    try {
+      for (const [recordingId, chunks] of groups) {
+        for (const chunk of chunks.sort((a, b) => a.seq - b.seq)) {
+          await uploadChunk(recordingId, chunk.seq, chunk.blob, chunk);
+          await removePending(recordingId, chunk.seq);
+        }
+        await finishRecording(recordingId, Math.max(...chunks.map((c) => c.endMs))).catch(() => {});
+        lastId = recordingId;
+      }
+      setLeftovers([]);
+      if (lastId) router.push(`/rekaman/${lastId}`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unggah ulang gagal. Coba lagi.");
+      setLeftovers(await listPending());
+    } finally {
+      setRecovering(false);
+    }
+  }
+
+  if (!supported) {
+    return (
+      <p className="rounded-xl border border-border bg-card px-5 py-4 text-muted-foreground">
+        Browser ini tidak bisa merekam. Rekam dengan aplikasi perekam bawaan HP, lalu{" "}
+        <a href="/unggah" className="font-bold text-nila underline decoration-kunyit decoration-2 underline-offset-4">
+          unggah filenya
+        </a>
+        .
+      </p>
+    );
+  }
+
+  const recording = phase === "recording";
+  return (
+    <div className="flex flex-col gap-6">
+      {leftovers.length > 0 && phase !== "recording" && (
+        <div className="flex flex-col gap-3 rounded-xl border border-kunyit/50 bg-accent px-5 py-4 text-accent-foreground sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm">
+            Ada {leftovers.length} potongan rekaman{" "}
+            <span className="font-bold">{leftovers[0].title || "tanpa judul"}</span> yang belum terunggah di perangkat ini.
+          </p>
+          <Button className="h-10 shrink-0 gap-2 px-4" onClick={recover} disabled={recovering}>
+            {recovering && <Spinner />}
+            {recovering ? "Mengunggah…" : "Unggah dan proses"}
+          </Button>
+        </div>
+      )}
+
+      <SessionFields values={fields} onChange={setFields} disabled={phase !== "setup" && phase !== "error"} />
+
+      <section
+        aria-label="Perekam"
+        className="flex flex-col items-center gap-6 rounded-2xl border border-border bg-card px-5 py-8 sm:px-8"
+      >
+        <div className="flex h-20 w-full max-w-xl items-center gap-[3px]" aria-hidden="true">
+          {levels.map((level, i) => (
+            <span
+              key={i}
+              style={{ height: `${Math.round(level * 100)}%` }}
+              className={recording ? "w-full rounded-full bg-nila transition-[height] duration-100" : "w-full rounded-full bg-input"}
+            />
+          ))}
+        </div>
+        <p className="text-4xl font-extrabold tabular-nums tracking-tight text-nila-pekat" aria-live="off">
+          {formatTime(elapsed)}
+        </p>
+        <p className="text-sm text-muted-foreground" role="status" aria-live="polite">
+          {phase === "setup" && "Siap merekam. Biarkan layar tetap menyala selama merekam."}
+          {phase === "starting" && "Meminta izin mikrofon…"}
+          {recording &&
+            `Merekam. ${saved} bagian tersimpan di server${waiting > 0 ? `, ${waiting} sedang diunggah` : ""}.`}
+          {phase === "stopping" && "Menyimpan bagian terakhir…"}
+          {phase === "error" && "Perekaman berhenti."}
+        </p>
+        {recording ? (
+          <Button className="h-12 gap-2 bg-destructive px-8 text-base text-white hover:bg-destructive/90" onClick={stop}>
+            <span aria-hidden="true" className="size-3 rounded-sm bg-white" />
+            Selesai merekam
+          </Button>
+        ) : (
+          <Button
+            className="h-12 gap-2 px-8 text-base"
+            onClick={start}
+            disabled={phase === "starting" || phase === "stopping"}
+          >
+            {phase === "starting" || phase === "stopping" ? (
+              <Spinner className="size-5" />
+            ) : (
+              <span aria-hidden="true" className="size-3 rounded-full bg-kunyit" />
+            )}
+            {phase === "stopping" ? "Menyimpan…" : "Mulai merekam"}
+          </Button>
+        )}
+      </section>
+
+      {error && (
+        <p role="alert" className="rounded-lg border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,29 @@
+import { Spinner } from "@/components/ui/spinner";
+import { STATUS_LABEL, type RecordingStatus } from "@/lib/recordings/queries";
+import { cn } from "@/lib/utils";
+
+const STYLE: Record<RecordingStatus, string> = {
+  uploading: "bg-accent text-accent-foreground",
+  queued: "bg-secondary text-secondary-foreground",
+  transcribing: "bg-secondary text-secondary-foreground",
+  summarizing: "bg-secondary text-secondary-foreground",
+  done: "bg-daun/10 text-daun",
+  failed: "bg-destructive/10 text-destructive",
+};
+
+const WORKING: RecordingStatus[] = ["queued", "transcribing", "summarizing"];
+
+export function StatusBadge({ status, className }: { status: RecordingStatus; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-bold",
+        STYLE[status],
+        className,
+      )}
+    >
+      {WORKING.includes(status) && <Spinner className="size-3" />}
+      {STATUS_LABEL[status]}
+    </span>
+  );
+}

@@ -1,70 +1,85 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { SignOutButton } from "@/components/auth/sign-out-button";
-import { Logo } from "@/components/brand/logo";
+import { AppHeader } from "@/components/app/app-header";
+import { LinkPending } from "@/components/nav/link-pending";
+import { StatusBadge } from "@/components/recordings/status-badge";
+import { Button } from "@/components/ui/button";
 import { getAccount } from "@/lib/account/bootstrap";
-import { getSessionUser } from "@/lib/auth/server";
+import { requirePageUser } from "@/lib/auth/page";
+import { formatDate, formatDuration } from "@/lib/recordings/format";
+import { listRecordings, SESSION_LABEL } from "@/lib/recordings/queries";
 
 export const metadata = { title: "Beranda — Soedirman-Talx" };
 
 export default async function BerandaPage() {
-  const user = await getSessionUser();
-  if (!user) redirect("/masuk");
-
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) throw new Error("DATABASE_URL belum diisi");
-  const account = await getAccount(databaseUrl, user);
+  const { user, databaseUrl } = await requirePageUser();
+  const [account, recordings] = await Promise.all([
+    getAccount(databaseUrl, user),
+    listRecordings(databaseUrl, user.id),
+  ]);
   const firstName = account.profile.name.split(" ")[0];
-
-  const brains = [
-    {
-      name: account.mainBrain.name,
-      kind: "Main Brain",
-      who: "hanya kamu",
-      text: "Dasar pengetahuan pribadimu. Ringkasan akan menyesuaikan diri dengan isinya.",
-    },
-    {
-      name: account.workspace.name,
-      kind: "Workspace",
-      who: "kamu (admin)",
-      text: "Tempat collective brain bersama tim. Undangan anggota menyusul.",
-    },
-  ];
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
-          <Link href="/beranda" aria-label="Soedirman-Talx, beranda">
-            <Logo />
-          </Link>
-          <div className="flex items-center gap-4">
-            <p className="hidden text-right text-sm leading-tight sm:block">
-              <span className="block font-bold text-nila-pekat">{account.profile.name}</span>
-              <span className="block text-muted-foreground">{user.email}</span>
-            </p>
-            <SignOutButton />
-          </div>
-        </div>
-      </header>
+      <AppHeader name={account.profile.name} email={user.email} current="/beranda" />
 
       <main className="mx-auto w-full max-w-5xl px-5 py-10 sm:px-8 lg:py-14">
-        <h1 className="text-3xl font-extrabold tracking-[-0.025em] text-nila-pekat sm:text-4xl">Halo, {firstName}</h1>
-        <p className="mt-2 text-muted-foreground sm:hidden">{user.email}</p>
-
-        <section aria-labelledby="rekaman" className="mt-8 rounded-2xl border border-dashed border-input bg-card px-6 py-10 sm:px-10">
-          <div className="flex h-10 items-center gap-1" aria-hidden="true">
-            {[30, 55, 80, 45, 100, 60, 35, 70, 50, 25].map((h, i) => (
-              <span key={i} style={{ height: `${h}%` }} className={i === 4 ? "w-1.5 rounded-full bg-kunyit" : "w-1.5 rounded-full bg-input"} />
-            ))}
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-extrabold tracking-[-0.025em] text-nila-pekat sm:text-4xl">Halo, {firstName}</h1>
+            <p className="mt-2 text-muted-foreground sm:hidden">{user.email}</p>
           </div>
-          <h2 id="rekaman" className="mt-5 text-xl font-bold text-nila-pekat">
-            Belum ada rekaman
+          <div className="flex gap-2">
+            <Button className="h-11 gap-2 px-5" render={<Link href="/rekam" />}>
+              <LinkPending>
+                <span aria-hidden="true" className="size-2.5 rounded-full bg-kunyit" />
+                Rekam
+              </LinkPending>
+            </Button>
+            <Button variant="outline" className="h-11 bg-card px-5" render={<Link href="/unggah" />}>
+              <LinkPending>Unggah file</LinkPending>
+            </Button>
+          </div>
+        </div>
+
+        <section aria-labelledby="rekaman" className="mt-8">
+          <h2 id="rekaman" className="sr-only">
+            Rekaman
           </h2>
-          <p className="mt-2 max-w-xl leading-relaxed text-muted-foreground">
-            Fitur rekam dan unggah sedang dibangun. Begitu tersedia, rekaman pertamamu muncul di sini lengkap dengan
-            transkrip, ringkasan, dan peta pengetahuannya.
-          </p>
+          {recordings.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-input bg-card px-6 py-10 sm:px-10">
+              <div className="flex h-10 items-center gap-1" aria-hidden="true">
+                {[30, 55, 80, 45, 100, 60, 35, 70, 50, 25].map((h, i) => (
+                  <span key={i} style={{ height: `${h}%` }} className={i === 4 ? "w-1.5 rounded-full bg-kunyit" : "w-1.5 rounded-full bg-input"} />
+                ))}
+              </div>
+              <p className="mt-5 text-xl font-bold text-nila-pekat">Belum ada rekaman</p>
+              <p className="mt-2 max-w-xl leading-relaxed text-muted-foreground">
+                Rekam sesi langsung dari perangkat ini, atau unggah file rekaman yang sudah ada. Beberapa menit setelah
+                selesai, transkrip, ringkasan, dan peta pengetahuannya muncul di sini.
+              </p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+              {recordings.map((rec) => (
+                <li key={rec.id}>
+                  <Link
+                    href={`/rekaman/${rec.id}`}
+                    className="flex flex-col gap-1.5 px-5 py-4 hover:bg-secondary/60 focus-visible:bg-secondary/60 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6"
+                  >
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-2 truncate font-bold text-nila-pekat">
+                        <LinkPending>{rec.title}</LinkPending>
+                      </span>
+                      <span className="mt-0.5 block text-sm text-muted-foreground">
+                        {SESSION_LABEL[rec.sessionType]}, {formatDate(rec.recordedAt)}, {formatDuration(rec.durationMs)}
+                      </span>
+                    </span>
+                    <StatusBadge status={rec.status} className="self-start sm:self-auto" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <section aria-labelledby="brain" className="mt-12">
@@ -72,17 +87,22 @@ export default async function BerandaPage() {
             Brain kamu
           </h2>
           <ul className="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
-            {brains.map((brain) => (
-              <li key={brain.kind} className="grid gap-x-8 gap-y-2 px-6 py-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-center">
-                <div>
-                  <p className="font-bold text-nila-pekat">{brain.name}</p>
-                  <p className="mt-0.5 text-sm text-muted-foreground">
-                    {brain.kind === brain.name ? "" : `${brain.kind}, `}dilihat oleh: {brain.who}
-                  </p>
-                </div>
-                <p className="leading-relaxed text-foreground/85">{brain.text}</p>
-              </li>
-            ))}
+            <li className="grid gap-x-8 gap-y-2 px-6 py-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-center">
+              <div>
+                <p className="font-bold text-nila-pekat">{account.mainBrain.name}</p>
+                <p className="mt-0.5 text-sm text-muted-foreground">Dilihat oleh: hanya kamu</p>
+              </div>
+              <p className="leading-relaxed text-foreground/85">
+                Semua rekamanmu masuk ke sini. Brain per topik dan brain bersama tim menyusul.
+              </p>
+            </li>
+            <li className="grid gap-x-8 gap-y-2 px-6 py-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-center">
+              <div>
+                <p className="font-bold text-nila-pekat">{account.workspace.name}</p>
+                <p className="mt-0.5 text-sm text-muted-foreground">Workspace, dilihat oleh: kamu (admin)</p>
+              </div>
+              <p className="leading-relaxed text-foreground/85">Tempat collective brain bersama tim. Undangan anggota menyusul.</p>
+            </li>
           </ul>
         </section>
       </main>

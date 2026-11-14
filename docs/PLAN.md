@@ -368,6 +368,7 @@ Lama tiap fase adalah perkiraan untuk satu orang yang dibantu Claude.
 - Uji teknis 2: bandingkan Whisper dan nova-3 di Workers AI pada satu rekaman bahasa Indonesia. Hasil (`docs/uji-teknis-2-transkripsi.md`): nova-3 tidak mendukung bahasa Indonesia, jadi Whisper dipakai; akurasinya diukur dengan rekaman asli di Fase 1.
 - Uji teknis 3: unggah file 200 MB dari HP dan laptop langsung ke R2 dengan lanjut-otomatis, lalu bandingkan
   dua cara mengubahnya jadi potongan 5 menit (di browser dan di server). Hasilnya mengunci batas di bagian 7a.
+  Hasil (`docs/uji-teknis-3-unggah.md`): pemotongan di browser untuk file sampai 2 jam; diuji di laptop, belum di HP.
 - Verifikasi kuota, harga, dan kebijakan data semua penyedia. Perbarui bagian 4 dan 13. Selesai 14 November 2026 (bagian 13).
 
 **Selesai jika:** bisa login, empat uji teknis punya hasil tertulis di `docs/`, dan penyedia AI awal sudah dipilih.

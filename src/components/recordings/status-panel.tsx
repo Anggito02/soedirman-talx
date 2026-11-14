@@ -1,0 +1,129 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import type { RecordingStatus } from "@/lib/recordings/queries";
+
+const WORKING: RecordingStatus[] = ["queued", "transcribing", "summarizing"];
+
+/**
+ * Kemajuan pemrosesan. Selama rekaman diproses, status dibaca ulang tiap 5 detik dan halaman disegarkan
+ * begitu ada perubahan, sehingga ringkasan muncul tanpa memuat ulang manual.
+ */
+export function StatusPanel({
+  recordingId,
+  status,
+  progress,
+  error,
+}: {
+  recordingId: string;
+  status: RecordingStatus;
+  progress: string | null;
+  error: string | null;
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const lastSeen = useRef(`${status}|${progress}`);
+
+  useEffect(() => {
+    if (!WORKING.includes(status)) return;
+    let stopped = false;
+    const poll = async () => {
+      if (stopped || document.visibilityState === "hidden") return;
+      try {
+        const response = await fetch(`/api/recordings/${recordingId}`, { cache: "no-store" });
+        if (!response.ok) return;
+        const now = (await response.json()) as { status: string; progress: string | null };
+        const seen = `${now.status}|${now.progress}`;
+        if (seen !== lastSeen.current) {
+          lastSeen.current = seen;
+          router.refresh();
+        }
+      } catch {
+        // Coba lagi pada putaran berikutnya.
+      }
+    };
+    const timer = setInterval(poll, 5_000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [recordingId, status, router]);
+
+  async function act(path: "retry" | "finish") {
+    setBusy(true);
+    setActionError(null);
+    try {
+      const response = await fetch(`/api/recordings/${recordingId}/${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(body?.error ?? "Permintaan gagal.");
+      }
+      router.refresh();
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : "Permintaan gagal.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (status === "done") return null;
+
+  return (
+    <section
+      aria-live="polite"
+      className="flex flex-col gap-4 rounded-2xl border border-border bg-card px-6 py-6 sm:flex-row sm:items-center sm:justify-between"
+    >
+      {WORKING.includes(status) && (
+        <div className="flex items-center gap-4">
+          <Spinner className="size-6 text-nila" />
+          <div>
+            <p className="font-bold text-nila-pekat">{progress ?? "Sedang diproses"}</p>
+            <p className="text-sm text-muted-foreground">
+              Biasanya beberapa menit untuk rekaman satu jam. Halaman ini diperbarui sendiri; boleh ditinggal.
+            </p>
+          </div>
+        </div>
+      )}
+      {status === "failed" && (
+        <>
+          <div>
+            <p className="font-bold text-destructive">{error ?? "Pemrosesan gagal."}</p>
+            <p className="text-sm text-muted-foreground">Tahap yang sudah selesai disimpan, jadi mengulang tidak memulai dari nol.</p>
+          </div>
+          <Button className="h-11 shrink-0 gap-2 px-5" onClick={() => act("retry")} disabled={busy}>
+            {busy && <Spinner />}
+            Proses ulang
+          </Button>
+        </>
+      )}
+      {status === "uploading" && (
+        <>
+          <div>
+            <p className="font-bold text-nila-pekat">Unggahan belum ditandai selesai</p>
+            <p className="text-sm text-muted-foreground">
+              Bila semua bagian rekaman sudah terunggah, proses sekarang. Bila belum, buka halaman Rekam di perangkat yang
+              dipakai merekam untuk mengunggah sisanya.
+            </p>
+          </div>
+          <Button className="h-11 shrink-0 gap-2 px-5" onClick={() => act("finish")} disabled={busy}>
+            {busy && <Spinner />}
+            Proses sekarang
+          </Button>
+        </>
+      )}
+      {actionError && (
+        <p role="alert" className="text-sm font-medium text-destructive sm:basis-full">
+          {actionError}
+        </p>
+      )}
+    </section>
+  );
+}
