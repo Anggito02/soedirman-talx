@@ -1,7 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import { afterAll, describe, expect, it } from "vitest";
-import { ensureAccount } from "@/lib/account/bootstrap";
-import { withUser } from "@/lib/db/client";
+import { ensureAccount, getAccount, readAccount } from "@/lib/account/bootstrap";
+import { readAsUser, withUser } from "@/lib/db/client";
 import { brains, workspaceMembers, workspaces } from "@/lib/db/schema";
 
 /** Pembuatan akun otomatis terhadap database sungguhan. Jalankan dengan `npm run test:db`. */
@@ -53,5 +53,36 @@ describe.skipIf(!url)("ensureAccount", () => {
     }));
     expect(seen.brains.every((r) => r.ownerId === dedi.id)).toBe(true);
     expect(seen.workspaces.every((r) => r.createdBy === dedi.id)).toBe(true);
+  });
+});
+
+describe.skipIf(!url)("readAccount", () => {
+  const eka = { id: `${run}-eka`, name: "Eka" };
+
+  afterAll(async () => {
+    const sql = neon(url);
+    await sql`delete from profiles where id = ${eka.id}`;
+  });
+
+  it("mengembalikan null untuk pengguna yang belum punya akun", async () => {
+    expect(await readAccount(url, eka.id)).toBeNull();
+  });
+
+  it("mengembalikan akun yang sama dengan ensureAccount dalam satu permintaan", async () => {
+    const created = await ensureAccount(url, eka);
+    expect(await readAccount(url, eka.id)).toEqual(created);
+    expect(await getAccount(url, eka)).toEqual(created);
+  });
+
+  it("tetap tunduk pada Row Level Security", async () => {
+    const rows = await readAsUser(url, eka.id, (sql) => sql`select owner_id from brains`);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => (r as { owner_id: string }).owner_id === eka.id)).toBe(true);
+  });
+
+  it("menolak menulis karena transaksinya hanya-baca", async () => {
+    await expect(
+      readAsUser(url, eka.id, (sql) => sql`update profiles set name = 'Diubah' where id = ${eka.id}`),
+    ).rejects.toThrow(/read-only/);
   });
 });

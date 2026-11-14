@@ -1,4 +1,4 @@
-import { Pool } from "@neondatabase/serverless";
+import { neon, Pool, type NeonQueryFunctionInTransaction, type NeonQueryInTransaction } from "@neondatabase/serverless";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import * as schema from "./schema";
@@ -6,8 +6,27 @@ import * as schema from "./schema";
 type Database = ReturnType<typeof drizzle<typeof schema>>;
 export type UserTransaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
+type ReadQuery = (sql: NeonQueryFunctionInTransaction<false, false>) => NeonQueryInTransaction;
+
 /**
- * Satu-satunya jalan untuk membaca atau menulis data pengguna.
+ * Pembacaan cepat atas nama pengguna: satu permintaan HTTP ke Neon, tanpa membuka WebSocket.
+ *
+ * Seperti `withUser`, transaksinya lebih dulu berpindah ke `app_user` dan menyetel `app.user_id`,
+ * jadi aturan Row Level Security tetap berlaku. Hanya untuk SELECT; tulis lewat `withUser`.
+ * Mengembalikan baris hasil `query`; validasi bentuknya di pemanggil.
+ */
+export async function readAsUser(databaseUrl: string, userId: string, query: ReadQuery): Promise<unknown[]> {
+  if (!userId) throw new Error("readAsUser dipanggil tanpa identitas pengguna");
+  const client = neon(databaseUrl);
+  const results = await client.transaction(
+    (tx) => [tx`set local role app_user`, tx`select set_config('app.user_id', ${userId}, true)`, query(tx)],
+    { readOnly: true },
+  );
+  return results[2] ?? [];
+}
+
+/**
+ * Jalan utama untuk menulis data pengguna (dan membaca di dalam transaksi tulis).
  *
  * Membuka transaksi, berpindah ke peran `app_user`, menyetel `app.user_id` (dibaca oleh
  * aturan Row Level Security di ./schema.ts), lalu menjalankan `fn`. Koneksi dibuat dan ditutup per panggilan

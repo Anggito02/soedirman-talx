@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { Specimen } from "@/components/brand/specimen";
+import { LinkPending } from "@/components/nav/link-pending";
 import { Button } from "@/components/ui/button";
 
 const steps = [
@@ -45,10 +46,10 @@ export default function Home() {
         </Link>
         <nav className="flex items-center gap-1.5">
           <Button variant="ghost" className="hidden h-10 px-3.5 text-sm sm:inline-flex" render={<Link href="/masuk" />}>
-            Masuk
+            <LinkPending>Masuk</LinkPending>
           </Button>
           <Button className="h-10 px-4 text-sm" render={<Link href="/daftar" />}>
-            Buat akun
+            <LinkPending>Buat akun</LinkPending>
           </Button>
         </nav>
       </header>
@@ -65,11 +66,11 @@ export default function Home() {
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Button className="h-12 px-6 text-base" render={<Link href="/daftar" />}>
-                Buat akun
-              </Button>
+            <LinkPending>Buat akun</LinkPending>
+          </Button>
               <Button variant="outline" className="h-12 bg-card px-6 text-base" render={<Link href="/masuk" />}>
-                Masuk
-              </Button>
+            <LinkPending>Masuk</LinkPending>
+          </Button>
             </div>
             <p className="mt-5 text-sm text-muted-foreground">
               Fitur rekam dan unggah sedang dibangun. Akun yang dibuat sekarang langsung siap dipakai begitu rilis.

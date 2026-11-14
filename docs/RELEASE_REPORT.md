@@ -107,3 +107,26 @@ aplikasi tidak menjalankan server Better Auth sendiri. Tinggi: `zod` versi bawaa
    pemilik proyek.
 2. Keamanan database (HIGH 1, MEDIUM 1 sampai 3): butuh persetujuan pemilik proyek, sebelum deploy berikutnya.
 3. Halaman galat, kontras kolom isian, dan sisa LOW: sebelum Fase 1 selesai.
+
+## Tindak lanjut 14 November 2026 (penanda loading dan kecepatan)
+
+Dikerjakan atas permintaan pemilik proyek. Tahap 1 diulang dan lulus: 17 tes unit, 26 tes database terhadap
+Neon, build. Review paralel belum diulang atas perubahan ini.
+
+| Temuan | Status |
+|---|---|
+| HIGH 2 (beranda tanpa penanda) | Diperbaiki: `loading.tsx` untuk beranda, masuk, dan daftar; kerangka halaman tiba sekitar 80 ms sementara isinya menyusul |
+| HIGH 3 (pembuatan akun di setiap muat) | Diperbaiki: akun dibaca dulu dengan `readAccount`; `ensureAccount` hanya saat kunjungan pertama |
+| HIGH 4 (koneksi baru tiap muat) | Diperbaiki untuk pembacaan: `readAsUser` memakai satu permintaan HTTP, tanpa WebSocket. Penulisan tetap lewat `withUser` |
+| MEDIUM 4 (tautan dan tombol tanpa tanda) | Diperbaiki: spinner di tautan halaman depan dan formulir, tombol masuk, daftar, dan keluar |
+| MEDIUM 7 (masuk dan daftar menunggu Neon Auth) | Diperbaiki: tanpa cookie sesi, pengecekan ke Neon Auth dilewati |
+| MEDIUM 8 (akun tidak di-cache) | Tidak di-cache, tetapi pembacaannya kini satu permintaan |
+| LOW 4 (status tombol tidak diumumkan) | Diperbaiki: `aria-live` untuk teks tunggu |
+| HIGH 1, MEDIUM 1 sampai 3, 5, 6, 9, LOW lain | Belum |
+
+Ukuran dari laptop pengembang ke Neon (us-east-2), median 5 kali: membaca akun turun dari 2.903 ms
+(`ensureAccount`) menjadi 236 ms (`readAccount`). Pengecekan sesi ke Neon Auth masih 716 sampai 925 ms per muat
+beranda dan sekarang menjadi sisa waktu tunggu terbesar. Angka di Cloudflare akan berbeda.
+
+Vonis tetap **NO-GO** karena HIGH 1 belum diperbaiki.
+

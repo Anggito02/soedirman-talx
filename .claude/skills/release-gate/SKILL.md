@@ -43,7 +43,7 @@ ringkasan proyek, aturan di atas, cakupan file, dan format keluaran.
 | `performance-optimizer` | `src/lib/pipeline/`, `src/lib/audio/`, `src/components/graph/` | Rekaman 3 jam: transkripsi paralel, tidak memuat seluruh audio ke memori; jumlah panggilan AI per rekaman; kueri pgvector berindeks; peta dengan ratusan konsep tetap lancar di HP |
 | `typescript-reviewer` | `src/` | Mode strict tanpa `any`; tipe hasil AI diturunkan dari skema Zod; tipe database diturunkan dari skema Drizzle |
 | `react-reviewer` | `src/app/`, `src/components/` | Perekam: pembersihan MediaRecorder, Wake Lock, dan penyangga IndexedDB saat komponen dilepas; batas server/client component (tidak ada rahasia di client); status pemrosesan diperbarui tanpa muat ulang |
-| `database-reviewer` | `db/migrations/`, `tests/db/`, `src/lib/db/` | Setiap tabel punya Row Level Security dan tesnya; semua kueri lewat pembungkus beridentitas (`app.user_id`), tidak ada kueri pengguna di luar `withUser` (yang berpindah ke peran `app_user`); hapus rekaman menghapus semua turunannya; satu Main Brain per pengguna; indeks untuk kueri per brain dan embedding |
+| `database-reviewer` | `db/migrations/`, `tests/db/`, `src/lib/db/` | Setiap tabel punya Row Level Security dan tesnya; semua kueri lewat pembungkus beridentitas (`app.user_id`), tidak ada kueri pengguna di luar `withUser` atau `readAsUser` (keduanya berpindah ke peran `app_user`); hapus rekaman menghapus semua turunannya; satu Main Brain per pengguna; indeks untuk kueri per brain dan embedding |
 
 **Format keluaran wajib tiap subagent** (maksimal ~40 baris):
 

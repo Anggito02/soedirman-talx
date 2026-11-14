@@ -1,11 +1,59 @@
 import { and, eq } from "drizzle-orm";
-import { withUser } from "@/lib/db/client";
+import { z } from "zod";
+import { readAsUser, withUser } from "@/lib/db/client";
 import { brains, profiles, workspaceMembers, workspaces } from "@/lib/db/schema";
 
 export interface Account {
   profile: { id: string; name: string };
   mainBrain: { id: string; name: string };
   workspace: { id: string; name: string };
+}
+
+const accountRowSchema = z.object({
+  profile_id: z.string(),
+  profile_name: z.string(),
+  brain_id: z.string().nullable(),
+  brain_name: z.string().nullable(),
+  workspace_id: z.string().nullable(),
+  workspace_name: z.string().nullable(),
+});
+
+/**
+ * Membaca akun yang sudah ada dalam satu permintaan ke database. Mengembalikan `null` bila
+ * profil, Main Brain, atau workspace belum ada; pemanggil lalu memakai `ensureAccount`.
+ */
+export async function readAccount(databaseUrl: string, userId: string): Promise<Account | null> {
+  const rows = await readAsUser(
+    databaseUrl,
+    userId,
+    (sql) => sql`
+      select p.id as profile_id, p.name as profile_name,
+             b.id as brain_id, b.name as brain_name,
+             w.id as workspace_id, w.name as workspace_name
+      from profiles p
+      left join brains b on b.owner_id = p.id and b.type = 'main'
+      left join lateral (
+        select ws.id, ws.name
+        from workspace_members m
+        join workspaces ws on ws.id = m.workspace_id
+        where m.user_id = p.id
+        order by m.created_at
+        limit 1
+      ) w on true
+      where p.id = ${userId}`,
+  );
+  const row = rows[0] === undefined ? null : accountRowSchema.parse(rows[0]);
+  if (!row || !row.brain_id || !row.brain_name || !row.workspace_id || !row.workspace_name) return null;
+  return {
+    profile: { id: row.profile_id, name: row.profile_name },
+    mainBrain: { id: row.brain_id, name: row.brain_name },
+    workspace: { id: row.workspace_id, name: row.workspace_name },
+  };
+}
+
+/** Akun pengguna: dibaca cepat bila sudah ada, dibuat bila ini kunjungan pertamanya. */
+export async function getAccount(databaseUrl: string, user: { id: string; name: string }): Promise<Account> {
+  return (await readAccount(databaseUrl, user.id)) ?? ensureAccount(databaseUrl, user);
 }
 
 /**

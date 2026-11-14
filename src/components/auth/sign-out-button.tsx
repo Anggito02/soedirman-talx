@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { getAuthClient } from "@/lib/auth/client";
 
 export function SignOutButton() {
@@ -26,8 +27,12 @@ export function SignOutButton() {
   return (
     <div className="flex flex-col items-end gap-1">
       <Button variant="outline" className="h-10 bg-card px-4 text-sm" onClick={signOut} disabled={pending}>
+        {pending && <Spinner />}
         {pending ? "Keluar…" : "Keluar"}
       </Button>
+      <p className="sr-only" aria-live="polite">
+        {pending ? "Sedang keluar" : ""}
+      </p>
       {failed && (
         <p role="alert" className="text-sm text-destructive">
           Gagal keluar. Coba lagi.

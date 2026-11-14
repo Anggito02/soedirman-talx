@@ -26,6 +26,6 @@ Rencana lengkap ada di `docs/PLAN.md` dan menjadi acuan utama; baca bagian yang 
 - Fase dikerjakan berurutan sesuai `docs/PLAN.md` bagian 14. Fase ditutup setelah "Selesai jika" terpenuhi dan `release-gate` GO.
 - Semua panggilan AI lewat `src/lib/ai/`; keluaran AI divalidasi Zod sebelum disimpan.
 - Setiap tabel baru wajib punya Row Level Security dan tesnya (aturan di `docs/PLAN.md` bagian 6).
-- Tabel baru tidak otomatis bisa diakses aplikasi: migrasinya harus memberi `GRANT` ke peran `app_user`. Kueri pengguna hanya lewat `withUser` di `src/lib/db/client.ts`.
+- Tabel baru tidak otomatis bisa diakses aplikasi: migrasinya harus memberi `GRANT` ke peran `app_user`. Kueri pengguna hanya lewat `withUser` (tulis) atau `readAsUser` (baca cepat lewat HTTP) di `src/lib/db/client.ts`; keduanya berpindah ke `app_user` dan menyetel `app.user_id`.
 - Tes: `npm run check` (tipe, lint, unit) dan `npm run test:db` (hak akses terhadap Neon, butuh `.env.local`).
 - Kalau keputusan berubah, perbarui `docs/PLAN.md` dulu, baru kodenya.

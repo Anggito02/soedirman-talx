@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { Logo } from "@/components/brand/logo";
-import { ensureAccount } from "@/lib/account/bootstrap";
+import { getAccount } from "@/lib/account/bootstrap";
 import { getSessionUser } from "@/lib/auth/server";
 
 export const metadata = { title: "Beranda — Record to Summary" };
@@ -13,7 +13,7 @@ export default async function BerandaPage() {
 
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL belum diisi");
-  const account = await ensureAccount(databaseUrl, user);
+  const account = await getAccount(databaseUrl, user);
   const firstName = account.profile.name.split(" ")[0];
 
   const brains = [

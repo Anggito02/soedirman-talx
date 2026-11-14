@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Logo } from "@/components/brand/logo";
+import { LinkPending } from "@/components/nav/link-pending";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/spinner";
 import { getAuthClient } from "@/lib/auth/client";
 
 const copy = {
@@ -125,18 +127,22 @@ export function AuthForm({ mode }: { mode: "masuk" | "daftar" }) {
             {error}
           </p>
         )}
-        <Button type="submit" className="mt-1 h-12 w-full text-base" disabled={pending}>
+        <Button type="submit" className="mt-1 h-12 w-full gap-2 text-base" disabled={pending}>
+          {pending && <Spinner className="size-5" />}
           {pending ? t.pending : t.submit}
         </Button>
+        <p className="sr-only" aria-live="polite">
+          {pending ? t.pending : ""}
+        </p>
       </form>
 
       <p className="mt-6 text-sm text-muted-foreground">
         {t.otherPrompt}{" "}
         <Link
           href={t.otherHref}
-          className="font-bold text-nila underline decoration-kunyit decoration-2 underline-offset-4"
+          className="inline-flex items-center gap-1.5 font-bold text-nila underline decoration-kunyit decoration-2 underline-offset-4"
         >
-          {t.otherLabel}
+          <LinkPending>{t.otherLabel}</LinkPending>
         </Link>
       </p>
     </div>
