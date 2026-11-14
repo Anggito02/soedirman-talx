@@ -1,11 +1,16 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
+  boolean,
   check,
   index,
+  integer,
+  jsonb,
   pgEnum,
   pgPolicy,
   pgTable,
   primaryKey,
+  real,
   text,
   timestamp,
   uniqueIndex,
@@ -13,8 +18,8 @@ import {
 } from "drizzle-orm/pg-core";
 
 /**
- * Skema Fase 0: akun, workspace, dan brain (docs/PLAN.md bagian 5).
- * Tabel rekaman dan hasil pemrosesan ditambahkan di Fase 1.
+ * Skema akun, workspace, brain (Fase 0), serta rekaman dan hasil pemrosesannya (Fase 1).
+ * Lihat docs/PLAN.md bagian 5.
  *
  * Hak akses dijaga Row Level Security. Identitas pengguna dibaca dari
  * `app.user_id`, yang disetel per transaksi oleh `withUser` di ./client.ts.
@@ -148,6 +153,211 @@ export const brains = pgTable(
       for: "all",
       using: sql`owner_id = ${currentUser}`,
       withCheck: sql`owner_id = ${currentUser} and (workspace_id is null or is_workspace_member(workspace_id))`,
+    }),
+  ],
+).enableRLS();
+
+// ─── Fase 1: rekaman dan hasil pemrosesan ─────────────────────────────────────
+
+export const sessionType = pgEnum("session_type", ["learning", "interview", "meeting", "other"]);
+export const recordingSource = pgEnum("recording_source", ["recorded", "uploaded"]);
+export const recordingStatus = pgEnum("recording_status", [
+  "uploading",
+  "queued",
+  "transcribing",
+  "summarizing",
+  "done",
+  "failed",
+]);
+
+/** Pemilik rekaman adalah satu-satunya yang melihatnya di Fase 1 (aturan 1 docs/PLAN.md bagian 6). */
+const ownsRecording = (recordingId: unknown) =>
+  sql`exists (select 1 from recordings r where r.id = ${recordingId} and r.owner_id = ${currentUser})`;
+
+export const recordings = pgTable(
+  "recordings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: text("owner_id").notNull().references(() => profiles.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    sessionType: sessionType("session_type").notNull().default("other"),
+    source: recordingSource("source").notNull(),
+    languageHint: text("language_hint"),
+    originalFilename: text("original_filename"),
+    /** Tanggal sesi sebenarnya; untuk unggahan bisa berbeda dari tanggal unggah. */
+    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+    durationMs: integer("duration_ms"),
+    status: recordingStatus("status").notNull().default("uploading"),
+    /** Tahap terakhir yang dikerjakan, untuk ditampilkan kepada pengguna. */
+    progress: text("progress"),
+    error: text("error"),
+    ...timestamps,
+  },
+  (t) => [
+    index("recordings_owner_created_idx").on(t.ownerId, t.createdAt),
+    pgPolicy("recordings_owner", {
+      for: "all",
+      using: sql`owner_id = ${currentUser}`,
+      withCheck: sql`owner_id = ${currentUser}`,
+    }),
+  ],
+).enableRLS();
+
+/** Potongan audio di R2. Rekaman langsung terdiri dari banyak potongan; unggahan kecil cukup satu. */
+export const recordingChunks = pgTable(
+  "recording_chunks",
+  {
+    recordingId: uuid("recording_id")
+      .notNull()
+      .references(() => recordings.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    r2Key: text("r2_key").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+    /** Posisi potongan pada lini waktu rekaman. Potongan rekam langsung tumpang-tindih sekitar 2 detik. */
+    startMs: integer("start_ms").notNull(),
+    endMs: integer("end_ms"),
+    transcribedAt: timestamp("transcribed_at", { withTimezone: true }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    primaryKey({ columns: [t.recordingId, t.seq] }),
+    pgPolicy("recording_chunks_owner", {
+      for: "all",
+      using: ownsRecording(t.recordingId),
+      withCheck: ownsRecording(t.recordingId),
+    }),
+  ],
+).enableRLS();
+
+/** Rekaman mana ada di brain mana. Satu rekaman boleh di banyak brain. */
+export const brainRecordings = pgTable(
+  "brain_recordings",
+  {
+    brainId: uuid("brain_id")
+      .notNull()
+      .references(() => brains.id, { onDelete: "cascade" }),
+    recordingId: uuid("recording_id")
+      .notNull()
+      .references(() => recordings.id, { onDelete: "cascade" }),
+    addedBy: text("added_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    primaryKey({ columns: [t.brainId, t.recordingId] }),
+    index("brain_recordings_recording_idx").on(t.recordingId),
+    // Fase 1: pemilik rekaman menaruh rekamannya ke brain miliknya sendiri (aturan 4).
+    // Collective brain menyusul di Fase 3 bersama brain_members.
+    pgPolicy("brain_recordings_owner", {
+      for: "all",
+      using: ownsRecording(t.recordingId),
+      withCheck: sql`added_by = ${currentUser} and ${ownsRecording(t.recordingId)} and exists (select 1 from brains b where b.id = brain_id and b.owner_id = ${currentUser})`,
+    }),
+  ],
+).enableRLS();
+
+export const transcriptSegments = pgTable(
+  "transcript_segments",
+  {
+    recordingId: uuid("recording_id")
+      .notNull()
+      .references(() => recordings.id, { onDelete: "cascade" }),
+    /** Nomor urut di seluruh rekaman; dipakai sebagai rujukan sumber oleh ekstraksi dan summary. */
+    seq: integer("seq").notNull(),
+    chunkSeq: integer("chunk_seq").notNull(),
+    startMs: integer("start_ms").notNull(),
+    endMs: integer("end_ms").notNull(),
+    text: text("text").notNull(),
+    avgLogprob: real("avg_logprob"),
+    isUncertain: boolean("is_uncertain").notNull().default(false),
+    editedText: text("edited_text"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.recordingId, t.seq] }),
+    pgPolicy("transcript_segments_owner", {
+      for: "all",
+      using: ownsRecording(t.recordingId),
+      withCheck: ownsRecording(t.recordingId),
+    }),
+  ],
+).enableRLS();
+
+/** Hasil ekstraksi per bagian rekaman (tahap 3 dan 4 di docs/PLAN.md bagian 8). */
+export const extractions = pgTable(
+  "extractions",
+  {
+    recordingId: uuid("recording_id")
+      .notNull()
+      .references(() => recordings.id, { onDelete: "cascade" }),
+    partSeq: integer("part_seq").notNull(),
+    title: text("title").notNull(),
+    startMs: integer("start_ms").notNull(),
+    endMs: integer("end_ms").notNull(),
+    data: jsonb("data").notNull(),
+    model: text("model").notNull(),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    primaryKey({ columns: [t.recordingId, t.partSeq] }),
+    pgPolicy("extractions_owner", {
+      for: "all",
+      using: ownsRecording(t.recordingId),
+      withCheck: ownsRecording(t.recordingId),
+    }),
+  ],
+).enableRLS();
+
+/** Summary lima lapis sebuah rekaman untuk satu brain. */
+export const summaries = pgTable(
+  "summaries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    recordingId: uuid("recording_id")
+      .notNull()
+      .references(() => recordings.id, { onDelete: "cascade" }),
+    brainId: uuid("brain_id")
+      .notNull()
+      .references(() => brains.id, { onDelete: "cascade" }),
+    layers: jsonb("layers").notNull(),
+    quality: jsonb("quality"),
+    model: text("model").notNull(),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    uniqueIndex("summaries_recording_brain_idx").on(t.recordingId, t.brainId),
+    pgPolicy("summaries_owner", {
+      for: "all",
+      using: ownsRecording(t.recordingId),
+      withCheck: ownsRecording(t.recordingId),
+    }),
+  ],
+).enableRLS();
+
+/** Pemakaian AI per panggilan, untuk memantau biaya (docs/PLAN.md bagian 13). */
+export const usageLog = pgTable(
+  "usage_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    recordingId: uuid("recording_id").references(() => recordings.id, { onDelete: "set null" }),
+    stage: text("stage").notNull(),
+    model: text("model").notNull(),
+    neurons: real("neurons"),
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+    audioMs: integer("audio_ms"),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    index("usage_log_owner_created_idx").on(t.ownerId, t.createdAt),
+    pgPolicy("usage_log_owner", {
+      for: "all",
+      using: sql`owner_id = ${currentUser}`,
+      withCheck: sql`owner_id = ${currentUser}`,
     }),
   ],
 ).enableRLS();
