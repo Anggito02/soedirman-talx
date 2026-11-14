@@ -1,10 +1,13 @@
 import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
-import { withUser } from "@/lib/db/client";
+import { z } from "zod";
+import { readAsUser, withUser } from "@/lib/db/client";
 import { recordings } from "@/lib/db/schema";
 import { chunkPrefix, databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
 
 type Context = { params: Promise<{ id: string }> };
+
+const statusRow = z.object({ status: z.string(), progress: z.string().nullable(), error: z.string().nullable() });
 
 /** Status pemrosesan, untuk halaman rekaman yang memantau kemajuan. */
 export async function GET(_request: Request, { params }: Context) {
@@ -12,14 +15,15 @@ export async function GET(_request: Request, { params }: Context) {
   if (user instanceof Response) return user;
   const { id } = await params;
   if (!isUuid(id)) return jsonError(404, "Rekaman tidak ditemukan.");
-  const [row] = await withUser(databaseUrl(), user.id, (tx) =>
-    tx
-      .select({ status: recordings.status, progress: recordings.progress, error: recordings.error })
-      .from(recordings)
-      .where(eq(recordings.id, id)),
+  // Dibaca lewat satu permintaan HTTP: halaman memanggil ini tiap 5 detik selama rekaman diproses.
+  const rows = await readAsUser(
+    databaseUrl(),
+    user.id,
+    (sql) => sql`select status, progress, error from recordings where id = ${id}`,
   );
-  if (!row) return jsonError(404, "Rekaman tidak ditemukan.");
-  return Response.json(row, { headers: { "cache-control": "no-store" } });
+  const row = statusRow.safeParse(rows[0]);
+  if (!row.success) return jsonError(404, "Rekaman tidak ditemukan.");
+  return Response.json(row.data, { headers: { "cache-control": "no-store" } });
 }
 
 /** Menghapus rekaman beserta audio dan semua turunannya (docs/PLAN.md bagian 12). */

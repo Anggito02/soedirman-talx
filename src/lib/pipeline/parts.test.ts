@@ -200,3 +200,70 @@ describe("skema keluaran AI yang toleran", () => {
     expect(cleanExtraction(out, new Set([1])).poinKunci).toEqual([]);
   });
 });
+
+describe("coverageGaps", () => {
+  const part = (partSeq: number, poin: number[], tindak: Array<{ teks: string; sumber: number[] }>) => ({
+    partSeq,
+    data: {
+      judul: `Bagian ${partSeq}`,
+      poinKunci: [{ teks: "poin", sumber: poin }],
+      konsep: [],
+      hubungan: [],
+      kutipan: [],
+      tindakLanjut: tindak.map((t) => ({ jenis: "tugas" as const, ...t })),
+    },
+  });
+  const summary = (sumber: number[]) => ({
+    inti: "x",
+    poinKunci: [{ teks: "a", sumber }],
+    topik: [],
+    peta: { konsep: [], hubungan: [] },
+    tindakLanjut: [],
+  });
+
+  it("melaporkan tindak lanjut yang tidak dirujuk summary", async () => {
+    const { coverageGaps } = await import("./postprocess");
+    const gaps = coverageGaps([part(0, [1], [{ teks: "RT mendata warga", sumber: [9] }])], summary([1]));
+    expect(gaps.map((g) => g.butir)).toEqual(["RT mendata warga"]);
+  });
+
+  it("melaporkan bagian rekaman yang sama sekali tidak terwakili, sekali saja", async () => {
+    const { coverageGaps } = await import("./postprocess");
+    const gaps = coverageGaps(
+      [part(0, [1], []), part(1, [20], [{ teks: "PR minggu depan", sumber: [21] }])],
+      summary([1]),
+    );
+    expect(gaps).toHaveLength(1);
+    expect(gaps[0].alasan).toMatch(/Bagian 2/);
+  });
+
+  it("tidak melaporkan apa pun bila semuanya terwakili", async () => {
+    const { coverageGaps } = await import("./postprocess");
+    expect(coverageGaps([part(0, [1], [{ teks: "t", sumber: [2] }])], summary([1, 2]))).toEqual([]);
+  });
+});
+
+describe("mergeSimilar", () => {
+  it("menggabungkan butir hampir sama dan menyatukan sumbernya", async () => {
+    const { mergeSimilar } = await import("./postprocess");
+    const out = mergeSimilar(
+      [
+        { jenis: "tugas", teks: "Mr. Buddy mengumpulkan laporan dari peserta pada hari Kamis.", sumber: [10] },
+        { jenis: "pertanyaan", teks: "Sesi berikutnya daring atau di kantor kecamatan?", sumber: [12] },
+        { jenis: "tugas", teks: "Mr. Buddy mengumpulkan laporan pada hari Kamis.", sumber: [40] },
+      ],
+      (a, b) => a.jenis === b.jenis,
+    );
+    expect(out).toHaveLength(2);
+    expect(out[0].sumber).toEqual([10, 40]);
+  });
+
+  it("tidak menggabungkan butir yang berbeda isinya", async () => {
+    const { mergeSimilar } = await import("./postprocess");
+    const out = mergeSimilar([
+      { teks: "Dana desa tersisa 95 juta rupiah.", sumber: [1] },
+      { teks: "Pengecoran penuh butuh 180 juta rupiah.", sumber: [2] },
+    ]);
+    expect(out).toHaveLength(2);
+  });
+});

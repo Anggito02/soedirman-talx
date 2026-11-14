@@ -7,7 +7,7 @@ import {
   type AiRunner,
 } from "@/lib/ai/workers-ai";
 import { formatSegmentsForPrompt, formatTime, placeChunkSegments, splitIntoParts, type Part } from "./parts";
-import { cleanExtraction, cleanSummary } from "./postprocess";
+import { cleanExtraction, cleanSummary, coverageGaps } from "./postprocess";
 import { extractionPrompt, PROMPT_VERSION, qualityPrompt, summaryPrompt } from "./prompts";
 import { extractionSchema, qualitySchema, summarySchema } from "./schemas";
 import {
@@ -161,7 +161,11 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
         });
         await logUsage(db, ownerId, { recordingId, stage: "periksa-mutu", model: check.model, usage: check.usage });
         let quality = check.data;
-        const serious = quality.masalah.filter((m) => m.jenis !== "sulit_dipahami" || quality.skorMudahDipahami < 4);
+        // Masalah dari pemeriksa AI ditambah celah kelengkapan yang dihitung pasti.
+        const serious = [
+          ...quality.masalah.filter((m) => m.jenis !== "sulit_dipahami" || quality.skorMudahDipahami < 4),
+          ...coverageGaps(extracted, cleaned.layers),
+        ];
         let rewritten = false;
         if (serious.length > 0) {
           const second = await generator.generate({
@@ -178,7 +182,7 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
             maxTokens: 2000,
           });
           await logUsage(db, ownerId, { recordingId, stage: "periksa-mutu", model: recheck.model, usage: recheck.usage });
-          quality = recheck.data;
+          quality = { ...recheck.data, masalah: [...recheck.data.masalah, ...coverageGaps(extracted, cleaned.layers)] };
         }
         await saveSummary(db, ownerId, {
           recordingId,

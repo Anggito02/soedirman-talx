@@ -27,7 +27,8 @@
   --accent-foreground: #5a3e00;
   --destructive: #b3261e;
   --border: #dde1ee;
-  --input: #c3cade;
+  /* Tepi kolom isian minimal 3:1 terhadap latar (WCAG 1.4.11). */
+  --input: #848da8;
   --ring: #1e2a5e;
   --chart-1: #1e2a5e;
   --chart-2: #e8a917;

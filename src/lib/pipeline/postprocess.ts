@@ -38,10 +38,50 @@ export interface CleanResult {
   dropped: number;
 }
 
+const words = (text: string) =>
+  new Set(
+    text
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, " ")
+      .split(/\s+/)
+      .filter((w) => w.length > 2),
+  );
+
+/** Kemiripan dua teks berdasarkan kata yang sama (Jaccard), 0 sampai 1. */
+export function similarity(a: string, b: string): number {
+  const wa = words(a);
+  const wb = words(b);
+  if (wa.size === 0 || wb.size === 0) return 0;
+  let shared = 0;
+  for (const w of wa) if (wb.has(w)) shared++;
+  return shared / (wa.size + wb.size - shared);
+}
+
+/**
+ * Menggabungkan butir yang hampir sama (mis. tugas yang sama disebut di dua bagian rekaman): butir
+ * pertama dipertahankan, sumbernya digabung. `sameGroup` membatasi perbandingan, mis. jenis tindak lanjut.
+ */
+export function mergeSimilar<T extends WithSources & { teks: string }>(
+  items: T[],
+  sameGroup: (a: T, b: T) => boolean = () => true,
+  threshold = 0.6,
+): T[] {
+  const kept: T[] = [];
+  for (const item of items) {
+    const twin = kept.find((k) => sameGroup(k, item) && similarity(k.teks, item.teks) >= threshold);
+    if (twin) twin.sumber = [...new Set([...twin.sumber, ...item.sumber])];
+    else kept.push({ ...item, sumber: [...item.sumber] });
+  }
+  return kept;
+}
+
 export function cleanSummary(summary: SummaryLayers, validSeqs: ReadonlySet<number>): CleanResult {
-  const poinKunci = keepSupported(summary.poinKunci, validSeqs).slice(0, 9);
+  const poinKunci = mergeSimilar(keepSupported(summary.poinKunci, validSeqs)).slice(0, 9);
   const topik = keepSupported(summary.topik, validSeqs).slice(0, 12);
-  const tindakLanjut = keepSupported(summary.tindakLanjut, validSeqs).slice(0, 12);
+  const tindakLanjut = mergeSimilar(
+    keepSupported(summary.tindakLanjut, validSeqs),
+    (a, b) => a.jenis === b.jenis,
+  ).slice(0, 12);
   const konsep = dedupeBy(summary.peta.konsep, (k) => k.nama.toLowerCase()).slice(0, 15);
   const hubungan = summary.peta.hubungan
     .filter((h) => konsep.some((k) => sameName(k.nama, h.dari)) && konsep.some((k) => sameName(k.nama, h.ke)))
@@ -64,4 +104,53 @@ function dedupeBy<T>(items: T[], key: (item: T) => string): T[] {
     seen.add(k);
     return true;
   });
+}
+
+export interface CoverageGap {
+  jenis: "topik_hilang";
+  butir: string;
+  alasan: string;
+}
+
+/**
+ * Pemeriksaan kelengkapan tanpa AI: setiap tindak lanjut dari ekstraksi, dan setiap bagian rekaman,
+ * harus terwakili di summary lewat rujukan sumbernya. Pemeriksa AI terbukti melewatkan detail yang
+ * hilang (uji 14 Nov 2026: gotong royong dan anggaran tidak masuk summary, skor mutu tetap 5).
+ */
+export function coverageGaps(
+  parts: Array<{ partSeq: number; data: Extraction }>,
+  summary: SummaryLayers,
+): CoverageGap[] {
+  const covered = new Set(
+    [...summary.poinKunci, ...summary.topik, ...summary.tindakLanjut].flatMap((item) => item.sumber),
+  );
+  const touches = (sumber: number[]) => sumber.some((s) => covered.has(s));
+  const gaps: CoverageGap[] = [];
+  for (const part of parts) {
+    const all = [
+      ...part.data.poinKunci,
+      ...part.data.konsep,
+      ...part.data.hubungan,
+      ...part.data.kutipan,
+      ...part.data.tindakLanjut,
+    ].flatMap((item) => item.sumber);
+    if (all.length > 0 && !touches(all)) {
+      gaps.push({
+        jenis: "topik_hilang",
+        butir: part.data.judul,
+        alasan: `Bagian ${part.partSeq + 1} ("${part.data.judul}") sama sekali tidak terwakili di summary.`,
+      });
+      continue;
+    }
+    for (const item of part.data.tindakLanjut) {
+      if (!touches(item.sumber)) {
+        gaps.push({
+          jenis: "topik_hilang",
+          butir: item.teks,
+          alasan: `Tindak lanjut (${item.jenis}) ini ada di bahan sumber tetapi tidak muncul di summary.`,
+        });
+      }
+    }
+  }
+  return gaps;
 }
