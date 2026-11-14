@@ -353,7 +353,7 @@ Lama tiap fase adalah perkiraan untuk satu orang yang dibantu Claude.
 
 - Buat proyek Next.js dengan vinext, Tailwind, shadcn/ui, Neon + Drizzle, R2, Workflows, skrip `check` (tipe, lint, tes), dan deploy pertama ke Cloudflare Workers.
 - Login email (Neon Auth) dan pembuatan profil, workspace, serta Main Brain otomatis saat pertama masuk.
-- Uji teknis 4: summary bahasa Indonesia dari dua atau tiga model Workers AI pada transkrip yang sama, dinilai dengan rubrik bagian 9.
+- Uji teknis 4: summary bahasa Indonesia dari dua atau tiga model Workers AI pada transkrip yang sama, dinilai dengan rubrik bagian 9. Putaran pertama selesai (`docs/uji-teknis-4-summary.md`); perlu diulang dengan transkrip sungguhan.
 - Uji teknis 1: rekam 30 menit di HP Android dan iPhone dengan potongan 5 menit, pastikan tidak ada kata hilang.
 - Uji teknis 2: bandingkan Whisper dan nova-3 di Workers AI pada satu rekaman bahasa Indonesia.
 - Uji teknis 3: unggah file 200 MB dari HP dan laptop langsung ke R2 dengan lanjut-otomatis, lalu bandingkan

@@ -1,0 +1,67 @@
+[
+  {
+    "model": "gpt-oss-120b",
+    "ms": 46147,
+    "finish": "stop",
+    "neurons": 193,
+    "tokens_in": 1344,
+    "tokens_out": 2206,
+    "covered": 12,
+    "missed": [],
+    "unknownNumbers": [],
+    "stamps": 24,
+    "sections": 3,
+    "words": 319
+  },
+  {
+    "model": "gpt-oss-20b",
+    "ms": 5989,
+    "finish": "stop",
+    "neurons": 47,
+    "tokens_in": 1350,
+    "tokens_out": 830,
+    "covered": 11,
+    "missed": [
+      "F7"
+    ],
+    "unknownNumbers": [],
+    "stamps": 14,
+    "sections": 3,
+    "words": 264
+  },
+  {
+    "model": "gemma-sea-lion-v4-27b-it",
+    "ms": 9466,
+    "finish": "stop",
+    "neurons": 66,
+    "tokens_in": 1311,
+    "tokens_out": 471,
+    "covered": 10,
+    "missed": [
+      "F3",
+      "F7"
+    ],
+    "unknownNumbers": [],
+    "stamps": 19,
+    "sections": 3,
+    "words": 223
+  },
+  {
+    "model": "qwen3-30b-a3b-fp8",
+    "ms": 8043,
+    "finish": "stop",
+    "neurons": 39,
+    "tokens_in": 1577,
+    "tokens_out": 1043,
+    "covered": 9,
+    "missed": [
+      "F3",
+      "F7",
+      "F10"
+    ],
+    "unknownNumbers": [],
+    "stamps": 11,
+    "sections": 3,
+    "words": 213
+  }
+]

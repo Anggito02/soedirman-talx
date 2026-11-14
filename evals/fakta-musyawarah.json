@@ -1,0 +1,17 @@
+{
+  "fakta": [
+    {"id": "F1", "isi": "Jalan rusak sepanjang sekitar 600 meter, dari pertigaan masjid sampai jembatan", "kunci": ["600"]},
+    {"id": "F2", "isi": "Bagian paling parah 150 meter dekat jembatan", "kunci": ["150"]},
+    {"id": "F3", "isi": "Pengepul minta potongan Rp100 per kilo karena jalan rusak", "kunci": ["100", "seratus"]},
+    {"id": "F4", "isi": "Cor seluruhnya butuh sekitar 180 juta", "kunci": ["180"]},
+    {"id": "F5", "isi": "Dana desa yang tersedia tinggal 95 juta", "kunci": ["95"]},
+    {"id": "F6", "isi": "Keputusan: cor 150 meter dulu, sisanya 450 meter diurug sirtu", "kunci": ["sirtu"]},
+    {"id": "F7", "isi": "Biaya rencana total 65 juta (45 + 20), sisa 30 juta cadangan", "kunci": ["65"]},
+    {"id": "F8", "isi": "Gotong royong tiap Minggu mulai tanggal 9, selesai sebelum panen", "kunci": ["tanggal 9", "9"]},
+    {"id": "F9", "isi": "Tiap RT mendata warga, dikumpulkan ke Pak Kadus paling lambat Jumat", "kunci": ["jumat"]},
+    {"id": "F10", "isi": "Pengecoran sisanya diusulkan ke kabupaten lewat Musrenbang, disiapkan Pak Carik", "kunci": ["musrenbang"]},
+    {"id": "F11", "isi": "Belum terjawab: pinjam alat berat dari Dinas PU atau sewa pemadat (harga belum diketahui)", "kunci": ["dinas pu", "pemadat", "stoomwals", "alat berat"]},
+    {"id": "F12", "isi": "Konsumsi oleh PKK, dianggarkan 500 ribu tiap gotong royong", "kunci": ["500"]}
+  ],
+  "angka_sah": ["600", "150", "450", "100", "180", "95", "45", "20", "65", "30", "9", "500", "2", "4", "1", "3"]
+}
