@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { readAsUser } from "@/lib/db/client";
-import { summarySchema, type SummaryLayers } from "@/lib/pipeline/schemas";
+import { speakerSummarySchema, summarySchema, type SpeakerSummary, type SummaryLayers } from "@/lib/pipeline/schemas";
 
 /** Pembacaan untuk halaman (satu permintaan HTTP per kueri, tunduk pada Row Level Security). */
 
@@ -51,6 +51,8 @@ const detailRow = listRow.extend({
   error: z.string().nullable(),
   source: z.enum(["recorded", "uploaded"]),
   original_filename: z.string().nullable(),
+  layout: z.enum(["standalone", "stream"]),
+  transcriber: z.string().nullable(),
 });
 
 const chunkRow = z.object({ seq: z.number(), start_ms: z.number(), end_ms: z.number().nullable() });
@@ -60,7 +62,31 @@ const segmentRow = z.object({
   end_ms: z.number(),
   text: z.string(),
   is_uncertain: z.boolean(),
+  speaker: z.number().nullable(),
 });
+const speakerRow = z.object({ speaker: z.number(), name: z.string().nullable(), summary: z.unknown() });
+const recapRow = z.object({
+  status: z.enum(["processing", "done", "failed"]),
+  duration_ms: z.number().nullable(),
+  error: z.string().nullable(),
+  summary_at: z.coerce.date().nullable(),
+  updated_at: z.coerce.date(),
+});
+
+export interface SpeakerInfo {
+  speaker: number;
+  name: string | null;
+  summary: SpeakerSummary | null;
+}
+
+export interface RecapInfo {
+  status: "processing" | "done" | "failed";
+  durationMs: number | null;
+  error: string | null;
+  /** Summary sudah berubah sejak rekap dibuat. */
+  outdated: boolean;
+  updatedAt: string;
+}
 const qualitySchema = z
   .object({
     skorMudahDipahami: z.number(),
@@ -77,10 +103,21 @@ export interface RecordingDetail {
     error: string | null;
     source: "recorded" | "uploaded";
     originalFilename: string | null;
+    layout: "standalone" | "stream";
+    transcriber: string | null;
   };
   chunks: Array<{ seq: number; startMs: number; endMs: number | null }>;
-  segments: Array<{ seq: number; startMs: number; endMs: number; text: string; isUncertain: boolean }>;
+  segments: Array<{
+    seq: number;
+    startMs: number;
+    endMs: number;
+    text: string;
+    isUncertain: boolean;
+    speaker: number | null;
+  }>;
+  speakers: SpeakerInfo[];
   summary: { layers: SummaryLayers; quality: z.infer<typeof qualitySchema>; createdAt: string } | null;
+  recap: RecapInfo | null;
 }
 
 export async function getRecordingDetail(
@@ -88,11 +125,12 @@ export async function getRecordingDetail(
   userId: string,
   recordingId: string,
 ): Promise<RecordingDetail | null> {
-  const [recRows, chunkRows, segmentRows, summaryRows] = await Promise.all([
+  const [recRows, chunkRows, segmentRows, summaryRows, speakerRows, recapRows] = await Promise.all([
     readAsUser(
       databaseUrl,
       userId,
-      (sql) => sql`select id, title, status, session_type, duration_ms, recorded_at, progress, error, source, original_filename
+      (sql) => sql`select id, title, status, session_type, duration_ms, recorded_at, progress, error, source, original_filename,
+                          layout, transcriber
                    from recordings where id = ${recordingId}`,
     ),
     readAsUser(
@@ -103,7 +141,7 @@ export async function getRecordingDetail(
     readAsUser(
       databaseUrl,
       userId,
-      (sql) => sql`select seq, start_ms, end_ms, coalesce(edited_text, text) as text, is_uncertain
+      (sql) => sql`select seq, start_ms, end_ms, coalesce(edited_text, text) as text, is_uncertain, speaker
                    from transcript_segments where recording_id = ${recordingId} order by seq`,
     ),
     // Fase 1: summary untuk Main Brain pemilik.
@@ -113,6 +151,18 @@ export async function getRecordingDetail(
       (sql) => sql`select s.layers, s.quality, s.created_at
                    from summaries s join brains b on b.id = s.brain_id and b.type = 'main'
                    where s.recording_id = ${recordingId} limit 1`,
+    ),
+    readAsUser(
+      databaseUrl,
+      userId,
+      (sql) => sql`select speaker, name, summary from recording_speakers
+                   where recording_id = ${recordingId} order by speaker`,
+    ),
+    readAsUser(
+      databaseUrl,
+      userId,
+      (sql) => sql`select status, duration_ms, error, summary_at, updated_at from recaps
+                   where recording_id = ${recordingId}`,
     ),
   ]);
   if (recRows.length === 0) return null;
@@ -131,6 +181,8 @@ export async function getRecordingDetail(
       error: r.error,
       source: r.source,
       originalFilename: r.original_filename,
+      layout: r.layout,
+      transcriber: r.transcriber,
     },
     chunks: z
       .array(chunkRow)
@@ -139,7 +191,22 @@ export async function getRecordingDetail(
     segments: z
       .array(segmentRow)
       .parse(segmentRows)
-      .map((s) => ({ seq: s.seq, startMs: s.start_ms, endMs: s.end_ms, text: s.text, isUncertain: s.is_uncertain })),
+      .map((s) => ({
+        seq: s.seq,
+        startMs: s.start_ms,
+        endMs: s.end_ms,
+        text: s.text,
+        isUncertain: s.is_uncertain,
+        speaker: s.speaker,
+      })),
+    speakers: z
+      .array(speakerRow)
+      .parse(speakerRows)
+      .map((row) => ({
+        speaker: row.speaker,
+        name: row.name,
+        summary: row.summary ? (speakerSummarySchema.safeParse(row.summary).data ?? null) : null,
+      })),
     summary:
       summary && layers?.success
         ? {
@@ -148,6 +215,17 @@ export async function getRecordingDetail(
             createdAt: summary.created_at.toISOString(),
           }
         : null,
+    recap: recapRows[0] ? toRecap(recapRow.parse(recapRows[0]), summary?.created_at ?? null) : null,
+  };
+}
+
+function toRecap(row: z.infer<typeof recapRow>, summaryAt: Date | null): RecapInfo {
+  return {
+    status: row.status,
+    durationMs: row.duration_ms,
+    error: row.error,
+    outdated: Boolean(summaryAt && row.summary_at && summaryAt.getTime() > row.summary_at.getTime()),
+    updatedAt: row.updated_at.toISOString(),
   };
 }
 

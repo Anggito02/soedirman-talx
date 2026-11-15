@@ -1,0 +1,214 @@
+"use client";
+
+import { Headphones, Pencil } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useId, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import { speakerLabel } from "@/lib/pipeline/parts";
+import { formatDuration } from "@/lib/recordings/format";
+import { speakerColor } from "@/lib/recordings/speakers";
+import { TimeButton, usePlayer, type TimeRange } from "./player";
+
+export interface SpeakerItem {
+  teks: string;
+  ms: number | null;
+}
+
+export interface SpeakerCard {
+  /** Pembicara pertama; kartu bisa memuat beberapa label yang diberi nama sama. */
+  speaker: number;
+  speakers: number[];
+  name: string | null;
+  /** Nama tampilan: nama dari pengguna atau "Pembicara N". */
+  label: string;
+  ranges: TimeRange[];
+  spokenMs: number;
+  segmentCount: number;
+  summary: { pokok: SpeakerItem[]; kekhawatiran: SpeakerItem[]; usulan: SpeakerItem[]; pertanyaan: SpeakerItem[] } | null;
+}
+
+const GROUPS = [
+  { key: "pokok", label: "Yang disampaikan" },
+  { key: "kekhawatiran", label: "Kekhawatiran" },
+  { key: "usulan", label: "Usulan" },
+  { key: "pertanyaan", label: "Pertanyaan" },
+] as const;
+
+function RenameForm({
+  recordingId,
+  card,
+  onDone,
+}: {
+  recordingId: string;
+  card: SpeakerCard;
+  onDone: () => void;
+}) {
+  const router = useRouter();
+  const inputId = useId();
+  const [name, setName] = useState(card.name ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      for (const speaker of card.speakers) {
+        const response = await fetch(`/api/recordings/${recordingId}/speakers/${speaker}`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name }),
+        });
+        if (!response.ok) {
+          const body = (await response.json().catch(() => null)) as { error?: string } | null;
+          throw new Error(body?.error ?? "Nama gagal disimpan. Coba lagi.");
+        }
+      }
+      router.refresh();
+      onDone();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Nama gagal disimpan.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="flex flex-col gap-2">
+      <label htmlFor={inputId} className="text-sm font-semibold text-nila-pekat">
+        Nama untuk {card.speakers.map(speakerLabel).join(", ")}
+      </label>
+      <div className="flex gap-2">
+        <Input
+          id={inputId}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={60}
+          placeholder="Misalnya Pak Kades"
+          autoFocus
+          className="h-10"
+        />
+        <Button type="submit" className="h-10 shrink-0 gap-2 px-4" disabled={busy}>
+          {busy && <Spinner />}
+          Simpan
+        </Button>
+        <Button type="button" variant="outline" className="h-10 shrink-0 px-3" onClick={onDone} disabled={busy}>
+          Batal
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">Kosongkan untuk kembali ke {speakerLabel(card.speaker)}.</p>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function Card({ recordingId, card, summarizing }: { recordingId: string; card: SpeakerCard; summarizing: boolean }) {
+  const player = usePlayer();
+  const [renaming, setRenaming] = useState(false);
+  const color = speakerColor(card.speaker);
+  const groups = card.summary ? GROUPS.filter((g) => card.summary![g.key].length > 0) : [];
+  const listening = player?.onlyLabel === card.label;
+
+  return (
+    <article
+      className="flex flex-col gap-4 rounded-xl border border-border bg-card px-5 py-5"
+      style={{ borderLeftColor: color, borderLeftWidth: 4 }}
+      aria-label={card.label}
+    >
+      {renaming ? (
+        <RenameForm recordingId={recordingId} card={card} onDone={() => setRenaming(false)} />
+      ) : (
+        <header className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="flex items-center gap-2 text-lg font-bold text-nila-pekat">
+              <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+              <span className="truncate">{card.label}</span>
+            </h3>
+            <p className="text-sm text-muted-foreground">
+              Bicara sekitar {formatDuration(card.spokenMs)}
+              {card.name ? `, ${card.speakers.map(speakerLabel).join(" dan ")} di transkrip` : ""}.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRenaming(true)}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-sm font-semibold text-muted-foreground hover:bg-secondary hover:text-nila-pekat"
+          >
+            <Pencil className="size-3.5" aria-hidden="true" />
+            {card.name ? "Ganti nama" : "Beri nama"}
+          </button>
+        </header>
+      )}
+
+      {player && card.ranges.length > 0 && (
+        <Button
+          variant="outline"
+          className="h-10 w-fit gap-2 bg-card px-4"
+          onClick={() => player.playOnly(card.ranges, card.label)}
+          aria-pressed={listening}
+        >
+          <Headphones className="size-4" aria-hidden="true" />
+          {listening ? "Sedang diputar" : "Dengar ucapannya saja"}
+        </Button>
+      )}
+
+      {groups.length > 0 ? (
+        <div className="flex flex-col gap-4">
+          {groups.map((group) => (
+            <div key={group.key}>
+              <h4 className="text-sm font-bold text-muted-foreground">{group.label}</h4>
+              <ul className="mt-2 flex flex-col gap-2">
+                {card.summary![group.key].map((item, i) => (
+                  <li key={i} className="flex gap-3 text-[15px] leading-snug">
+                    {item.ms !== null && <TimeButton ms={item.ms} className="mt-0.5 h-fit shrink-0" />}
+                    <span>{item.teks}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {summarizing ? "Ringkasan pembicara ini sedang disusun." : "Ucapannya terlalu sedikit untuk dirangkum."}
+        </p>
+      )}
+    </article>
+  );
+}
+
+/** Ringkasan per pembicara, ganti nama, dan dengar satu pembicara saja (docs/PLAN.md bagian 19). */
+export function SpeakerPanel({
+  recordingId,
+  cards,
+  summarizing,
+  splitAcrossFiles,
+}: {
+  recordingId: string;
+  cards: SpeakerCard[];
+  summarizing: boolean;
+  /** Pembicara dikenali per file, jadi orang yang sama bisa muncul lebih dari sekali. */
+  splitAcrossFiles: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-muted-foreground">
+        Pembicara dikenali otomatis dari suaranya. Beri nama supaya transkrip dan ringkasan memakai nama itu.
+        {splitAcrossFiles &&
+          " Rekaman ini terdiri dari beberapa potongan yang dikenali terpisah, jadi orang yang sama bisa muncul lebih dari sekali; beri nama yang sama untuk menyatukannya."}
+      </p>
+      <div className="grid gap-4 md:grid-cols-2">
+        {cards.map((card) => (
+          <Card key={card.speaker} recordingId={recordingId} card={card} summarizing={summarizing} />
+        ))}
+      </div>
+    </div>
+  );
+}

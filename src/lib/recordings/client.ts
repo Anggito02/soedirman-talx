@@ -26,17 +26,21 @@ export interface NewRecording {
   languageHint?: string | null;
   originalFilename?: string | null;
   recordedAt?: string | null;
+  /** "stream" diminta bila potongan adalah irisan dari satu berkas; server bisa menolaknya. */
+  layout?: RecordingLayout;
 }
 
-export async function createRecording(input: NewRecording): Promise<string> {
+export type RecordingLayout = "standalone" | "stream";
+
+/** Membuat rekaman; tata letak yang dikembalikan adalah keputusan server dan wajib diikuti. */
+export async function createRecording(input: NewRecording): Promise<{ id: string; layout: RecordingLayout }> {
   const response = await fetch("/api/recordings", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ ...input, languageHint: input.languageHint || null }),
   });
   if (!response.ok) throw new UploadError(await errorMessage(response), response.status);
-  const { id } = (await response.json()) as { id: string };
-  return id;
+  return (await response.json()) as { id: string; layout: RecordingLayout };
 }
 
 /** Galat yang tidak akan berubah bila dicoba lagi (file salah, ukuran, hak akses). */

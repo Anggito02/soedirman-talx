@@ -1,4 +1,4 @@
-import type { Extraction, SummaryLayers } from "./schemas";
+import type { Extraction, SpeakerSummary, SummaryLayers } from "./schemas";
 
 /**
  * Penyaringan setelah AI: butir tanpa sumber yang sah dibuang (docs/PLAN.md bagian 9: "Poin tanpa
@@ -153,4 +153,15 @@ export function coverageGaps(
     }
   }
   return gaps;
+}
+
+/** Ringkasan satu pembicara: hanya butir yang bersumber dari ucapan orang itu sendiri. */
+export function cleanSpeakerSummary(summary: SpeakerSummary, ownSeqs: ReadonlySet<number>): SpeakerSummary {
+  const tidy = (items: SpeakerSummary["pokok"], max: number) => mergeSimilar(keepSupported(items, ownSeqs)).slice(0, max);
+  return {
+    pokok: tidy(summary.pokok, 6),
+    kekhawatiran: tidy(summary.kekhawatiran, 6),
+    usulan: tidy(summary.usulan, 6),
+    pertanyaan: tidy(summary.pertanyaan, 6),
+  };
 }

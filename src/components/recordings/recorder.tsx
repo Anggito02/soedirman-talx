@@ -28,8 +28,12 @@ interface WakeLockLike {
 }
 
 /**
- * Perekam langsung (docs/PLAN.md bagian 7). Setiap 5 menit perekam baru dimulai 2 detik sebelum yang
- * lama berhenti, sehingga tiap potongan adalah file utuh dan tidak ada kata yang hilang di sambungan.
+ * Perekam langsung (docs/PLAN.md bagian 7 dan 19). Ada dua cara memotong:
+ * - Satu aliran (bila transkripsinya memisahkan pembicara): satu perekam berjalan terus dan menyerahkan
+ *   irisan tiap 5 menit. Irisan yang disambung berurutan adalah satu file utuh, jadi label pembicara
+ *   konsisten di seluruh rekaman.
+ * - Berdiri sendiri (bahasa Jawa dan Sunda, Whisper): setiap 5 menit perekam baru dimulai 2 detik sebelum
+ *   yang lama berhenti, sehingga tiap potongan adalah file utuh dan tidak ada kata yang hilang di sambungan.
  * Potongan disimpan ke IndexedDB, diunggah segera, dan baru dihapus dari penyangga setelah diterima server.
  */
 export function Recorder() {
@@ -119,6 +123,45 @@ export function Recorder() {
     });
   }, []);
 
+  /** Satu perekam untuk seluruh sesi; setiap irisan 5 menit menjadi satu potongan. */
+  const startStream = useCallback(
+    (mimeType: string) => {
+      const stream = streamRef.current;
+      const recordingId = recordingIdRef.current;
+      if (!stream || !recordingId) return;
+      const recorder = new MediaRecorder(stream, { ...(mimeType ? { mimeType } : {}), audioBitsPerSecond: 32_000 });
+      let seq = 0;
+      let sliceStart = 0;
+      // Penyimpanan berurutan supaya potongan masuk antrean unggah sesuai urutan.
+      let saving = Promise.resolve();
+      recorder.ondataavailable = (event) => {
+        if (event.data.size === 0) return;
+        const endMs = Math.round(performance.now() - startRef.current);
+        const chunk: PendingChunk = {
+          recordingId,
+          seq: seq++,
+          blob: new Blob([event.data], { type: recorder.mimeType || "audio/webm" }),
+          startMs: sliceStart,
+          endMs,
+          title: fields.title,
+          savedAt: Date.now(),
+        };
+        sliceStart = endMs;
+        saving = saving.then(() => savePending(chunk)).then(() => enqueueUpload(chunk));
+      };
+      const stopped = new Promise<void>((resolve) => {
+        recorder.onstop = () => {
+          activeRef.current.delete(0);
+          // Irisan terakhir dikirim sebelum onstop; tunggu sampai ikut tersimpan.
+          void saving.then(resolve);
+        };
+      });
+      recorder.start(CHUNK_MS);
+      activeRef.current.set(0, { recorder, stopped });
+    },
+    [enqueueUpload, fields.title],
+  );
+
   const startSegment = useCallback(
     (seq: number, mimeType: string) => {
       const stream = streamRef.current;
@@ -193,18 +236,21 @@ export function Recorder() {
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
       streamRef.current = stream;
-      recordingIdRef.current = await createRecording({
+      const created = await createRecording({
         title: fields.title.trim(),
         sessionType: fields.sessionType,
         source: "recorded",
         languageHint: fields.language || null,
         recordedAt: new Date().toISOString(),
+        layout: "stream",
       });
+      recordingIdRef.current = created.id;
       failedRef.current = false;
       setSaved(0);
       setElapsed(0);
       startRef.current = performance.now();
-      startSegment(0, pickMimeType());
+      if (created.layout === "stream") startStream(pickMimeType());
+      else startSegment(0, pickMimeType());
       watchLevels(stream);
       void requestWakeLock();
       tickRef.current = setInterval(() => {

@@ -16,3 +16,24 @@ export function parseRange(header: string | null, size: number): { start: number
   if (start > end || start >= size) return "invalid";
   return { start, end };
 }
+
+/**
+ * Untuk berkas yang tersimpan sebagai beberapa objek berurutan: bagian tiap objek yang termasuk dalam
+ * rentang byte [start, end] (inklusif) pada berkas gabungannya.
+ */
+export function sliceAcross(
+  sizes: number[],
+  start: number,
+  end: number,
+): Array<{ index: number; offset: number; length: number }> {
+  const slices: Array<{ index: number; offset: number; length: number }> = [];
+  let base = 0;
+  for (const [index, size] of sizes.entries()) {
+    const from = Math.max(start, base);
+    const to = Math.min(end, base + size - 1);
+    if (from <= to) slices.push({ index, offset: from - base, length: to - from + 1 });
+    base += size;
+    if (base > end) break;
+  }
+  return slices;
+}

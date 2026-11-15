@@ -1,18 +1,25 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AiUsage } from "@/lib/ai/types";
-import { readAsUser, withUser } from "@/lib/db/client";
+import { readAsUser, withUser, type UserTransaction } from "@/lib/db/client";
 import {
   brains,
   extractions,
   recordingChunks,
+  recordingSpeakers,
   recordings,
   summaries,
   transcriptSegments,
   usageLog,
 } from "@/lib/db/schema";
 import type { PlacedSegment, SegmentRef } from "./parts";
-import { extractionSchema, type Extraction, type QualityReport, type SummaryLayers } from "./schemas";
+import {
+  extractionSchema,
+  type Extraction,
+  type QualityReport,
+  type SpeakerSummary,
+  type SummaryLayers,
+} from "./schemas";
 import type { SessionType } from "./prompts";
 
 /**
@@ -26,6 +33,7 @@ export interface JobChunk {
   mimeType: string;
   startMs: number;
   endMs: number | null;
+  sizeBytes: number;
 }
 
 export interface Job {
@@ -35,6 +43,7 @@ export interface Job {
   sessionType: SessionType;
   languageHint: string | null;
   durationMs: number | null;
+  layout: "standalone" | "stream";
   chunks: JobChunk[];
   mainBrainId: string;
   brainSummary: string | null;
@@ -51,6 +60,7 @@ export async function loadJob(databaseUrl: string, ownerId: string, recordingId:
         mimeType: recordingChunks.mimeType,
         startMs: recordingChunks.startMs,
         endMs: recordingChunks.endMs,
+        sizeBytes: recordingChunks.sizeBytes,
       })
       .from(recordingChunks)
       .where(eq(recordingChunks.recordingId, recordingId))
@@ -67,6 +77,7 @@ export async function loadJob(databaseUrl: string, ownerId: string, recordingId:
       sessionType: rec.sessionType,
       languageHint: rec.languageHint,
       durationMs: rec.durationMs,
+      layout: rec.layout,
       chunks,
       mainBrainId: main.id,
       brainSummary: main.contextSummary,
@@ -118,9 +129,10 @@ const segmentRowSchema = z.object({
   end_ms: z.number(),
   text: z.string(),
   is_uncertain: z.boolean(),
+  speaker: z.number().nullable(),
 });
 
-export type LoadedSegment = SegmentRef & { isUncertain: boolean };
+export type LoadedSegment = SegmentRef & { isUncertain: boolean; speaker: number | null };
 
 /** Transkrip rekaman (atau satu rentang nomor segmen), memakai teks suntingan bila ada. */
 export async function loadSegments(
@@ -131,17 +143,24 @@ export async function loadSegments(
 ): Promise<LoadedSegment[]> {
   const rows = await readAsUser(databaseUrl, ownerId, (sql) =>
     range
-      ? sql`select seq, start_ms, end_ms, coalesce(edited_text, text) as text, is_uncertain
+      ? sql`select seq, start_ms, end_ms, coalesce(edited_text, text) as text, is_uncertain, speaker
             from transcript_segments
             where recording_id = ${recordingId} and seq between ${range.fromSeq} and ${range.toSeq}
             order by seq`
-      : sql`select seq, start_ms, end_ms, coalesce(edited_text, text) as text, is_uncertain
+      : sql`select seq, start_ms, end_ms, coalesce(edited_text, text) as text, is_uncertain, speaker
             from transcript_segments where recording_id = ${recordingId} order by seq`,
   );
   return z
     .array(segmentRowSchema)
     .parse(rows)
-    .map((r) => ({ seq: r.seq, startMs: r.start_ms, endMs: r.end_ms, text: r.text, isUncertain: r.is_uncertain }));
+    .map((r) => ({
+      seq: r.seq,
+      startMs: r.start_ms,
+      endMs: r.end_ms,
+      text: r.text,
+      isUncertain: r.is_uncertain,
+      speaker: r.speaker,
+    }));
 }
 
 export async function saveExtraction(
@@ -243,4 +262,81 @@ export function seqSet(segments: Array<{ seq: number }>): Set<number> {
   return new Set(segments.map((s) => s.seq));
 }
 
+/**
+ * Mengganti seluruh transkrip rekaman sekaligus (transkripsi satu aliran) dan mencatat pembicaranya.
+ * Nama pembicara yang sudah diberikan pengguna dipertahankan.
+ */
+export async function replaceTranscript(
+  databaseUrl: string,
+  ownerId: string,
+  recordingId: string,
+  segments: PlacedSegment[],
+): Promise<void> {
+  await withUser(databaseUrl, ownerId, async (tx) => {
+    await tx.delete(transcriptSegments).where(eq(transcriptSegments.recordingId, recordingId));
+    // Batasi ukuran satu INSERT untuk rekaman panjang.
+    for (let i = 0; i < segments.length; i += 500) {
+      await tx.insert(transcriptSegments).values(segments.slice(i, i + 500).map((s) => ({ ...s, recordingId })));
+    }
+    await syncSpeakers(tx, recordingId);
+    await tx.update(recordingChunks).set({ transcribedAt: new Date() }).where(eq(recordingChunks.recordingId, recordingId));
+  });
+}
 
+type Tx = UserTransaction;
+
+/**
+ * Menyamakan daftar pembicara dengan transkrip: pembicara baru ditambahkan, yang tidak lagi muncul
+ * dihapus. Nama yang sudah diberikan pengguna untuk pembicara yang tetap ada tidak berubah.
+ */
+async function syncSpeakers(tx: Tx, recordingId: string): Promise<void> {
+  await tx.execute(sql`
+    delete from recording_speakers
+    where recording_id = ${recordingId}
+      and speaker not in (
+        select speaker from transcript_segments where recording_id = ${recordingId} and speaker is not null
+      )`);
+  await tx.execute(sql`
+    insert into recording_speakers (recording_id, speaker)
+    select distinct recording_id, speaker from transcript_segments
+    where recording_id = ${recordingId} and speaker is not null
+    on conflict do nothing`);
+}
+
+/** Dipakai setelah transkripsi per potongan. */
+export async function recordSpeakers(databaseUrl: string, ownerId: string, recordingId: string): Promise<void> {
+  await withUser(databaseUrl, ownerId, (tx) => syncSpeakers(tx, recordingId));
+}
+
+export async function loadSpeakers(
+  databaseUrl: string,
+  ownerId: string,
+  recordingId: string,
+): Promise<Array<{ speaker: number; name: string | null; summary: unknown }>> {
+  return withUser(databaseUrl, ownerId, (tx) =>
+    tx
+      .select({ speaker: recordingSpeakers.speaker, name: recordingSpeakers.name, summary: recordingSpeakers.summary })
+      .from(recordingSpeakers)
+      .where(eq(recordingSpeakers.recordingId, recordingId))
+      .orderBy(asc(recordingSpeakers.speaker)),
+  );
+}
+
+export async function saveSpeakerSummary(
+  databaseUrl: string,
+  ownerId: string,
+  recordingId: string,
+  speaker: number,
+  summary: SpeakerSummary | null,
+): Promise<void> {
+  await withUser(databaseUrl, ownerId, (tx) =>
+    tx
+      .update(recordingSpeakers)
+      .set({ summary })
+      .where(and(eq(recordingSpeakers.recordingId, recordingId), eq(recordingSpeakers.speaker, speaker))),
+  );
+}
+
+export async function setTranscriber(databaseUrl: string, ownerId: string, recordingId: string, transcriber: string) {
+  await withUser(databaseUrl, ownerId, (tx) => tx.update(recordings).set({ transcriber }).where(eq(recordings.id, recordingId)));
+}

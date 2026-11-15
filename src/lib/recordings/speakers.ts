@@ -1,0 +1,61 @@
+import { speakerLabel } from "@/lib/pipeline/parts";
+import type { SummaryLayers } from "@/lib/pipeline/schemas";
+
+/** Tampilan pembicara (docs/PLAN.md bagian 19). Fungsi murni, dipakai di server dan browser. */
+
+/** Warna pembeda pembicara; semuanya cukup kontras di atas latar terang. */
+export const SPEAKER_COLORS = ["#1e2a5e", "#1f8a70", "#a86b00", "#8a3b6e", "#2f6fb0", "#a4492b", "#4d5b2a", "#5e4a9c"];
+
+export const speakerColor = (speaker: number) => SPEAKER_COLORS[speaker % SPEAKER_COLORS.length];
+
+export type SpeakerNames = ReadonlyMap<number, string>;
+
+export function namesOf(speakers: Array<{ speaker: number; name: string | null }>): SpeakerNames {
+  return new Map(speakers.flatMap((s) => (s.name ? [[s.speaker, s.name] as const] : [])));
+}
+
+/** Nama yang diberikan pengguna, atau label bawaan "Pembicara N". */
+export const speakerName = (names: SpeakerNames, speaker: number) => names.get(speaker) ?? speakerLabel(speaker);
+
+/**
+ * Mengganti label bawaan ("Pembicara 2") di teks buatan AI dengan nama yang sudah diberikan pengguna.
+ * Label tanpa nama dibiarkan.
+ */
+export function withSpeakerNames(text: string, names: SpeakerNames): string {
+  if (names.size === 0) return text;
+  return text.replace(/\bPembicara (\d+)\b/g, (match, n: string) => names.get(Number(n) - 1) ?? match);
+}
+
+/** Label bawaan "Pembicara N" di teks summary diganti nama yang sudah diberikan pengguna. */
+export function nameLayers(layers: SummaryLayers, names: SpeakerNames): SummaryLayers {
+  const n = (text: string) => withSpeakerNames(text, names);
+  return {
+    inti: n(layers.inti),
+    poinKunci: layers.poinKunci.map((p) => ({ ...p, teks: n(p.teks) })),
+    topik: layers.topik.map((t) => ({ ...t, judul: n(t.judul), isi: n(t.isi) })),
+    peta: {
+      konsep: layers.peta.konsep.map((k) => ({ nama: n(k.nama), definisi: n(k.definisi) })),
+      hubungan: layers.peta.hubungan.map((h) => ({ dari: n(h.dari), ke: n(h.ke), label: n(h.label) })),
+    },
+    tindakLanjut: layers.tindakLanjut.map((t) => ({ ...t, teks: n(t.teks) })),
+  };
+}
+
+export interface TimeRange {
+  startMs: number;
+  endMs: number;
+}
+
+/** Rentang yang jaraknya sesempit ini digabung, supaya pemutaran tidak tersendat di antara kalimat. */
+const MERGE_GAP_MS = 1_500;
+
+export function mergeRanges(ranges: TimeRange[]): TimeRange[] {
+  const sorted = [...ranges].sort((a, b) => a.startMs - b.startMs);
+  const merged: TimeRange[] = [];
+  for (const range of sorted) {
+    const last = merged.at(-1);
+    if (last && range.startMs - last.endMs <= MERGE_GAP_MS) last.endMs = Math.max(last.endMs, range.endMs);
+    else merged.push({ ...range });
+  }
+  return merged;
+}

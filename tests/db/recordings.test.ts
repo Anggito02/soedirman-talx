@@ -6,7 +6,9 @@ import { withUser } from "@/lib/db/client";
 import {
   brainRecordings,
   extractions,
+  recaps,
   recordingChunks,
+  recordingSpeakers,
   recordings,
   summaries,
   transcriptSegments,
@@ -69,6 +71,8 @@ describe.skipIf(!url)("Row Level Security tabel rekaman", () => {
       await tx.insert(summaries).values({ recordingId: rec.id, brainId: gitaBrain, layers: { inti: "uji" }, model: "uji" });
       await tx.insert(brainRecordings).values({ brainId: gitaBrain, recordingId: rec.id, addedBy: gita.id });
       await tx.insert(usageLog).values({ ownerId: gita.id, recordingId: rec.id, stage: "uji", model: "uji" });
+      await tx.insert(recordingSpeakers).values({ recordingId: rec.id, speaker: 0, name: "Pak Kades" });
+      await tx.insert(recaps).values({ recordingId: rec.id, status: "processing" });
       return rec.id;
     });
   });
@@ -91,8 +95,10 @@ describe.skipIf(!url)("Row Level Security tabel rekaman", () => {
         "extractions",
         "summaries",
         "usage_log",
+        "recording_speakers",
+        "recaps",
       ]})`;
-    expect(rows).toHaveLength(7);
+    expect(rows).toHaveLength(9);
     for (const row of rows) expect(row, String(row.relname)).toMatchObject({ relrowsecurity: true, can_select: true });
   });
 
@@ -105,8 +111,10 @@ describe.skipIf(!url)("Row Level Security tabel rekaman", () => {
       summaries: (await tx.select().from(summaries)).length,
       links: (await tx.select().from(brainRecordings)).length,
       usage: (await tx.select().from(usageLog)).length,
+      speakers: (await tx.select().from(recordingSpeakers)).length,
+      recaps: (await tx.select().from(recaps)).length,
     }));
-    expect(seen).toEqual({ recordings: 1, chunks: 1, segments: 1, extractions: 1, summaries: 1, links: 1, usage: 1 });
+    expect(seen).toEqual({ recordings: 1, chunks: 1, segments: 1, extractions: 1, summaries: 1, links: 1, usage: 1, speakers: 1, recaps: 1 });
   });
 
   it("pengguna lain tidak melihat apa pun dari rekaman itu", async () => {
@@ -118,8 +126,10 @@ describe.skipIf(!url)("Row Level Security tabel rekaman", () => {
       summaries: (await tx.select().from(summaries)).length,
       links: (await tx.select().from(brainRecordings)).length,
       usage: (await tx.select().from(usageLog)).length,
+      speakers: (await tx.select().from(recordingSpeakers)).length,
+      recaps: (await tx.select().from(recaps)).length,
     }));
-    expect(seen).toEqual({ recordings: 0, chunks: 0, segments: 0, extractions: 0, summaries: 0, links: 0, usage: 0 });
+    expect(seen).toEqual({ recordings: 0, chunks: 0, segments: 0, extractions: 0, summaries: 0, links: 0, usage: 0, speakers: 0, recaps: 0 });
   });
 
   it("pengguna lain tidak bisa menambah potongan atau transkrip ke rekaman orang lain", async () => {
@@ -184,7 +194,9 @@ describe.skipIf(!url)("Row Level Security tabel rekaman", () => {
            + (select count(*) from transcript_segments where recording_id = ${recordingId})
            + (select count(*) from extractions where recording_id = ${recordingId})
            + (select count(*) from summaries where recording_id = ${recordingId})
-           + (select count(*) from brain_recordings where recording_id = ${recordingId}) as total`;
+           + (select count(*) from brain_recordings where recording_id = ${recordingId})
+           + (select count(*) from recording_speakers where recording_id = ${recordingId})
+           + (select count(*) from recaps where recording_id = ${recordingId}) as total`;
     expect(Number(left.total)).toBe(0);
   });
 });

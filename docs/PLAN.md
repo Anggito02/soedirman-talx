@@ -500,7 +500,7 @@ Diputuskan paling lambat pada fase yang disebut.
 
 ## 19. Fitur baru: pemisahan pembicara
 
-Status: **disepakati lewat tanya jawab 15 November 2026**; menunggu kunci API Deepgram untuk mulai dikerjakan.
+Status: **dikerjakan 15 November 2026** (branch `fase-1`), diuji lokal dengan rekaman dialog dua orang. Rekaman berbahasa Indonesia atau deteksi otomatis yang direkam langsung atau diunggah sebagai file besar memakai tata letak **satu aliran**: potongan adalah irisan berurutan dari satu berkas dan ditranskripsi Deepgram sekaligus, sehingga label pembicara konsisten. Gabungan beberapa file tetap berdiri sendiri; pembicaranya dikenali per file dan disatukan pengguna dengan memberi nama yang sama.
 
 ### Keputusan
 
@@ -556,7 +556,7 @@ tiap orang.
 
 ## 20. Fitur baru: rekap suara
 
-Status: **disepakati lewat tanya jawab 15 November 2026**; menunggu kunci API Google AI Studio untuk mulai dikerjakan.
+Status: **dikerjakan 15 November 2026** (branch `fase-1`), diuji lokal. Disimpan sebagai WAV 24 kHz di R2 (bukan MP3, karena Worker tidak punya penyandi MP3), dengan jeda 0,6 detik antarparagraf. Suara bawaan Gemini "Sulafat"; menunggu uji dengar tim.
 
 ### Keputusan
 

@@ -6,13 +6,16 @@ import { LinkPending } from "@/components/nav/link-pending";
 import { ConceptMap } from "@/components/recordings/concept-map";
 import { DeleteRecordingButton } from "@/components/recordings/delete-button";
 import { PlayerProvider, TimeButton } from "@/components/recordings/player";
+import { RecapPanel } from "@/components/recordings/recap-panel";
+import { SpeakerPanel, type SpeakerCard } from "@/components/recordings/speaker-panel";
 import { StatusBadge } from "@/components/recordings/status-badge";
 import { StatusPanel } from "@/components/recordings/status-panel";
 import { requirePageUser } from "@/lib/auth/page";
-import type { SummaryLayers } from "@/lib/pipeline/schemas";
+import type { SpeakerSummary, SummaryLayers } from "@/lib/pipeline/schemas";
 import { formatDate, formatDuration } from "@/lib/recordings/format";
 import { getRecordingDetail, SESSION_LABEL } from "@/lib/recordings/queries";
 import { isUuid } from "@/lib/recordings/server";
+import { nameLayers, namesOf, speakerColor, speakerName, withSpeakerNames, type SpeakerNames } from "@/lib/recordings/speakers";
 
 export const metadata = { title: "Rekaman — Soedirman-Talx" };
 
@@ -108,24 +111,69 @@ function Summary({ layers, timeOf }: { layers: SummaryLayers; timeOf: (sumber: n
   );
 }
 
+/** Kartu per orang. Label yang diberi nama sama digabung menjadi satu kartu. */
+function speakerCards(
+  detail: NonNullable<Awaited<ReturnType<typeof getRecordingDetail>>>,
+  names: SpeakerNames,
+  timeOf: (sumber: number[]) => number | null,
+): SpeakerCard[] {
+  const groups = new Map<string, SpeakerCard>();
+  for (const info of detail.speakers) {
+    const own = detail.segments.filter((s) => s.speaker === info.speaker);
+    if (own.length === 0) continue;
+    const key = info.name ? `nama:${info.name.toLowerCase()}` : `label:${info.speaker}`;
+    const card = groups.get(key) ?? {
+      speaker: info.speaker,
+      speakers: [],
+      name: info.name,
+      label: speakerName(names, info.speaker),
+      ranges: [],
+      spokenMs: 0,
+      segmentCount: 0,
+      summary: null,
+    };
+    card.speakers.push(info.speaker);
+    card.ranges.push(...own.map((s) => ({ startMs: s.startMs, endMs: s.endMs })));
+    card.spokenMs += own.reduce((sum, s) => sum + (s.endMs - s.startMs), 0);
+    card.segmentCount += own.length;
+    if (info.summary) {
+      const items = (list: SpeakerSummary["pokok"]) =>
+        list.map((item) => ({ teks: withSpeakerNames(item.teks, names), ms: timeOf(item.sumber) }));
+      const previous = card.summary;
+      card.summary = {
+        pokok: [...(previous?.pokok ?? []), ...items(info.summary.pokok)],
+        kekhawatiran: [...(previous?.kekhawatiran ?? []), ...items(info.summary.kekhawatiran)],
+        usulan: [...(previous?.usulan ?? []), ...items(info.summary.usulan)],
+        pertanyaan: [...(previous?.pertanyaan ?? []), ...items(info.summary.pertanyaan)],
+      };
+    }
+    groups.set(key, card);
+  }
+  // Yang paling banyak bicara lebih dulu.
+  return [...groups.values()].sort((a, b) => b.spokenMs - a.spokenMs);
+}
+
 export default async function RekamanPage({ params }: Props) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const { user, databaseUrl } = await requirePageUser();
   const detail = await getRecordingDetail(databaseUrl, user.id, id);
   if (!detail) notFound();
-  const { recording, chunks, segments, summary } = detail;
+  const { recording, chunks, segments, summary, speakers, recap } = detail;
+  const names = namesOf(speakers);
 
   const startOf = new Map(segments.map((s) => [s.seq, s.startMs]));
   const timeOf = (sumber: number[]) => {
     const times = sumber.map((seq) => startOf.get(seq)).filter((t): t is number => t !== undefined);
     return times.length ? Math.min(...times) : null;
   };
+  const cards = speakerCards(detail, names, timeOf);
+  const summarizing = recording.status !== "done" && recording.status !== "failed";
 
   return (
     <div className="min-h-screen">
       <AppHeader name={user.name} email={user.email} />
-      <PlayerProvider recordingId={recording.id} chunks={chunks} durationMs={recording.durationMs}>
+      <PlayerProvider recordingId={recording.id} chunks={chunks} layout={recording.layout} durationMs={recording.durationMs}>
         <main className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-5 py-10 sm:px-8 lg:py-12">
           <header className="flex flex-col gap-4">
             <Link
@@ -155,6 +203,10 @@ export default async function RekamanPage({ params }: Props) {
 
           <StatusPanel recordingId={recording.id} status={recording.status} progress={recording.progress} error={recording.error} />
 
+          {summary && recording.status === "done" && (
+            <RecapPanel recordingId={recording.id} recap={recap} />
+          )}
+
           {summary && (
             <>
               <p className="-mb-4 text-sm text-muted-foreground">
@@ -162,8 +214,19 @@ export default async function RekamanPage({ params }: Props) {
                 {summary.quality && summary.quality.masalah.length > 0 &&
                   ` Pemeriksaan otomatis mencatat ${summary.quality.masalah.length} hal yang mungkin kurang tepat; cocokkan dengan rekamannya.`}
               </p>
-              <Summary layers={summary.layers} timeOf={timeOf} />
+              <Summary layers={nameLayers(summary.layers, names)} timeOf={timeOf} />
             </>
+          )}
+
+          {cards.length > 0 && (
+            <Section title="Pembicara" id="pembicara">
+              <SpeakerPanel
+                recordingId={recording.id}
+                cards={cards}
+                summarizing={summarizing}
+                splitAcrossFiles={recording.layout === "standalone" && chunks.length > 1}
+              />
+            </Section>
           )}
 
           {segments.length > 0 && (
@@ -174,14 +237,25 @@ export default async function RekamanPage({ params }: Props) {
                   <span className="hidden group-open:inline">Sembunyikan transkrip</span>
                 </summary>
                 <ol className="flex flex-col gap-2.5 border-t border-border px-6 py-5">
-                  {segments.map((s) => (
-                    <li key={s.seq} className="flex gap-3 text-[15px] leading-relaxed">
+                  {segments.map((s, i) => (
+                    <li key={s.seq} className="flex flex-col gap-1">
+                      {s.speaker !== null && s.speaker !== segments[i - 1]?.speaker && (
+                        <span
+                          className="mt-3 flex items-center gap-2 text-sm font-bold first:mt-0"
+                          style={{ color: speakerColor(s.speaker) }}
+                        >
+                          <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: speakerColor(s.speaker) }} />
+                          {speakerName(names, s.speaker)}
+                        </span>
+                      )}
+                      <span className="flex gap-3 text-[15px] leading-relaxed">
                       <TimeButton ms={s.startMs} className="mt-0.5 h-fit shrink-0" />
                       <span
                         className={s.isUncertain ? "underline decoration-kunyit decoration-dotted decoration-2 underline-offset-4" : undefined}
                         title={s.isUncertain ? "Bagian ini mungkin salah dengar" : undefined}
                       >
                         {s.text}
+                      </span>
                       </span>
                     </li>
                   ))}

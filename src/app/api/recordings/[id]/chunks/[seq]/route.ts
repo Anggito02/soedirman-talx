@@ -36,25 +36,31 @@ export async function PUT(request: Request, { params }: Context) {
 
   const db = databaseUrl();
   const [rec] = await withUser(db, user.id, (tx) =>
-    tx.select({ status: recordings.status }).from(recordings).where(eq(recordings.id, id)),
+    tx.select({ status: recordings.status, layout: recordings.layout }).from(recordings).where(eq(recordings.id, id)),
   );
   if (!rec) return jsonError(404, "Rekaman tidak ditemukan.");
   if (rec.status !== "uploading") return jsonError(409, "Rekaman ini sudah selesai diunggah.");
 
   const body = new Uint8Array(await request.arrayBuffer());
   if (body.byteLength !== declared) return jsonError(400, "Potongan terunggah tidak lengkap.");
-  const kind = sniffAudioKind(body.subarray(0, 16));
-  if (!kind) return jsonError(415, "Jenis file ini tidak didukung. Pakai MP3, M4A, WAV, OGG, WebM, FLAC, AMR, atau MP4.");
+  // Pada tata letak satu aliran, potongan setelah yang pertama adalah lanjutan berkas tanpa kepala,
+  // jadi jenisnya tidak bisa dikenali; jenis berkas diambil dari potongan pertama.
+  const continuation = rec.layout === "stream" && seq > 0;
+  const kind = continuation ? null : sniffAudioKind(body.subarray(0, 16));
+  if (!continuation && !kind) {
+    return jsonError(415, "Jenis file ini tidak didukung. Pakai MP3, M4A, WAV, OGG, WebM, FLAC, AMR, atau MP4.");
+  }
+  const mimeType = kind ? KIND_MIME[kind] : "application/octet-stream";
 
   const key = chunkKey(user.id, id, seq);
-  await env.AUDIO.put(key, body, { httpMetadata: { contentType: KIND_MIME[kind] } });
+  await env.AUDIO.put(key, body, { httpMetadata: { contentType: mimeType } });
   await withUser(db, user.id, (tx) =>
     tx
       .insert(recordingChunks)
-      .values({ recordingId: id, seq, r2Key: key, mimeType: KIND_MIME[kind], sizeBytes: body.byteLength, startMs, endMs })
+      .values({ recordingId: id, seq, r2Key: key, mimeType, sizeBytes: body.byteLength, startMs, endMs })
       .onConflictDoUpdate({
         target: [recordingChunks.recordingId, recordingChunks.seq],
-        set: { r2Key: key, mimeType: KIND_MIME[kind], sizeBytes: body.byteLength, startMs, endMs, transcribedAt: null },
+        set: { r2Key: key, mimeType, sizeBytes: body.byteLength, startMs, endMs, transcribedAt: null },
       }),
   );
   return new Response(null, { status: 204 });

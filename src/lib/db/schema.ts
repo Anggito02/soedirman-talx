@@ -161,6 +161,13 @@ export const brains = pgTable(
 
 export const sessionType = pgEnum("session_type", ["learning", "interview", "meeting", "other"]);
 export const recordingSource = pgEnum("recording_source", ["recorded", "uploaded"]);
+/**
+ * "standalone": tiap potongan adalah file utuh yang tumpang-tindih 2 detik (Whisper, bahasa Jawa dan Sunda).
+ * "stream": potongan adalah irisan berurutan dari satu file; digabung menjadi satu audio untuk Deepgram,
+ * sehingga label pembicara konsisten di seluruh rekaman (docs/PLAN.md bagian 19).
+ */
+export const chunkLayout = pgEnum("chunk_layout", ["standalone", "stream"]);
+
 export const recordingStatus = pgEnum("recording_status", [
   "uploading",
   "queued",
@@ -188,6 +195,9 @@ export const recordings = pgTable(
     recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
     durationMs: integer("duration_ms"),
     status: recordingStatus("status").notNull().default("uploading"),
+    layout: chunkLayout("layout").notNull().default("standalone"),
+    /** Penyedia transkripsi yang dipakai pada pemrosesan terakhir. */
+    transcriber: text("transcriber"),
     /** Tahap terakhir yang dikerjakan, untuk ditampilkan kepada pengguna. */
     progress: text("progress"),
     error: text("error"),
@@ -273,6 +283,8 @@ export const transcriptSegments = pgTable(
     avgLogprob: real("avg_logprob"),
     isUncertain: boolean("is_uncertain").notNull().default(false),
     editedText: text("edited_text"),
+    /** Nomor pembicara dari pemisahan pembicara (0, 1, ...); kosong bila tidak dipisahkan. */
+    speaker: integer("speaker"),
   },
   (t) => [
     primaryKey({ columns: [t.recordingId, t.seq] }),
@@ -358,6 +370,58 @@ export const usageLog = pgTable(
       for: "all",
       using: sql`owner_id = ${currentUser}`,
       withCheck: sql`owner_id = ${currentUser}`,
+    }),
+  ],
+).enableRLS();
+
+/** Pembicara dalam satu rekaman dan nama yang diberikan pengguna (docs/PLAN.md bagian 19). */
+export const recordingSpeakers = pgTable(
+  "recording_speakers",
+  {
+    recordingId: uuid("recording_id")
+      .notNull()
+      .references(() => recordings.id, { onDelete: "cascade" }),
+    speaker: integer("speaker").notNull(),
+    name: text("name"),
+    /** Ringkasan per pembicara: pokok, kekhawatiran, usulan, pertanyaan (bersumber). */
+    summary: jsonb("summary"),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.recordingId, t.speaker] }),
+    pgPolicy("recording_speakers_owner", {
+      for: "all",
+      using: ownsRecording(t.recordingId),
+      withCheck: ownsRecording(t.recordingId),
+    }),
+  ],
+).enableRLS();
+
+export const recapStatus = pgEnum("recap_status", ["processing", "done", "failed"]);
+
+/** Rekap suara satu rekaman (docs/PLAN.md bagian 20). */
+export const recaps = pgTable(
+  "recaps",
+  {
+    recordingId: uuid("recording_id")
+      .primaryKey()
+      .references(() => recordings.id, { onDelete: "cascade" }),
+    status: recapStatus("status").notNull().default("processing"),
+    script: jsonb("script"),
+    r2Key: text("r2_key"),
+    sizeBytes: bigint("size_bytes", { mode: "number" }),
+    durationMs: integer("duration_ms"),
+    voice: text("voice"),
+    error: text("error"),
+    /** Waktu summary yang dipakai, untuk tahu kapan rekap perlu dibuat ulang. */
+    summaryAt: timestamp("summary_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    pgPolicy("recaps_owner", {
+      for: "all",
+      using: ownsRecording(t.recordingId),
+      withCheck: ownsRecording(t.recordingId),
     }),
   ],
 ).enableRLS();

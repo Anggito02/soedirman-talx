@@ -8,6 +8,8 @@ export const CHUNK_OVERLAP_MS = 2_000;
 
 /** Segmen yang avg_logprob-nya di bawah ini ditandai ragu (docs/PLAN.md bagian 10). */
 export const UNCERTAIN_LOGPROB = -0.8;
+/** Keyakinan Deepgram di bawah ini ditandai ragu. */
+export const UNCERTAIN_CONFIDENCE = 0.6;
 /** Segmen yang kemungkinan bukan ucapan; dibuang. */
 const NO_SPEECH_DROP = 0.8;
 
@@ -24,6 +26,8 @@ export interface RawSegment {
   text: string;
   avgLogprob?: number;
   noSpeechProb?: number;
+  confidence?: number;
+  speaker?: number;
 }
 
 export interface PlacedSegment {
@@ -34,7 +38,12 @@ export interface PlacedSegment {
   text: string;
   avgLogprob: number | null;
   isUncertain: boolean;
+  speaker: number | null;
 }
+
+const uncertain = (s: RawSegment) =>
+  (s.avgLogprob !== undefined && s.avgLogprob < UNCERTAIN_LOGPROB) ||
+  (s.confidence !== undefined && s.confidence < UNCERTAIN_CONFIDENCE);
 
 /** Jarak nomor segmen antarpotongan, supaya nomor tetap urut walau potongan diproses terpisah. */
 export const SEQ_PER_CHUNK = 10_000;
@@ -66,8 +75,36 @@ export function placeChunkSegments(
       endMs: s.endMs,
       text: s.text,
       avgLogprob: s.avgLogprob ?? null,
-      isUncertain: s.avgLogprob !== undefined && s.avgLogprob < UNCERTAIN_LOGPROB,
+      isUncertain: uncertain(s),
+      speaker: s.speaker ?? null,
     }));
+}
+
+/**
+ * Segmen dari satu transkripsi atas seluruh rekaman (tata letak "stream", Deepgram). Waktunya sudah pada
+ * lini waktu rekaman; nomor potongan dicatat dari potongan yang memuat awal segmen, untuk keterangan saja.
+ */
+export function placeStreamSegments(chunks: ChunkWindow[], segments: RawSegment[]): PlacedSegment[] {
+  const chunkAt = (ms: number) => {
+    let seq = chunks[0]?.seq ?? 0;
+    for (const c of chunks) if (c.startMs <= ms) seq = c.seq;
+    return seq;
+  };
+  return segments.map((s, i) => ({
+    seq: i,
+    chunkSeq: chunkAt(s.startMs),
+    startMs: s.startMs,
+    endMs: s.endMs,
+    text: s.text,
+    avgLogprob: s.avgLogprob ?? null,
+    isUncertain: uncertain(s),
+    speaker: s.speaker ?? null,
+  }));
+}
+
+/** Label pembicara bawaan untuk instruksi AI dan tampilan: "Pembicara 1", "Pembicara 2", ... */
+export function speakerLabel(speaker: number): string {
+  return `Pembicara ${speaker + 1}`;
 }
 
 /** Titik pembagi antara dua potongan berurutan. */
@@ -142,8 +179,13 @@ export function formatTime(ms: number): string {
 }
 
 /** Baris transkrip untuk instruksi AI: nomor segmen, waktu, lalu teks. */
-export function formatSegmentsForPrompt(segments: Array<SegmentRef & { isUncertain?: boolean }>): string {
+export function formatSegmentsForPrompt(
+  segments: Array<SegmentRef & { isUncertain?: boolean; speaker?: number | null }>,
+): string {
   return segments
-    .map((s) => `[${s.seq}] (${formatTime(s.startMs)}) ${s.isUncertain ? "(ragu) " : ""}${s.text}`)
+    .map((s) => {
+      const who = s.speaker != null ? `${speakerLabel(s.speaker)}: ` : "";
+      return `[${s.seq}] (${formatTime(s.startMs)}) ${who}${s.isUncertain ? "(ragu) " : ""}${s.text}`;
+    })
     .join("\n");
 }

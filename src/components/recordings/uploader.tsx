@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type DragEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { readDuration, splitToWavChunks } from "@/lib/audio/split";
+import { readDuration, splitToWavChunks, splitToWavStream } from "@/lib/audio/split";
 import { formatTime } from "@/lib/pipeline/parts";
-import { createRecording, finishRecording, uploadChunk } from "@/lib/recordings/client";
+import { createRecording, finishRecording, uploadChunk, type RecordingLayout } from "@/lib/recordings/client";
 import {
   ACCEPT_ATTR,
   BROWSER_SPLIT_MAX_DURATION_MS,
@@ -90,7 +90,13 @@ export function Uploader() {
   }
 
   /** Mengunggah satu file sebagai potongan-potongan mulai dari `seq`, pada posisi `offsetMs`. */
-  async function sendFile(item: Item, recordingId: string, seq: number, offsetMs: number): Promise<number> {
+  async function sendFile(
+    item: Item,
+    recordingId: string,
+    seq: number,
+    offsetMs: number,
+    layout: RecordingLayout = "standalone",
+  ): Promise<number> {
     if (item.file.size <= DIRECT_UPLOAD_MAX_BYTES) {
       update(item.key, { label: "Mengunggah", progress: 0 });
       await uploadChunk(
@@ -102,7 +108,8 @@ export function Uploader() {
       );
       return seq + 1;
     }
-    const chunks = await splitToWavChunks(item.file, (label) => update(item.key, { label }));
+    const split = layout === "stream" ? splitToWavStream : splitToWavChunks;
+    const chunks = await split(item.file, (label) => update(item.key, { label }));
     for (const [i, chunk] of chunks.entries()) {
       update(item.key, { label: `Mengunggah bagian ${i + 1} dari ${chunks.length}`, progress: i / chunks.length });
       await uploadChunk(
@@ -136,7 +143,7 @@ export function Uploader() {
     const created: string[] = [];
     try {
       if (mode === "join" && usable.length > 1) {
-        const recordingId = await createRecording({
+        const { id: recordingId } = await createRecording({
           title: fields.title.trim() || titleFromName(usable[0].file.name),
           sessionType: fields.sessionType,
           source: "uploaded",
@@ -158,16 +165,18 @@ export function Uploader() {
         for (const item of usable) {
           update(item.key, { state: "working", label: "Menyiapkan", progress: 0 });
           try {
-            const recordingId = await createRecording({
+            const { id: recordingId, layout } = await createRecording({
               title: usable.length === 1 && fields.title.trim() ? fields.title.trim() : titleFromName(item.file.name),
               sessionType: fields.sessionType,
               source: "uploaded",
               languageHint: fields.language || null,
               originalFilename: item.file.name.slice(0, 255),
               recordedAt: new Date(item.file.lastModified).toISOString(),
+              // File besar dipotong di browser; satu aliran menjaga label pembicara tetap konsisten.
+              layout: item.file.size > DIRECT_UPLOAD_MAX_BYTES ? "stream" : "standalone",
             });
             update(item.key, { recordingId });
-            await sendFile(item, recordingId, 0, 0);
+            await sendFile(item, recordingId, 0, 0, layout);
             await finishRecording(recordingId, item.durationMs);
             update(item.key, { state: "done", label: "Terunggah, sedang diproses", progress: 1 });
             created.push(recordingId);

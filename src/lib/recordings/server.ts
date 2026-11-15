@@ -19,14 +19,7 @@ export async function requireUser(): Promise<SessionUser | Response> {
   return user ?? jsonError(401, "Silakan masuk dulu.");
 }
 
-/** Lokasi audio di R2. Tidak pernah memakai nama file dari pengguna (docs/PLAN.md bagian 12). */
-export function chunkKey(ownerId: string, recordingId: string, seq: number): string {
-  return `rekaman/${encodeURIComponent(ownerId)}/${recordingId}/${seq}`;
-}
-
-export function chunkPrefix(ownerId: string, recordingId: string): string {
-  return `rekaman/${encodeURIComponent(ownerId)}/${recordingId}/`;
-}
+export { chunkKey, chunkPrefix, recapKey } from "./keys";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

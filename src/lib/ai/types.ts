@@ -13,6 +13,10 @@ export const transcriptSegmentSchema = z.object({
   avgLogprob: z.number().optional(),
   /** Peluang segmen ini sebenarnya bukan ucapan. */
   noSpeechProb: z.number().optional(),
+  /** Keyakinan 0 sampai 1 dari penyedia yang memberikannya (Deepgram). */
+  confidence: z.number().min(0).max(1).optional(),
+  /** Nomor pembicara dari pemisahan pembicara, bila penyedianya mendukung. */
+  speaker: z.number().int().nonnegative().optional(),
 });
 export type TranscriptSegment = z.infer<typeof transcriptSegmentSchema>;
 
@@ -68,6 +72,26 @@ export interface SummarizeInput {
 
 export interface Summarizer {
   summarize(input: SummarizeInput): Promise<string>;
+}
+
+export interface SpeechInput {
+  /** Teks yang dibacakan persis apa adanya. */
+  text: string;
+  /** Arahan gaya baca dalam bahasa alami, mis. "santai, hangat, tempo sedang". */
+  style?: string;
+  voice?: string;
+}
+
+export interface SpeechResult {
+  /** PCM 16-bit mono little-endian, tanpa kepala WAV. */
+  pcm: Uint8Array;
+  sampleRate: number;
+  usage: AiUsage;
+}
+
+/** Pengubah teks menjadi suara (rekap suara, docs/PLAN.md bagian 20). */
+export interface SpeechSynthesizer {
+  synthesize(input: SpeechInput): Promise<SpeechResult>;
 }
 
 export interface Embedder {

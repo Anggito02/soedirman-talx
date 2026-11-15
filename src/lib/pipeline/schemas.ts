@@ -116,3 +116,25 @@ export const QUALITY_EXAMPLE = {
   skorMudahDipahami: 4,
   masalah: [{ jenis: "tidak_didukung", butir: "Gotong royong mulai 9 April", alasan: "Bahan sumber tidak menyebut bulan." }],
 };
+
+/** Ringkasan per pembicara (docs/PLAN.md bagian 19). */
+export const speakerSummarySchema = z.object({
+  pokok: z.array(cited({ teks }, ["teks"])),
+  kekhawatiran: z.array(cited({ teks }, ["teks"])),
+  usulan: z.array(cited({ teks }, ["teks"])),
+  pertanyaan: z.array(cited({ teks }, ["teks"])),
+});
+export type SpeakerSummary = z.infer<typeof speakerSummarySchema>;
+
+export const SPEAKER_SUMMARY_EXAMPLE = {
+  pokok: [{ teks: "Ia melaporkan jalan dekat jembatan bisa ambrol sebelum panen.", sumber: [1] }],
+  kekhawatiran: [{ teks: "Ia khawatir dana desa yang tersisa, 95 juta rupiah, tidak cukup.", sumber: [4] }],
+  usulan: [{ teks: "Ia mengusulkan memperbaiki dulu 150 meter yang paling parah.", sumber: [7] }],
+  pertanyaan: [{ teks: "Ia menanyakan siapa yang menyiapkan usulan ke kabupaten.", sumber: [9] }],
+};
+
+/** Naskah rekap suara: paragraf yang dibacakan berurutan (docs/PLAN.md bagian 20). */
+export const recapScriptSchema = z.object({
+  paragraf: z.array(z.string().trim().min(1)).min(1),
+});
+export type RecapScript = z.infer<typeof recapScriptSchema>;

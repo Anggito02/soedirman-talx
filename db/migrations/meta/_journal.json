@@ -64,6 +64,13 @@
       "when": 1794655433150,
       "tag": "0008_recordings",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794715904954,
+      "tag": "0009_speakers_recaps",
+      "breakpoints": true
     }
   ]
 }

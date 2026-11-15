@@ -14,6 +14,8 @@ export default defineConfig({
     exports: {
       // Alur pemrosesan rekaman (docs/PLAN.md bagian 8).
       RecordingPipeline: exports.workflow({ name: "soedirman-talx-pipeline" }),
+      // Rekap suara (docs/PLAN.md bagian 20).
+      RecapPipeline: exports.workflow({ name: "soedirman-talx-recap" }),
     },
     env: {
       ASSETS: bindings.assets(),
@@ -27,10 +29,19 @@ export default defineConfig({
       // Neon Auth: alamat layanan login dan rahasia penanda tangan cookie sesi.
       NEON_AUTH_BASE_URL: bindings.secret(),
       NEON_AUTH_COOKIE_SECRET: bindings.secret(),
+      // Transkripsi dengan pemisahan pembicara (docs/PLAN.md bagian 19).
+      DEEPGRAM_API_KEY: bindings.secret(),
+      // Suara rekap (docs/PLAN.md bagian 20).
+      GEMINI_API_KEY: bindings.secret(),
       PIPELINE: bindings.workflow({
         name: "soedirman-talx-pipeline",
         worker: "soedirman-talx",
         exportName: "RecordingPipeline",
+      }),
+      RECAP: bindings.workflow({
+        name: "soedirman-talx-recap",
+        worker: "soedirman-talx",
+        exportName: "RecapPipeline",
       }),
     },
   }),
