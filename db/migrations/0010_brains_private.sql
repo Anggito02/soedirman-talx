@@ -1,0 +1,1 @@
+CREATE POLICY "brains_main_not_deletable" ON "brains" AS RESTRICTIVE FOR DELETE TO public USING (type <> 'main');

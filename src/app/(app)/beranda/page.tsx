@@ -2,8 +2,10 @@ import Link from "next/link";
 import { LinkPending } from "@/components/nav/link-pending";
 import { StatusBadge } from "@/components/recordings/status-badge";
 import { Button } from "@/components/ui/button";
+import { BrainCreate } from "@/components/brains/brain-create";
 import { getAccount } from "@/lib/account/bootstrap";
 import { requirePageUser } from "@/lib/auth/page";
+import { listBrains } from "@/lib/brains/queries";
 import { formatDate, formatDuration } from "@/lib/recordings/format";
 import { listRecordings, SESSION_LABEL } from "@/lib/recordings/queries";
 
@@ -11,9 +13,10 @@ export const metadata = { title: "Beranda — Soedirman-Talx" };
 
 export default async function BerandaPage() {
   const { user, databaseUrl } = await requirePageUser();
-  const [account, recordings] = await Promise.all([
+  const [account, recordings, brainList] = await Promise.all([
     getAccount(databaseUrl, user),
     listRecordings(databaseUrl, user.id),
+    listBrains(databaseUrl, user.id),
   ]);
   const firstName = account.profile.name.split(" ")[0];
 
@@ -84,15 +87,29 @@ export default async function BerandaPage() {
             Brain kamu
           </h2>
           <ul className="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
-            <li className="grid gap-x-8 gap-y-2 px-6 py-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-center">
-              <div>
-                <p className="font-bold text-nila-pekat">{account.mainBrain.name}</p>
-                <p className="mt-0.5 text-sm text-muted-foreground">Dilihat oleh: hanya kamu</p>
-              </div>
-              <p className="leading-relaxed text-foreground/85">
-                Semua rekamanmu masuk ke sini. Brain per topik dan brain bersama tim menyusul.
-              </p>
-            </li>
+            {brainList.map((brain) => (
+              <li key={brain.id}>
+                <Link
+                  href={`/brain/${brain.id}`}
+                  className="grid gap-x-8 gap-y-2 px-6 py-5 hover:bg-secondary/60 focus-visible:bg-secondary/60 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-center"
+                >
+                  <span>
+                    <span className="flex items-center gap-2 font-bold text-nila-pekat">
+                      <LinkPending>{brain.name}</LinkPending>
+                    </span>
+                    <span className="mt-0.5 block text-sm text-muted-foreground">
+                      {brain.type === "main" ? "Main Brain, " : "Private Brain, "}
+                      {brain.recordingCount} rekaman, dilihat oleh: hanya kamu
+                    </span>
+                  </span>
+                  <span className="leading-relaxed text-foreground/85">
+                    {brain.type === "main"
+                      ? "Semua rekamanmu masuk ke sini."
+                      : brain.topic || brain.description || "Brain per topik."}
+                  </span>
+                </Link>
+              </li>
+            ))}
             <li className="grid gap-x-8 gap-y-2 px-6 py-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-center">
               <div>
                 <p className="font-bold text-nila-pekat">{account.workspace.name}</p>
@@ -101,6 +118,9 @@ export default async function BerandaPage() {
               <p className="leading-relaxed text-foreground/85">Tempat collective brain bersama tim. Undangan anggota menyusul.</p>
             </li>
           </ul>
+          <div className="mt-4">
+            <BrainCreate />
+          </div>
         </section>
       </main>
     </>

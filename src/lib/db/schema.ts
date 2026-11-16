@@ -154,6 +154,8 @@ export const brains = pgTable(
       using: sql`owner_id = ${currentUser}`,
       withCheck: sql`owner_id = ${currentUser} and (workspace_id is null or is_workspace_member(workspace_id))`,
     }),
+    // Main Brain tidak bisa dihapus lewat aplikasi; ia hanya hilang bersama akunnya (cascade).
+    pgPolicy("brains_main_not_deletable", { as: "restrictive", for: "delete", using: sql`type <> 'main'` }),
   ],
 ).enableRLS();
 

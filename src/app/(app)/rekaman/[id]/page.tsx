@@ -5,11 +5,13 @@ import { LinkPending } from "@/components/nav/link-pending";
 import { ConceptMap } from "@/components/recordings/concept-map";
 import { DeleteRecordingButton } from "@/components/recordings/delete-button";
 import { PlayerProvider, TimeButton } from "@/components/recordings/player";
+import { RecordingBrains } from "@/components/brains/recording-brains";
 import { RecapPanel } from "@/components/recordings/recap-panel";
 import { SpeakerPanel, type SpeakerCard } from "@/components/recordings/speaker-panel";
 import { StatusBadge } from "@/components/recordings/status-badge";
 import { StatusPanel } from "@/components/recordings/status-panel";
 import { requirePageUser } from "@/lib/auth/page";
+import { brainIdsOfRecording, listBrains } from "@/lib/brains/queries";
 import type { SpeakerSummary, SummaryLayers } from "@/lib/pipeline/schemas";
 import { formatDate, formatDuration } from "@/lib/recordings/format";
 import { getRecordingDetail, SESSION_LABEL } from "@/lib/recordings/queries";
@@ -156,7 +158,11 @@ export default async function RekamanPage({ params }: Props) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const { user, databaseUrl } = await requirePageUser();
-  const detail = await getRecordingDetail(databaseUrl, user.id, id);
+  const [detail, brainList, memberOf] = await Promise.all([
+    getRecordingDetail(databaseUrl, user.id, id),
+    listBrains(databaseUrl, user.id),
+    brainIdsOfRecording(databaseUrl, user.id, id),
+  ]);
   if (!detail) notFound();
   const { recording, chunks, segments, summary, speakers, recap } = detail;
   const names = namesOf(speakers);
@@ -200,6 +206,10 @@ export default async function RekamanPage({ params }: Props) {
           </header>
 
           <StatusPanel recordingId={recording.id} status={recording.status} progress={recording.progress} error={recording.error} />
+
+          <Section title="Brain" id="brain">
+            <RecordingBrains recordingId={recording.id} brains={brainList} memberOf={memberOf} />
+          </Section>
 
           {summary && recording.status === "done" && (
             <RecapPanel recordingId={recording.id} recap={recap} />

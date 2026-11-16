@@ -400,6 +400,17 @@ diputus di tengah berhasil dilanjutkan.
 **Selesai jika:** brain berisi lima rekaman punya satu summary dan satu peta gabungan yang konsisten, dan
 menambah rekaman keenam memperbaruinya tanpa memproses ulang audio.
 
+**Status (16 November 2026):** potongan pertama dikerjakan: buat, ubah, dan hapus Private Brain (Main Brain tidak
+bisa dihapus), menaruh dan mengeluarkan rekaman dari brain, halaman brain, serta tesnya (`tests/db/brains.test.ts`).
+Belum: tahap 5 dan 8 tingkat brain, summary dan peta per brain, profil Main Brain, kamus istilah, koreksi
+transkrip, dan umpan balik summary.
+
+**Peta konsep (16 November 2026):** pemilik proyek sulit memahami peta lama. Tampilannya diganti: konsep pusat di
+tengah, panah menunjukkan arah hubungan, menekan konsep menyorot hubungannya, konsep tanpa hubungan tidak digambar
+terapung, dan di layar kecil kartu konsep (arti dan kalimat hubungan) menjadi cara membaca utama. Instruksi
+summary meminta paling banyak 10 konsep bernama singkat, satu pusat, dan peta yang tersambung (`PROMPT_VERSION`
+2026-11-16.1). Set uji tetap belum dijalankan ulang untuk instruksi ini.
+
 ### Fase 3 — Collective Brain dan saran koneksi (sekitar 2 minggu)
 
 - Collective Brain, undangan anggota, tiga peran.
