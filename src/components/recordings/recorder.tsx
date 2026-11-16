@@ -7,6 +7,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { CHUNK_OVERLAP_MS, formatTime } from "@/lib/pipeline/parts";
 import { createRecording, finishRecording, uploadChunk } from "@/lib/recordings/client";
 import { CHUNK_MS, MAX_DURATION_MS } from "@/lib/recordings/limits";
+import { useLeaveGuard } from "@/lib/recordings/leave-guard";
 import { listPending, removePending, savePending, type PendingChunk } from "@/lib/recordings/pending-store";
 import { SessionFields, type SessionFieldValues } from "./session-fields";
 
@@ -66,13 +67,8 @@ export function Recorder() {
     void listPending().then(setLeftovers);
   }, []);
 
-  // Peringatan sebelum menutup tab selama merekam atau masih ada potongan yang belum terunggah.
-  useEffect(() => {
-    if (phase !== "recording" && phase !== "stopping") return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [phase]);
+  // Tanya dulu sebelum menutup, memuat ulang, atau pindah menu selama merekam dan menyimpan bagian terakhir.
+  useLeaveGuard(phase === "recording" || phase === "stopping");
 
   const requestWakeLock = useCallback(async () => {
     const nav = navigator as Navigator & { wakeLock?: { request(type: "screen"): Promise<WakeLockLike> } };
