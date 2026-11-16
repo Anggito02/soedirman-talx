@@ -406,7 +406,7 @@ Potongan kedua juga selesai: summary dan peta gabungan per brain (tabel `brain_s
 tombol "Susun ringkasan brain", tanda usang) dan konteks brain diperbarui dari hasilnya (tahap 8). Sudah diuji
 untuk satu rekaman; uji lima rekaman untuk kriteria "Selesai jika" belum dilakukan.
 Belum: penyesuaian summary tiap rekaman per brain, penggabungan konsep dengan embedding (tahap 5), profil dan
-preferensi Main Brain, dan umpan balik summary (kamus istilah dan koreksi transkrip: lihat potongan ketiga).
+preferensi Main Brain, dan umpan balik summary (kamus istilah dan koreksi transkrip: lihat potongan ketiga; preferensi dan umpan balik summary: potongan keempat).
 
 **Potongan ketiga (16 November 2026):** kamus istilah per brain (tabel `glossary_terms` dengan RLS dan tes, panel
 di halaman brain) dan koreksi transkrip (tombol Koreksi di tiap bagian transkrip; teks asli tetap di `text`,
@@ -416,6 +416,15 @@ sangat pendek diabaikan). Kamus semua brain yang memuat rekaman dikirim sebagai 
 Whisper; Deepgram nova-3 belum memakainya. Koreksi belum mengubah summary yang sudah ada: summary baru memakai
 teks koreksi hanya bila rekaman diproses ulang (belum dibuat). Belum: profil dan preferensi Main Brain, umpan balik
 summary, penggabungan konsep dengan embedding (tahap 5), tahap koreksi AI (tahap 2 bagian 8).
+
+**Potongan keempat (16 November 2026):** preferensi summary dan umpan balik summary. Preferensi (`brains.summary_prefs`,
+hanya di Main Brain): tingkat detail (ringkas, sedang, rinci) dan teks fokus (maks 300 huruf), diatur di halaman Main
+Brain dan dimasukkan ke instruksi summary rekaman dan summary brain sebagai data yang hanya mengarahkan penekanan
+(bentuk JSON dan aturan sumber tetap berlaku). Umpan balik (tabel `feedback`, RLS, satu penilaian per pengguna per
+summary): "Berguna" atau "Kurang" dengan catatan, di halaman rekaman dan halaman brain, mencatat `PROMPT_VERSION`
+supaya perubahan instruksi bisa dibandingkan. Penilaian belum dipakai otomatis untuk mengubah instruksi; dibaca
+manual saat meninjau set uji. `PROMPT_VERSION` naik ke 2026-11-16.2. Belum: profil pengetahuan Main Brain,
+penggabungan konsep dengan embedding (tahap 5), summary tiap rekaman per brain (tahap 6 per brain), tahap koreksi AI.
 
 **Keputusan potongan kedua (16 November 2026):** summary tingkat brain disusun dari summary Main Brain tiap
 rekaman anggota, bukan dari ekstraksi mentah, dan dijalankan saat tombol ditekan (bukan otomatis tiap rekaman

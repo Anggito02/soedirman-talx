@@ -137,6 +137,8 @@ export const brains = pgTable(
     description: text("description"),
     /** Ringkasan isi brain yang dipakai sebagai konteks AI. */
     contextSummary: text("context_summary"),
+    /** Preferensi summary (detail dan fokus), dipakai pada Main Brain; bentuknya dijaga `summaryPrefsSchema`. */
+    summaryPrefs: jsonb("summary_prefs"),
     ...timestamps,
   },
   (t) => [
@@ -481,6 +483,39 @@ export const glossaryTerms = pgTable(
       for: "all",
       using: sql`exists (select 1 from brains b where b.id = brain_id and b.owner_id = ${currentUser})`,
       withCheck: sql`exists (select 1 from brains b where b.id = brain_id and b.owner_id = ${currentUser})`,
+    }),
+  ],
+).enableRLS();
+
+/**
+ * Penilaian pengguna atas sebuah summary (docs/PLAN.md bagian 5): "berguna" (1) atau "kurang" (-1) dengan
+ * catatan singkat. Satu penilaian per pengguna per summary; menilai lagi menggantikan yang lama.
+ */
+export const feedback = pgTable(
+  "feedback",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: text("owner_id").notNull().references(() => profiles.id, { onDelete: "cascade" }),
+    recordingId: uuid("recording_id").references(() => recordings.id, { onDelete: "cascade" }),
+    brainId: uuid("brain_id").references(() => brains.id, { onDelete: "cascade" }),
+    rating: integer("rating").notNull(),
+    note: text("note"),
+    /** Versi instruksi AI yang menghasilkan summary yang dinilai, untuk membandingkan perubahan instruksi. */
+    promptVersion: text("prompt_version"),
+    ...timestamps,
+  },
+  (t) => [
+    check("feedback_rating_valid", sql`rating in (-1, 1)`),
+    // Tepat satu sasaran: summary sebuah rekaman, atau summary gabungan sebuah brain.
+    check("feedback_one_target", sql`(recording_id is null) <> (brain_id is null)`),
+    uniqueIndex("feedback_owner_recording_idx").on(t.ownerId, t.recordingId).where(sql`recording_id is not null`),
+    uniqueIndex("feedback_owner_brain_idx").on(t.ownerId, t.brainId).where(sql`brain_id is not null`),
+    pgPolicy("feedback_owner", {
+      for: "all",
+      using: sql`owner_id = ${currentUser}`,
+      withCheck: sql`owner_id = ${currentUser}
+        and (recording_id is null or exists (select 1 from recordings r where r.id = recording_id and r.owner_id = ${currentUser}))
+        and (brain_id is null or exists (select 1 from brains b where b.id = brain_id and b.owner_id = ${currentUser}))`,
     }),
   ],
 ).enableRLS();

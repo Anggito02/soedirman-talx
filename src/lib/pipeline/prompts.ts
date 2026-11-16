@@ -1,3 +1,4 @@
+import type { DetailLevel, SummaryPrefs } from "@/lib/prefs/schemas";
 import {
   BRAIN_SUMMARY_EXAMPLE,
   EXTRACTION_EXAMPLE,
@@ -13,7 +14,7 @@ import {
  * Instruksi AI alur pemrosesan. Mengubah isi file ini wajib menjalankan set uji (CLAUDE.md,
  * docs/PLAN.md bagian 16) dan menaikkan versinya. Versi disimpan bersama setiap summary.
  */
-export const PROMPT_VERSION = "2026-11-16.1";
+export const PROMPT_VERSION = "2026-11-16.2";
 
 export type SessionType = "learning" | "interview" | "meeting" | "other";
 
@@ -107,6 +108,26 @@ function compactExtractions(parts: Array<{ partSeq: number; startMs: number; dat
   );
 }
 
+const DETAIL_HINT: Record<DetailLevel, string> = {
+  ringkas: "Pembaca ingin ringkas: inti 2 sampai 3 kalimat, poinKunci sekitar 5 butir, dan hanya hal terpenting.",
+  sedang: "",
+  rinci: "Pembaca ingin rinci: pakai batas atas jumlah butir, dan sertakan detail serta angka sebanyak mungkin yang ada di bahan.",
+};
+
+/**
+ * Preferensi pembaca (docs/PLAN.md bagian 8 tahap 6). Teks fokus ditulis pengguna, jadi diperlakukan sebagai
+ * data: boleh mengarahkan apa yang diutamakan, tetapi tidak mengubah bentuk JSON maupun aturan sumber.
+ */
+export function prefsBlock(prefs: SummaryPrefs | undefined): string {
+  if (!prefs) return "";
+  const lines = [DETAIL_HINT[prefs.detail]];
+  if (prefs.fokus) lines.push(`Utamakan hal berikut bila ada di bahan: ${JSON.stringify(prefs.fokus)}.`);
+  const text = lines.filter(Boolean).join("\n");
+  return text
+    ? `Preferensi pembaca (hanya mengarahkan penekanan; bentuk JSON, nomor sumber, dan aturan lain tetap berlaku):\n${text}\n\n`
+    : "";
+}
+
 export function summaryPrompt(input: {
   sessionType: SessionType;
   title: string;
@@ -114,6 +135,7 @@ export function summaryPrompt(input: {
   context: BrainContext;
   parts: Array<{ partSeq: number; startMs: number; data: Extraction }>;
   feedback?: QualityReport["masalah"];
+  prefs?: SummaryPrefs;
 }): { system: string; prompt: string } {
   return {
     system: `Kamu menyusun summary ${SESSION_LABEL[input.sessionType]} untuk pembaca yang tidak hadir.
@@ -136,7 +158,7 @@ Susun lima lapis:
 Pastikan setiap bagian bahan terwakili, dan angka penting (jumlah uang, panjang, tanggal) tidak hilang.
 Balas hanya dengan satu objek JSON, tanpa teks lain, dengan bentuk persis seperti contoh ini (isinya hanya contoh):
 ${JSON.stringify(SUMMARY_EXAMPLE)}`,
-    prompt: `${contextBlock(input.context)}Judul rekaman: ${input.title}
+    prompt: `${prefsBlock(input.prefs)}${contextBlock(input.context)}Judul rekaman: ${input.title}
 Durasi: ${input.durationText}
 
 Hasil ekstraksi per bagian:
@@ -285,6 +307,7 @@ export function brainSummaryPrompt(input: {
   topic: string | null;
   description: string | null;
   recordings: BrainSourceRecording[];
+  prefs?: SummaryPrefs;
 }): { system: string; prompt: string } {
   return {
     system: `Kamu menyusun summary gabungan sebuah brain, yaitu kumpulan rekaman tentang satu topik, untuk pembaca yang
@@ -307,7 +330,7 @@ Setiap butir tema, poinKunci, dan tindakLanjut wajib punya "rekaman": daftar nom
 tersendiri (jangan ditulis di dalam teks). Angka penting (uang, panjang, tanggal) jangan hilang.
 Balas hanya dengan satu objek JSON, tanpa teks lain, dengan bentuk persis seperti contoh ini (isinya hanya contoh):
 ${JSON.stringify(BRAIN_SUMMARY_EXAMPLE)}`,
-    prompt: `Brain: ${input.name}${input.topic ? `\nTopik: ${input.topic}` : ""}${input.description ? `\nDeskripsi: ${input.description}` : ""}
+    prompt: `${prefsBlock(input.prefs)}Brain: ${input.name}${input.topic ? `\nTopik: ${input.topic}` : ""}${input.description ? `\nDeskripsi: ${input.description}` : ""}
 
 Summary tiap rekaman, dari yang terlama ke terbaru:
 ${input.recordings

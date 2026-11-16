@@ -26,3 +26,11 @@ test("API kamus istilah dan koreksi transkrip menolak tamu", async ({ request })
   const correction = await request.patch(`/api/recordings/${id}/segments/0`, { data: { text: "x" } });
   expect([401, 403]).toContain(correction.status());
 });
+
+test("API umpan balik dan preferensi summary menolak tamu", async ({ request }) => {
+  const id = "00000000-0000-4000-8000-000000000000";
+  for (const path of [`/api/recordings/${id}/feedback`, `/api/brains/${id}/feedback`, `/api/brains/${id}/prefs`]) {
+    const res = await request.put(path, { data: { rating: 1 } });
+    expect([401, 403]).toContain(res.status());
+  }
+});

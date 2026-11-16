@@ -248,6 +248,7 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
           durationText: formatTime(segments[segments.length - 1]?.endMs ?? 0),
           context: { summary: job.brainSummary },
           parts: extracted,
+          prefs: job.prefs,
         };
         const first = await generator.generate({ ...summaryPrompt(base), schema: summarySchema, maxTokens: 6000 });
         await logUsage(db, ownerId, { recordingId, stage: "summary", model: first.model, usage: first.usage });

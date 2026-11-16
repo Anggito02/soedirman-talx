@@ -3,6 +3,7 @@ import { z } from "zod";
 import { readAsUser, withUser, type UserTransaction } from "@/lib/db/client";
 import { brains, brainSummaries } from "@/lib/db/schema";
 import type { BrainSourceRecording } from "./prompts";
+import { readPrefs, type SummaryPrefs } from "@/lib/prefs/schemas";
 import { summarySchema, type BrainSummary } from "./schemas";
 
 /** Akses database untuk summary tingkat brain, atas nama pemilik brain. */
@@ -18,6 +19,8 @@ export interface BrainSource {
   recordings: Array<BrainSourceRecording & { id: string }>;
   /** Waktu summary rekaman terbaru yang dipakai. */
   sourceAt: Date | null;
+  /** Preferensi summary pemilik (dari Main Brain). */
+  prefs: SummaryPrefs;
 }
 
 const brainRow = z.object({ name: z.string(), topic: z.string().nullable(), description: z.string().nullable() });
@@ -63,7 +66,7 @@ export async function loadBrainMembership(
 
 /** Bahan summary brain: summary Main Brain tiap rekaman yang selesai diproses. `null` bila brain tidak ada. */
 export async function loadBrainSource(databaseUrl: string, ownerId: string, brainId: string): Promise<BrainSource | null> {
-  const [brainRows, recordingRows] = await Promise.all([
+  const [brainRows, recordingRows, prefRows] = await Promise.all([
     readAsUser(databaseUrl, ownerId, (sql) => sql`select name, topic, description from brains where id = ${brainId}`),
     readAsUser(
       databaseUrl,
@@ -76,6 +79,11 @@ export async function loadBrainSource(databaseUrl: string, ownerId: string, brai
                    where br.brain_id = ${brainId}
                    order by r.recorded_at desc
                    limit ${MAX_BRAIN_RECORDINGS}`,
+    ),
+    readAsUser(
+      databaseUrl,
+      ownerId,
+      (sql) => sql`select summary_prefs from brains where owner_id = ${ownerId} and type = 'main'`,
     ),
   ]);
   const brain = brainRow.safeParse(brainRows[0]);
@@ -95,6 +103,7 @@ export async function loadBrainSource(databaseUrl: string, ownerId: string, brai
     ...brain.data,
     recordings: recordings.map((r) => ({ id: r.id, title: r.title, recordedOn: r.recordedOn, layers: r.layers })),
     sourceAt: latest,
+    prefs: readPrefs(z.object({ summary_prefs: z.unknown() }).safeParse(prefRows[0]).data?.summary_prefs),
   };
 }
 

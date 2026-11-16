@@ -13,6 +13,7 @@ import {
   usageLog,
 } from "@/lib/db/schema";
 import { glossaryHints } from "@/lib/glossary/store";
+import { readPrefs, type SummaryPrefs } from "@/lib/prefs/schemas";
 import type { PlacedSegment, SegmentRef } from "./parts";
 import {
   extractionSchema,
@@ -50,6 +51,8 @@ export interface Job {
   brainSummary: string | null;
   /** Istilah dari kamus brain yang memuat rekaman ini, untuk petunjuk transkripsi. */
   glossary: string[];
+  /** Preferensi summary pemilik (dari Main Brain). */
+  prefs: SummaryPrefs;
 }
 
 export async function loadJob(databaseUrl: string, ownerId: string, recordingId: string): Promise<Job> {
@@ -69,7 +72,7 @@ export async function loadJob(databaseUrl: string, ownerId: string, recordingId:
       .where(eq(recordingChunks.recordingId, recordingId))
       .orderBy(asc(recordingChunks.seq));
     const [main] = await tx
-      .select({ id: brains.id, contextSummary: brains.contextSummary })
+      .select({ id: brains.id, contextSummary: brains.contextSummary, summaryPrefs: brains.summaryPrefs })
       .from(brains)
       .where(and(eq(brains.ownerId, ownerId), eq(brains.type, "main")));
     if (!main) throw new Error("Main Brain pemilik tidak ditemukan");
@@ -86,6 +89,7 @@ export async function loadJob(databaseUrl: string, ownerId: string, recordingId:
       mainBrainId: main.id,
       brainSummary: main.contextSummary,
       glossary,
+      prefs: readPrefs(main.summaryPrefs),
     };
   });
 }

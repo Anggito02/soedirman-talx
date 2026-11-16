@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { readAsUser } from "@/lib/db/client";
 import { loadBrainMembership } from "@/lib/pipeline/brain-store";
+import { readPrefs, type SummaryPrefs } from "@/lib/prefs/schemas";
 import { brainSummarySchema, type BrainSummary } from "@/lib/pipeline/schemas";
 
 /** Pembacaan brain untuk halaman (docs/PLAN.md bagian 5 dan 14, Fase 2). Tunduk pada Row Level Security. */
@@ -166,4 +167,15 @@ export async function getBrainSummary(databaseUrl: string, userId: string, brain
     outdated: row.data.status === "done" && (!sameMembers || newer),
     updatedAt: row.data.updated_at.toISOString(),
   };
+}
+
+/** Preferensi summary milik Main Brain; `null` untuk brain lain, yang tidak menyimpannya. */
+export async function getSummaryPrefs(databaseUrl: string, userId: string, brainId: string): Promise<SummaryPrefs | null> {
+  const rows = await readAsUser(
+    databaseUrl,
+    userId,
+    (sql) => sql`select summary_prefs from brains where id = ${brainId} and type = 'main'`,
+  );
+  if (rows.length === 0) return null;
+  return readPrefs(z.object({ summary_prefs: z.unknown() }).safeParse(rows[0]).data?.summary_prefs);
 }

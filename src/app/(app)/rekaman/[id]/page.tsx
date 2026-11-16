@@ -15,6 +15,8 @@ import { requirePageUser } from "@/lib/auth/page";
 import { brainIdsOfRecording, listBrains } from "@/lib/brains/queries";
 import type { SpeakerSummary, SummaryLayers } from "@/lib/pipeline/schemas";
 import { formatDate, formatDuration } from "@/lib/recordings/format";
+import { SummaryFeedback } from "@/components/feedback/summary-feedback";
+import { getRecordingFeedback } from "@/lib/feedback/queries";
 import { getRecordingDetail, SESSION_LABEL } from "@/lib/recordings/queries";
 import { isUuid } from "@/lib/recordings/server";
 import { nameLayers, namesOf, speakerColor, speakerName, withSpeakerNames, type SpeakerNames } from "@/lib/recordings/speakers";
@@ -159,10 +161,11 @@ export default async function RekamanPage({ params }: Props) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const { user, databaseUrl } = await requirePageUser();
-  const [detail, brainList, memberOf] = await Promise.all([
+  const [detail, brainList, memberOf, ownFeedback] = await Promise.all([
     getRecordingDetail(databaseUrl, user.id, id),
     listBrains(databaseUrl, user.id),
     brainIdsOfRecording(databaseUrl, user.id, id),
+    getRecordingFeedback(databaseUrl, user.id, id),
   ]);
   if (!detail) notFound();
   const { recording, chunks, segments, summary, speakers, recap } = detail;
@@ -224,6 +227,7 @@ export default async function RekamanPage({ params }: Props) {
                   ` Pemeriksaan otomatis mencatat ${summary.quality.masalah.length} hal yang mungkin kurang tepat; cocokkan dengan rekamannya.`}
               </p>
               <Summary layers={nameLayers(summary.layers, names)} timeOf={timeOf} />
+              <SummaryFeedback endpoint={`/api/recordings/${recording.id}/feedback`} initial={ownFeedback} />
             </>
           )}
 
