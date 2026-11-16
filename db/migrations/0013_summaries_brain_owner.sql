@@ -1,0 +1,2 @@
+CREATE INDEX "summaries_brain_id_idx" ON "summaries" USING btree ("brain_id");--> statement-breakpoint
+ALTER POLICY "summaries_owner" ON "summaries" TO public USING (exists (select 1 from recordings r where r.id = "summaries"."recording_id" and r.owner_id = current_setting('app.user_id', true))) WITH CHECK (exists (select 1 from recordings r where r.id = "summaries"."recording_id" and r.owner_id = current_setting('app.user_id', true)) and exists (select 1 from brains b where b.id = "summaries"."brain_id" and b.owner_id = current_setting('app.user_id', true)));

@@ -7,7 +7,7 @@
     "@base-ui/react": "^1.9.0",
     "@neon/config": "^1.14.0",
     "@neon/env": "^2.1.3",
-    "@neondatabase/auth": "^0.6.0-beta",
+    "@neondatabase/auth": "^0.7.0-beta",
     "@neondatabase/serverless": "^1.2.0",
     "@vinext/cloudflare": "latest",
     "class-variance-authority": "^0.7.1",
@@ -25,6 +25,7 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "beta",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "latest",
     "@types/node": "latest",
     "@types/react": "latest",
@@ -39,7 +40,7 @@
     "tailwindcss": "latest",
     "typescript": "latest",
     "typescript-eslint": "^8.72.2",
-    "vite": "8.3.0",
+    "vite": "8.3.8",
     "vitest": "^5.1.0"
   },
   "type": "module",
@@ -54,6 +55,11 @@
     "check": "npm run typecheck && npm run lint && npm run test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "test:e2e": "playwright test",
     "test:db": "node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/db"
+  },
+  "overrides": {
+    "better-auth": "^1.7.23",
+    "zod": "^4.6.7"
   }
 }

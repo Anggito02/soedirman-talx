@@ -4,7 +4,11 @@ import { BrainSettings } from "@/components/brains/brain-settings";
 import { LinkPending } from "@/components/nav/link-pending";
 import { StatusBadge } from "@/components/recordings/status-badge";
 import { requirePageUser } from "@/lib/auth/page";
-import { getBrain } from "@/lib/brains/queries";
+import { GlossaryPanel } from "@/components/brains/glossary-panel";
+import { listGlossary } from "@/lib/glossary/queries";
+import { BrainSummaryPanel } from "@/components/brains/brain-summary-panel";
+import { BrainSummaryView } from "@/components/brains/brain-summary-view";
+import { getBrain, getBrainSummary } from "@/lib/brains/queries";
 import { formatDate, formatDuration } from "@/lib/recordings/format";
 import { SESSION_LABEL } from "@/lib/recordings/queries";
 import { isUuid } from "@/lib/recordings/server";
@@ -15,9 +19,16 @@ export default async function BrainPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const { user, databaseUrl } = await requirePageUser();
-  const brain = await getBrain(databaseUrl, user.id, id);
+  const [brain, summary, glossary] = await Promise.all([
+    getBrain(databaseUrl, user.id, id),
+    getBrainSummary(databaseUrl, user.id, id),
+    listGlossary(databaseUrl, user.id, id),
+  ]);
   if (!brain) notFound();
   const main = brain.type === "main";
+  const titleOf = new Map(brain.recordings.map((r) => [r.id, r.title]));
+  const sources = (summary?.recordingIds ?? []).map((rid) => ({ id: rid, title: titleOf.get(rid) ?? "Rekaman" }));
+  const readyCount = brain.recordings.filter((r) => r.status === "done").length;
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-5 py-10 sm:px-8 lg:py-12">
@@ -42,6 +53,12 @@ export default async function BrainPage({ params }: { params: Promise<{ id: stri
           deletable={!main}
         />
       </header>
+
+      <BrainSummaryPanel brainId={brain.id} summary={summary} readyCount={readyCount} />
+
+      {summary?.layers && <BrainSummaryView layers={summary.layers} recordings={sources} />}
+
+      <GlossaryPanel brainId={brain.id} terms={glossary} />
 
       <section aria-labelledby="isi-brain" className="flex flex-col gap-4">
         <h2 id="isi-brain" className="text-xl font-bold text-nila-pekat">

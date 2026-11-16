@@ -402,8 +402,28 @@ menambah rekaman keenam memperbaruinya tanpa memproses ulang audio.
 
 **Status (16 November 2026):** potongan pertama dikerjakan: buat, ubah, dan hapus Private Brain (Main Brain tidak
 bisa dihapus), menaruh dan mengeluarkan rekaman dari brain, halaman brain, serta tesnya (`tests/db/brains.test.ts`).
-Belum: tahap 5 dan 8 tingkat brain, summary dan peta per brain, profil Main Brain, kamus istilah, koreksi
-transkrip, dan umpan balik summary.
+Potongan kedua juga selesai: summary dan peta gabungan per brain (tabel `brain_summaries`, alur `BrainPipeline`,
+tombol "Susun ringkasan brain", tanda usang) dan konteks brain diperbarui dari hasilnya (tahap 8). Sudah diuji
+untuk satu rekaman; uji lima rekaman untuk kriteria "Selesai jika" belum dilakukan.
+Belum: penyesuaian summary tiap rekaman per brain, penggabungan konsep dengan embedding (tahap 5), profil dan
+preferensi Main Brain, dan umpan balik summary (kamus istilah dan koreksi transkrip: lihat potongan ketiga).
+
+**Potongan ketiga (16 November 2026):** kamus istilah per brain (tabel `glossary_terms` dengan RLS dan tes, panel
+di halaman brain) dan koreksi transkrip (tombol Koreksi di tiap bagian transkrip; teks asli tetap di `text`,
+koreksi di `edited_text`). Kata yang diganti pengguna otomatis masuk kamus Main Brain sebagai istilah dengan ejaan
+lain, hanya bila kalimat sebelum dan sesudahnya sama panjang dan paling banyak tiga kata berubah (angka dan kata
+sangat pendek diabaikan). Kamus semua brain yang memuat rekaman dikirim sebagai petunjuk (`initial_prompt`) ke
+Whisper; Deepgram nova-3 belum memakainya. Koreksi belum mengubah summary yang sudah ada: summary baru memakai
+teks koreksi hanya bila rekaman diproses ulang (belum dibuat). Belum: profil dan preferensi Main Brain, umpan balik
+summary, penggabungan konsep dengan embedding (tahap 5), tahap koreksi AI (tahap 2 bagian 8).
+
+**Keputusan potongan kedua (16 November 2026):** summary tingkat brain disusun dari summary Main Brain tiap
+rekaman anggota, bukan dari ekstraksi mentah, dan dijalankan saat tombol ditekan (bukan otomatis tiap rekaman
+dimasukkan, supaya biaya terkendali). Disimpan di tabel `brain_summaries` (satu baris per brain: status, lima lapis
+tingkat brain dengan rujukan ke rekaman, dan `context_summary` yang juga ditulis ke `brains` untuk dipakai sebagai
+konteks AI). Penyesuaian summary tiap rekaman per brain (tahap 6 per brain) dan penggabungan konsep dengan embedding
+(tahap 5) menyusul; peta gabungan untuk sementara disusun AI dari peta tiap rekaman. Ringkasan dianggap usang bila
+anggota brain berubah atau ada summary rekaman yang lebih baru.
 
 **Peta konsep (16 November 2026):** pemilik proyek sulit memahami peta lama. Tampilannya diganti: konsep pusat di
 tengah, panah menunjukkan arah hubungan, menekan konsep menyorot hubungannya, konsep tanpa hubungan tidak digambar

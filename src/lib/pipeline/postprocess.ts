@@ -1,4 +1,4 @@
-import type { Extraction, SpeakerSummary, SummaryLayers } from "./schemas";
+import type { BrainSummary, Extraction, SpeakerSummary, SummaryLayers } from "./schemas";
 
 /**
  * Penyaringan setelah AI: butir tanpa sumber yang sah dibuang (docs/PLAN.md bagian 9: "Poin tanpa
@@ -163,5 +163,42 @@ export function cleanSpeakerSummary(summary: SpeakerSummary, ownSeqs: ReadonlySe
     kekhawatiran: tidy(summary.kekhawatiran, 6),
     usulan: tidy(summary.usulan, 6),
     pertanyaan: tidy(summary.pertanyaan, 6),
+  };
+}
+
+/**
+ * Merapikan summary brain: rujukan rekaman di luar daftar dibuang, butir yang tidak merujuk rekaman
+ * mana pun dibuang (tidak bisa ditelusuri), jumlah butir dibatasi, dan peta hanya memuat hubungan
+ * antarkonsep yang ada di daftar.
+ */
+export function cleanBrainSummary(summary: BrainSummary, recordingCount: number): BrainSummary {
+  const refs = (list: number[]) => [...new Set(list.filter((n) => n >= 1 && n <= recordingCount))].sort((a, b) => a - b);
+  const supported = <T extends { rekaman: number[] }>(items: T[], max: number): T[] =>
+    items
+      .map((item) => ({ ...item, rekaman: refs(item.rekaman) }))
+      .filter((item) => item.rekaman.length > 0)
+      .slice(0, max);
+
+  const seen = new Set<string>();
+  const konsep = summary.peta.konsep
+    .filter((k) => {
+      const key = k.nama.trim().toLowerCase();
+      // Label pembicara bukan konsep.
+      if (seen.has(key) || /^pembicara \d+$/.test(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 12);
+  const names = new Set(konsep.map((k) => k.nama.trim().toLowerCase()));
+  const hubungan = summary.peta.hubungan.filter(
+    (h) => h.dari !== h.ke && names.has(h.dari.trim().toLowerCase()) && names.has(h.ke.trim().toLowerCase()),
+  );
+
+  return {
+    ...summary,
+    tema: supported(summary.tema, 6),
+    poinKunci: supported(summary.poinKunci, 10),
+    tindakLanjut: supported(summary.tindakLanjut, 30),
+    peta: { konsep, hubungan },
   };
 }

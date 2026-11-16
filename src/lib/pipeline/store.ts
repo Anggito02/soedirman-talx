@@ -12,6 +12,7 @@ import {
   transcriptSegments,
   usageLog,
 } from "@/lib/db/schema";
+import { glossaryHints } from "@/lib/glossary/store";
 import type { PlacedSegment, SegmentRef } from "./parts";
 import {
   extractionSchema,
@@ -47,6 +48,8 @@ export interface Job {
   chunks: JobChunk[];
   mainBrainId: string;
   brainSummary: string | null;
+  /** Istilah dari kamus brain yang memuat rekaman ini, untuk petunjuk transkripsi. */
+  glossary: string[];
 }
 
 export async function loadJob(databaseUrl: string, ownerId: string, recordingId: string): Promise<Job> {
@@ -70,6 +73,7 @@ export async function loadJob(databaseUrl: string, ownerId: string, recordingId:
       .from(brains)
       .where(and(eq(brains.ownerId, ownerId), eq(brains.type, "main")));
     if (!main) throw new Error("Main Brain pemilik tidak ditemukan");
+    const glossary = await glossaryHints(tx, recordingId);
     return {
       recordingId,
       ownerId,
@@ -81,6 +85,7 @@ export async function loadJob(databaseUrl: string, ownerId: string, recordingId:
       chunks,
       mainBrainId: main.id,
       brainSummary: main.contextSummary,
+      glossary,
     };
   });
 }
@@ -241,7 +246,7 @@ export async function saveSummary(
 export async function logUsage(
   databaseUrl: string,
   ownerId: string,
-  entry: { recordingId: string; stage: string; model: string; usage?: AiUsage; audioMs?: number | null },
+  entry: { recordingId: string | null; stage: string; model: string; usage?: AiUsage; audioMs?: number | null },
 ): Promise<void> {
   await withUser(databaseUrl, ownerId, (tx) =>
     tx.insert(usageLog).values({
@@ -301,6 +306,36 @@ async function syncSpeakers(tx: Tx, recordingId: string): Promise<void> {
     select distinct recording_id, speaker from transcript_segments
     where recording_id = ${recordingId} and speaker is not null
     on conflict do nothing`);
+}
+
+/**
+ * Memadatkan nomor pembicara menjadi 0, 1, 2, ... dengan urutan tetap. Aman diulang: pemetaan yang sama
+ * dijalankan lagi menghasilkan nomor yang sama.
+ */
+export async function compactSpeakers(databaseUrl: string, ownerId: string, recordingId: string): Promise<void> {
+  await withUser(databaseUrl, ownerId, async (tx) => {
+    const before = await tx.execute(sql`
+      select speaker from recording_speakers where recording_id = ${recordingId} order by speaker`);
+    await tx.execute(sql`
+      update transcript_segments t set speaker = m.n - 1
+      from (
+        select speaker, dense_rank() over (order by speaker) as n
+        from (select distinct speaker from transcript_segments where recording_id = ${recordingId} and speaker is not null) d
+      ) m
+      where t.recording_id = ${recordingId} and t.speaker = m.speaker
+        and t.speaker is distinct from m.n - 1`);
+    const after = await tx.execute(sql`
+      select distinct speaker from transcript_segments where recording_id = ${recordingId} and speaker is not null order by speaker`);
+    // Nama yang diberikan pengguna hanya dipertahankan bila himpunan pembicaranya sama persis dengan
+    // sebelumnya. Bila tidak (rekaman diproses ulang dan penomorannya berubah), nama itu bisa menempel ke
+    // orang yang salah, jadi dikosongkan; ringkasan per pembicara disusun ulang oleh pipeline.
+    const same =
+      before.rows.length === after.rows.length && before.rows.every((r, i) => r.speaker === after.rows[i].speaker);
+    if (!same && before.rows.length > 0) {
+      await tx.execute(sql`update recording_speakers set name = null, summary = null where recording_id = ${recordingId}`);
+    }
+    await syncSpeakers(tx, recordingId);
+  });
 }
 
 /** Dipakai setelah transkripsi per potongan. */

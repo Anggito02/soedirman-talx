@@ -180,7 +180,7 @@ export function ConceptMap({ peta }: { peta: Peta }) {
                   {k.nama}
                 </button>
               </h3>
-              <p className="text-sm leading-relaxed text-muted-foreground">{k.definisi}</p>
+              {k.definisi && <p className="text-sm leading-relaxed text-muted-foreground">{k.definisi}</p>}
               {mine.length > 0 && (
                 <ul className="flex flex-col gap-1 text-sm leading-snug">
                   {mine.map((e, i) => {

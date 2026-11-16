@@ -119,7 +119,6 @@ export class RecapPipeline extends WorkflowEntrypoint<Env, RecapParams> {
           this.env.AUDIO.put(recapKey(ownerId, recordingId), readable, { httpMetadata: { contentType: "audio/wav" } }),
           pump,
         ]);
-        await this.env.AUDIO.delete(parts.map((_, i) => recapPartKey(ownerId, recordingId, i)));
         await updateRecap(db, ownerId, recordingId, {
           status: "done",
           r2Key: recapKey(ownerId, recordingId),
@@ -130,6 +129,13 @@ export class RecapPipeline extends WorkflowEntrypoint<Env, RecapParams> {
           summaryAt: new Date(prepared.summaryAt),
         });
       });
+      // Bagian dihapus setelah baris diperbarui, supaya "gabung" aman diulang bila pembaruan gagal.
+      // Gagal menghapus bagian tidak fatal: rekap sudah jadi dan tidak boleh ditandai gagal karenanya.
+      await step
+        .do("bersihkan-bagian", DB_STEP, () =>
+          this.env.AUDIO.delete(parts.map((_, i) => recapPartKey(ownerId, recordingId, i))),
+        )
+        .catch(() => {});
     } catch (cause) {
       const message = cause instanceof UserFacingError ? cause.message : "Rekap suara gagal dibuat. Coba lagi nanti.";
       await step.do("tandai-gagal", DB_STEP, () =>

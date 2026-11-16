@@ -341,10 +341,12 @@ export const summaries = pgTable(
   },
   (t) => [
     uniqueIndex("summaries_recording_brain_idx").on(t.recordingId, t.brainId),
+    index("summaries_brain_id_idx").on(t.brainId),
+    // Summary hanya boleh menunjuk brain milik pemilik rekaman itu sendiri.
     pgPolicy("summaries_owner", {
       for: "all",
       using: ownsRecording(t.recordingId),
-      withCheck: ownsRecording(t.recordingId),
+      withCheck: sql`${ownsRecording(t.recordingId)} and exists (select 1 from brains b where b.id = ${t.brainId} and b.owner_id = ${currentUser})`,
     }),
   ],
 ).enableRLS();
@@ -424,6 +426,61 @@ export const recaps = pgTable(
       for: "all",
       using: ownsRecording(t.recordingId),
       withCheck: ownsRecording(t.recordingId),
+    }),
+  ],
+).enableRLS();
+
+// ─── Fase 2: summary tingkat brain ────────────────────────────────────────────
+
+/** Summary gabungan seluruh rekaman di sebuah brain (docs/PLAN.md bagian 14, Fase 2). */
+export const brainSummaries = pgTable(
+  "brain_summaries",
+  {
+    brainId: uuid("brain_id")
+      .primaryKey()
+      .references(() => brains.id, { onDelete: "cascade" }),
+    status: recapStatus("status").notNull().default("processing"),
+    layers: jsonb("layers"),
+    /** Rekaman yang ikut disusun, berurutan seperti nomor rujukan di `layers`. */
+    recordingIds: jsonb("recording_ids").$type<string[]>().notNull().default([]),
+    /** Summary rekaman terbaru yang dipakai, untuk tahu kapan perlu disusun ulang. */
+    sourceAt: timestamp("source_at", { withTimezone: true }),
+    model: text("model"),
+    error: text("error"),
+    ...timestamps,
+  },
+  () => [
+    pgPolicy("brain_summaries_owner", {
+      for: "all",
+      using: sql`exists (select 1 from brains b where b.id = brain_id and b.owner_id = ${currentUser})`,
+      withCheck: sql`exists (select 1 from brains b where b.id = brain_id and b.owner_id = ${currentUser})`,
+    }),
+  ],
+).enableRLS();
+
+/**
+ * Kamus istilah per brain (docs/PLAN.md bagian 5): ejaan yang benar untuk nama dan istilah yang sering salah
+ * dengar, dipakai sebagai petunjuk transkripsi. `aliases` memuat ejaan keliru yang pernah muncul.
+ */
+export const glossaryTerms = pgTable(
+  "glossary_terms",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brainId: uuid("brain_id")
+      .notNull()
+      .references(() => brains.id, { onDelete: "cascade" }),
+    term: text("term").notNull(),
+    aliases: text("aliases").array().notNull().default(sql`'{}'::text[]`),
+    meaning: text("meaning"),
+    language: text("language"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("glossary_terms_brain_term_idx").on(t.brainId, sql`lower(${t.term})`),
+    pgPolicy("glossary_terms_owner", {
+      for: "all",
+      using: sql`exists (select 1 from brains b where b.id = brain_id and b.owner_id = ${currentUser})`,
+      withCheck: sql`exists (select 1 from brains b where b.id = brain_id and b.owner_id = ${currentUser})`,
     }),
   ],
 ).enableRLS();

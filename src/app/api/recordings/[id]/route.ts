@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { readAsUser, withUser } from "@/lib/db/client";
 import { recordings } from "@/lib/db/schema";
+import { dropBrainSummariesFor } from "@/lib/pipeline/brain-store";
 import { chunkPrefix, databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
 
 type Context = { params: Promise<{ id: string }> };
@@ -32,9 +33,10 @@ export async function DELETE(_request: Request, { params }: Context) {
   if (user instanceof Response) return user;
   const { id } = await params;
   if (!isUuid(id)) return jsonError(404, "Rekaman tidak ditemukan.");
-  const deleted = await withUser(databaseUrl(), user.id, (tx) =>
-    tx.delete(recordings).where(eq(recordings.id, id)).returning({ id: recordings.id }),
-  );
+  const deleted = await withUser(databaseUrl(), user.id, async (tx) => {
+    await dropBrainSummariesFor(tx, id);
+    return tx.delete(recordings).where(eq(recordings.id, id)).returning({ id: recordings.id });
+  });
   if (deleted.length === 0) return jsonError(404, "Rekaman tidak ditemukan.");
   // Audio dihapus setelah barisnya, supaya rekaman tidak pernah menunjuk ke audio yang sudah hilang.
   const prefix = chunkPrefix(user.id, id);

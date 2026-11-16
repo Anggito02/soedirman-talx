@@ -138,3 +138,61 @@ export const recapScriptSchema = z.object({
   paragraf: z.array(z.string().trim().min(1)).min(1),
 });
 export type RecapScript = z.infer<typeof recapScriptSchema>;
+
+/**
+ * Summary tingkat brain: gabungan summary banyak rekaman (docs/PLAN.md bagian 14, Fase 2).
+ * `rekaman` berisi nomor rekaman (mulai 1) seperti di daftar bahan, bukan nomor segmen transkrip.
+ */
+const rekaman = z.array(z.coerce.number().int());
+
+/** Butir yang boleh ditulis sebagai teks polos; rujukannya diambil dari `rekaman` atau `sumber`. */
+function fromRecordings<S extends z.ZodRawShape>(shape: S, textKey: keyof S & string) {
+  return z.preprocess(
+    (value) => {
+      if (typeof value === "string") return { [textKey]: value, rekaman: [] };
+      if (!value || typeof value !== "object") return value;
+      const record = { ...(value as Record<string, unknown>) };
+      if (!Array.isArray(record.rekaman)) record.rekaman = Array.isArray(record.sumber) ? record.sumber : [];
+      return record;
+    },
+    z.object({ ...shape, rekaman }),
+  );
+}
+
+export const brainSummarySchema = z.object({
+  inti: teks,
+  tema: z.array(fromRecordings({ judul: teks, isi: teks }, "isi")),
+  poinKunci: z.array(fromRecordings({ teks }, "teks")),
+  peta: z.object({
+    // Model kadang menulis konsep sebagai teks polos (nama saja) dan hubungan yang bukan objek;
+    // keduanya diterima atau dibuang supaya satu butir janggal tidak menggagalkan seluruh summary.
+    konsep: z.preprocess(
+      (value) =>
+        Array.isArray(value) ? value.map((k) => (typeof k === "string" ? { nama: k, definisi: "" } : k)) : value,
+      z.array(z.object({ nama: teks, definisi: z.string().trim().default("") })),
+    ),
+    hubungan: z.preprocess(
+      (value) => (Array.isArray(value) ? value.filter((h) => h && typeof h === "object") : value),
+      z.array(z.object({ dari: teks, ke: teks, label: teks })),
+    ),
+  }),
+  tindakLanjut: z.array(fromRecordings({ jenis: followUpKind, teks }, "teks")),
+  /** Ringkasan pendek isi brain, dipakai sebagai konteks AI pada pemrosesan berikutnya. */
+  konteks: teks,
+});
+export type BrainSummary = z.infer<typeof brainSummarySchema>;
+
+export const BRAIN_SUMMARY_EXAMPLE = {
+  inti: "Rekaman di brain ini membahas perbaikan jalan dusun. Dana desa tersisa 95 juta, sedangkan pengecoran penuh butuh 180 juta, jadi bagian terparah dikerjakan dulu.",
+  tema: [{ judul: "Biaya perbaikan jalan", isi: "Dana desa tidak cukup untuk seluruh jalan. Warga sepakat memulai dari 150 meter yang paling parah.", rekaman: [1, 2] }],
+  poinKunci: [{ teks: "Pengecoran 150 meter bagian terparah dibiayai dana desa.", rekaman: [1] }],
+  peta: {
+    konsep: [
+      { nama: "Jalan dusun", definisi: "Jalan dari pertigaan masjid sampai jembatan." },
+      { nama: "Dana desa", definisi: "Anggaran desa untuk pembangunan." },
+    ],
+    hubungan: [{ dari: "Jalan dusun", ke: "Dana desa", label: "dibiayai" }],
+  },
+  tindakLanjut: [{ jenis: "keputusan", teks: "Gotong royong tiap Minggu mulai tanggal 9.", rekaman: [2] }],
+  konteks: "Brain tentang perbaikan jalan dusun: dana desa 95 juta, kebutuhan 180 juta, pengecoran bertahap dimulai dari 150 meter terparah.",
+};

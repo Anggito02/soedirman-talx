@@ -8,6 +8,7 @@ import { PlayerProvider, TimeButton } from "@/components/recordings/player";
 import { RecordingBrains } from "@/components/brains/recording-brains";
 import { RecapPanel } from "@/components/recordings/recap-panel";
 import { SpeakerPanel, type SpeakerCard } from "@/components/recordings/speaker-panel";
+import { SegmentText } from "@/components/recordings/segment-text";
 import { StatusBadge } from "@/components/recordings/status-badge";
 import { StatusPanel } from "@/components/recordings/status-panel";
 import { requirePageUser } from "@/lib/auth/page";
@@ -258,12 +259,7 @@ export default async function RekamanPage({ params }: Props) {
                       )}
                       <span className="flex gap-3 text-[15px] leading-relaxed">
                       <TimeButton ms={s.startMs} className="mt-0.5 h-fit shrink-0" />
-                      <span
-                        className={s.isUncertain ? "underline decoration-kunyit decoration-dotted decoration-2 underline-offset-4" : undefined}
-                        title={s.isUncertain ? "Bagian ini mungkin salah dengar" : undefined}
-                      >
-                        {s.text}
-                      </span>
+                      <SegmentText recordingId={recording.id} seq={s.seq} text={s.text} isUncertain={s.isUncertain} />
                       </span>
                     </li>
                   ))}

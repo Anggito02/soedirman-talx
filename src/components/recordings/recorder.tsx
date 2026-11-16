@@ -68,7 +68,7 @@ export function Recorder() {
   }, []);
 
   // Tanya dulu sebelum menutup, memuat ulang, atau pindah menu selama merekam dan menyimpan bagian terakhir.
-  useLeaveGuard(phase === "recording" || phase === "stopping");
+  useLeaveGuard(phase === "starting" || phase === "recording" || phase === "stopping");
 
   const requestWakeLock = useCallback(async () => {
     const nav = navigator as Navigator & { wakeLock?: { request(type: "screen"): Promise<WakeLockLike> } };
@@ -102,9 +102,20 @@ export function Recorder() {
     wakeLockRef.current = null;
   }, []);
 
-  useEffect(() => cleanup, [cleanup]);
+  // Menandai komponen masih terpasang: start() menunggu izin mikrofon dan server, dan pengguna bisa
+  // pindah halaman selama itu. Tanpa pemeriksaan ini mikrofon menyala tanpa ada yang mengendalikannya.
+  const mountedRef = useRef(false);
+  const stoppingRef = useRef(false);
+  const lostRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      cleanup();
+    };
+  }, [cleanup]);
 
-  const enqueueUpload = useCallback((chunk: PendingChunk) => {
+  const enqueueUpload = useCallback((chunk: PendingChunk, persisted: boolean) => {
     setWaiting((n) => n + 1);
     queueRef.current = queueRef.current.then(async () => {
       try {
@@ -113,6 +124,8 @@ export function Recorder() {
         setSaved((n) => n + 1);
       } catch {
         failedRef.current = true;
+        // Tanpa salinan di perangkat, potongan ini tidak bisa diunggah ulang nanti.
+        if (!persisted) lostRef.current = true;
       } finally {
         setWaiting((n) => n - 1);
       }
@@ -143,13 +156,18 @@ export function Recorder() {
           savedAt: Date.now(),
         };
         sliceStart = endMs;
-        saving = saving.then(() => savePending(chunk)).then(() => enqueueUpload(chunk));
+        // Gagal menyimpan ke IndexedDB (kuota penuh, mode privat) tidak boleh memutus rantai: potongan
+        // tetap diunggah langsung dari memori, hanya tanpa cadangan di perangkat.
+        saving = saving
+          .then(() => savePending(chunk))
+          .catch(() => false)
+          .then((persisted) => enqueueUpload(chunk, persisted));
       };
       const stopped = new Promise<void>((resolve) => {
         recorder.onstop = () => {
           activeRef.current.delete(0);
           // Irisan terakhir dikirim sebelum onstop; tunggu sampai ikut tersimpan.
-          void saving.then(resolve);
+          void saving.finally(resolve);
         };
       });
       recorder.start(CHUNK_MS);
@@ -181,8 +199,11 @@ export function Recorder() {
             savedAt: Date.now(),
           };
           activeRef.current.delete(seq);
-          void savePending(chunk).then(() => enqueueUpload(chunk));
-          resolve();
+          // Selesai hanya setelah potongan tersimpan dan masuk antrean unggah, supaya stop() tidak mendahuluinya.
+          void savePending(chunk)
+            .catch(() => false)
+            .then((persisted) => enqueueUpload(chunk, persisted))
+            .finally(resolve);
         };
       });
       recorder.start();
@@ -232,6 +253,10 @@ export function Recorder() {
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
       streamRef.current = stream;
+      if (!mountedRef.current) {
+        cleanup();
+        return;
+      }
       const created = await createRecording({
         title: fields.title.trim(),
         sessionType: fields.sessionType,
@@ -240,7 +265,13 @@ export function Recorder() {
         recordedAt: new Date().toISOString(),
         layout: "stream",
       });
+      if (!mountedRef.current) {
+        cleanup();
+        return;
+      }
       recordingIdRef.current = created.id;
+      stoppingRef.current = false;
+      lostRef.current = false;
       failedRef.current = false;
       setSaved(0);
       setElapsed(0);
@@ -257,6 +288,7 @@ export function Recorder() {
       setPhase("recording");
     } catch (cause) {
       cleanup();
+      if (!mountedRef.current) return;
       const denied = cause instanceof DOMException && (cause.name === "NotAllowedError" || cause.name === "SecurityError");
       setError(
         denied
@@ -270,6 +302,9 @@ export function Recorder() {
   }
 
   async function stop() {
+    // Batas durasi dan tombol bisa memanggil ini bersamaan; cukup satu kali.
+    if (stoppingRef.current) return;
+    stoppingRef.current = true;
     setPhase("stopping");
     for (const timer of timersRef.current) clearTimeout(timer);
     timersRef.current = [];
@@ -279,12 +314,15 @@ export function Recorder() {
     await Promise.all(active.map((a) => a.stopped));
     cleanup();
     // Tunggu semua potongan terunggah (antreannya berurutan).
-    await new Promise((r) => setTimeout(r, 50));
     await queueRef.current;
     const recordingId = recordingIdRef.current;
     if (!recordingId) return;
     if (failedRef.current) {
-      setError("Sebagian rekaman belum terunggah. Rekaman aman tersimpan di perangkat ini; unggah ulang di bawah.");
+      setError(
+        lostRef.current
+          ? "Sebagian rekaman gagal terunggah dan tidak sempat tersimpan di perangkat ini, jadi bagian itu hilang. Periksa koneksi lalu rekam ulang."
+          : "Sebagian rekaman belum terunggah. Rekaman aman tersimpan di perangkat ini; unggah ulang di bawah.",
+      );
       setLeftovers(await listPending());
       setPhase("error");
       return;

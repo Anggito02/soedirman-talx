@@ -16,6 +16,8 @@ export default defineConfig({
       RecordingPipeline: exports.workflow({ name: "soedirman-talx-pipeline" }),
       // Rekap suara (docs/PLAN.md bagian 20).
       RecapPipeline: exports.workflow({ name: "soedirman-talx-recap" }),
+      // Summary tingkat brain (docs/PLAN.md bagian 14, Fase 2).
+      BrainPipeline: exports.workflow({ name: "soedirman-talx-brain" }),
     },
     env: {
       ASSETS: bindings.assets(),
@@ -42,6 +44,11 @@ export default defineConfig({
         name: "soedirman-talx-recap",
         worker: "soedirman-talx",
         exportName: "RecapPipeline",
+      }),
+      BRAIN: bindings.workflow({
+        name: "soedirman-talx-brain",
+        worker: "soedirman-talx",
+        exportName: "BrainPipeline",
       }),
     },
   }),

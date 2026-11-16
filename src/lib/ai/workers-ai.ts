@@ -210,11 +210,17 @@ export class WorkersAiJsonGenerator implements JsonGenerator {
         // Tanpa response_format: memaksa skema JSON bersarang membuat gemma-sea-lion kehabisan waktu
         // (galat 3046, uji 14 Nov 2026). Bentuknya dijaga contoh di instruksi dan validasi Zod.
       },
-      (output) => ({
-        data: request.schema.parse(extractJson(mapTextOutput(output))),
-        usage: mapUsage(output),
-        model: this.model,
-      }),
+      (output) => {
+        const text = mapTextOutput(output);
+        try {
+          return { data: request.schema.parse(extractJson(text)), usage: mapUsage(output), model: this.model };
+        } catch (cause) {
+          // Hanya jenis dan lokasi galatnya, tanpa isi balasan model (bisa memuat isi rekaman).
+          const issues = cause instanceof z.ZodError ? cause.issues.slice(0, 5).map((i) => `${i.path.join(".")}: ${i.message}`) : [String(cause).slice(0, 200)];
+          console.error("[ai] keluaran tidak sesuai", this.model, issues.join(" | "), "| panjang:", text.length);
+          throw cause;
+        }
+      },
       240_000,
     );
   }

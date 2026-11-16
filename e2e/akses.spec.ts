@@ -1,0 +1,28 @@
+import { expect, test } from "@playwright/test";
+
+/** Alur tanpa login: halaman masuk tampil dan halaman privat tidak bisa dibuka. Alur terautentikasi menyusul. */
+test("halaman masuk tampil", async ({ page }) => {
+  await page.goto("/masuk");
+  await expect(page).toHaveTitle(/Soedirman-Talx/);
+  await expect(page.getByLabel(/email/i).first()).toBeVisible();
+});
+
+for (const path of ["/beranda", "/rekam", "/unggah"]) {
+  test(`${path} mengarahkan tamu ke halaman masuk`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/masuk/);
+  });
+}
+
+test("API rekaman menolak tamu", async ({ request }) => {
+  const res = await request.get("/api/brains");
+  expect([401, 403]).toContain(res.status());
+});
+
+test("API kamus istilah dan koreksi transkrip menolak tamu", async ({ request }) => {
+  const id = "00000000-0000-4000-8000-000000000000";
+  const glossary = await request.get(`/api/brains/${id}/glossary`);
+  expect([401, 403]).toContain(glossary.status());
+  const correction = await request.patch(`/api/recordings/${id}/segments/0`, { data: { text: "x" } });
+  expect([401, 403]).toContain(correction.status());
+});

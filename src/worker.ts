@@ -2,3 +2,4 @@
 export { default } from "vinext/server/fetch-handler";
 export { RecordingPipeline } from "@/lib/pipeline/workflow";
 export { RecapPipeline } from "@/lib/pipeline/recap";
+export { BrainPipeline } from "@/lib/pipeline/brain";

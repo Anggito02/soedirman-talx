@@ -18,9 +18,19 @@ export function RecordingBrains({
 }) {
   const [selected, setSelected] = useState(() => new Set(memberOf));
   const [error, setError] = useState<string | null>(null);
+  // Brain yang permintaannya masih berjalan: kotaknya dikunci supaya PUT dan DELETE tidak saling mendahului.
+  const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
+  const setBusyFor = (id: string, on: boolean) =>
+    setBusy((current) => {
+      const next = new Set(current);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
 
   async function toggle(brain: BrainItem, checked: boolean) {
     setError(null);
+    setBusyFor(brain.id, true);
     setSelected((current) => {
       const next = new Set(current);
       if (checked) next.add(brain.id);
@@ -30,6 +40,7 @@ export function RecordingBrains({
     const response = await fetch(`/api/brains/${brain.id}/recordings/${recordingId}`, {
       method: checked ? "PUT" : "DELETE",
     }).catch(() => null);
+    setBusyFor(brain.id, false);
     if (!response?.ok) {
       setSelected((current) => {
         const next = new Set(current);
@@ -50,7 +61,7 @@ export function RecordingBrains({
               <input
                 type="checkbox"
                 checked={selected.has(brain.id)}
-                disabled={brain.type === "main"}
+                disabled={brain.type === "main" || busy.has(brain.id)}
                 onChange={(e) => void toggle(brain, e.target.checked)}
                 className="size-4 accent-[var(--nila)]"
               />

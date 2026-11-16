@@ -22,3 +22,7 @@ tsconfig.tsbuildinfo
 
 # Berkas uji sementara
 public/tmp-*
+
+# Log server pengembangan
+.dev.log
+.gate-*.log
