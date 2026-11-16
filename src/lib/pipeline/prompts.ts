@@ -12,7 +12,7 @@ import {
  * Instruksi AI alur pemrosesan. Mengubah isi file ini wajib menjalankan set uji (CLAUDE.md,
  * docs/PLAN.md bagian 16) dan menaikkan versinya. Versi disimpan bersama setiap summary.
  */
-export const PROMPT_VERSION = "2026-11-15.3";
+export const PROMPT_VERSION = "2026-11-16.1";
 
 export type SessionType = "learning" | "interview" | "meeting" | "other";
 
@@ -123,7 +123,13 @@ Susun lima lapis:
 - inti: 3 sampai 5 kalimat yang menjawab "sesi ini tentang apa dan apa kesimpulannya".
 - poinKunci: 5 sampai 9 butir, satu gagasan utuh per butir, diurutkan dari yang paling penting.
 - topik: satu butir per topik yang dibahas, dengan judul dan penjelasan 2 sampai 4 kalimat.
-- peta: konsep penting (paling banyak 12) dan hubungan antarkonsep. "dari" dan "ke" harus persis nama konsep di daftar.
+- peta: peta konsep yang mudah dibaca orang awam.
+  - Paling banyak 10 konsep. Beri nama singkat, satu sampai tiga kata (misalnya "Dana desa", bukan "Anggaran dana desa tahun ini").
+  - Tentukan satu konsep pusat, yaitu gagasan utama sesi, dan tulis lebih dulu di daftar. Konsep lain menyambung ke pusat
+    langsung atau lewat konsep lain, sehingga seluruh peta tersambung.
+  - Setiap konsep wajib muncul di minimal satu hubungan. Konsep yang berdiri sendiri jangan dimasukkan.
+  - Label hubungan satu sampai tiga kata kerja yang terbaca sebagai kalimat "dari label ke", misalnya "Jalan dusun dibiayai Dana desa".
+  - "dari" dan "ke" harus persis nama konsep di daftar.
 - tindakLanjut: keputusan, tugas (sebut penanggung jawabnya), dan pertanyaan yang belum terjawab. Semua tindak lanjut
   dari bahan wajib masuk, kecuali yang sama persis; jangan memilih-milih.
 Pastikan setiap bagian bahan terwakili, dan angka penting (jumlah uang, panjang, tanggal) tidak hilang.
