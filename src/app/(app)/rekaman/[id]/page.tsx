@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { AppHeader } from "@/components/app/app-header";
 import { LinkPending } from "@/components/nav/link-pending";
 import { ConceptMap } from "@/components/recordings/concept-map";
 import { DeleteRecordingButton } from "@/components/recordings/delete-button";
@@ -171,8 +170,7 @@ export default async function RekamanPage({ params }: Props) {
   const summarizing = recording.status !== "done" && recording.status !== "failed";
 
   return (
-    <div className="min-h-screen">
-      <AppHeader name={user.name} email={user.email} />
+    <>
       <PlayerProvider recordingId={recording.id} chunks={chunks} layout={recording.layout} durationMs={recording.durationMs}>
         <main className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-5 py-10 sm:px-8 lg:py-12">
           <header className="flex flex-col gap-4">
@@ -238,7 +236,7 @@ export default async function RekamanPage({ params }: Props) {
                 </summary>
                 <ol className="flex flex-col gap-2.5 border-t border-border px-6 py-5">
                   {segments.map((s, i) => (
-                    <li key={s.seq} className="flex flex-col gap-1">
+                    <li key={s.seq} className="flex flex-col gap-1 [contain-intrinsic-size:auto_3.5rem] [content-visibility:auto]">
                       {s.speaker !== null && s.speaker !== segments[i - 1]?.speaker && (
                         <span
                           className="mt-3 flex items-center gap-2 text-sm font-bold first:mt-0"
@@ -270,6 +268,6 @@ export default async function RekamanPage({ params }: Props) {
           )}
         </main>
       </PlayerProvider>
-    </div>
+    </>
   );
 }

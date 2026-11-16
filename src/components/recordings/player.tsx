@@ -1,7 +1,7 @@
 "use client";
 
 import { Pause, Play, X } from "lucide-react";
-import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { formatTime } from "@/lib/pipeline/parts";
 import { mergeRanges, type TimeRange } from "@/lib/recordings/speakers";
 
@@ -51,18 +51,27 @@ export function PlayerProvider({
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
   const whole = layout === "stream";
-  const chunks: Chunk[] = whole && storedChunks.length > 0 ? [{ seq: 0, startMs: 0, endMs: null }] : storedChunks;
+  const chunks = useMemo<Chunk[]>(
+    () => (whole && storedChunks.length > 0 ? [{ seq: 0, startMs: 0, endMs: null }] : storedChunks),
+    [whole, storedChunks],
+  );
   const total = durationMs ?? Math.max(0, ...chunks.map((c) => c.endMs ?? c.startMs));
-  const srcOf = (chunk: Chunk) =>
-    whole ? `/api/recordings/${recordingId}/audio` : `/api/recordings/${recordingId}/chunks/${chunk.seq}/audio`;
+  const srcOf = useCallback(
+    (chunk: Chunk) =>
+      whole ? `/api/recordings/${recordingId}/audio` : `/api/recordings/${recordingId}/chunks/${chunk.seq}/audio`,
+    [whole, recordingId],
+  );
 
-  const chunkFor = (ms: number): Chunk | null => {
-    let found: Chunk | null = null;
-    for (const chunk of chunks) if (chunk.startMs <= ms) found = chunk;
-    return found ?? chunks[0] ?? null;
-  };
+  const chunkFor = useCallback(
+    (ms: number): Chunk | null => {
+      let found: Chunk | null = null;
+      for (const chunk of chunks) if (chunk.startMs <= ms) found = chunk;
+      return found ?? chunks[0] ?? null;
+    },
+    [chunks],
+  );
 
-  const seekTo = (ms: number) => {
+  const seekTo = useCallback((ms: number) => {
     const audio = audioRef.current;
     const chunk = chunkFor(ms);
     if (!audio || !chunk) return;
@@ -78,25 +87,35 @@ export function PlayerProvider({
       audio.currentTime = offset;
     }
     void audio.play().catch(() => setPlaying(false));
-  };
+  }, [chunkFor, srcOf]);
 
-  const clearOnly = () => {
+  const clearOnly = useCallback(() => {
     onlyRef.current = null;
     setOnlyLabel(null);
-  };
+  }, []);
 
-  const seek = (ms: number) => {
-    clearOnly();
-    seekTo(ms);
-  };
+  const seek = useCallback(
+    (ms: number) => {
+      clearOnly();
+      seekTo(ms);
+    },
+    [clearOnly, seekTo],
+  );
 
-  const playOnly = (ranges: TimeRange[], label: string) => {
-    const merged = mergeRanges(ranges);
-    if (merged.length === 0) return;
-    onlyRef.current = merged;
-    setOnlyLabel(label);
-    seekTo(merged[0].startMs);
-  };
+  const playOnly = useCallback(
+    (ranges: TimeRange[], label: string) => {
+      const merged = mergeRanges(ranges);
+      if (merged.length === 0) return;
+      onlyRef.current = merged;
+      setOnlyLabel(label);
+      seekTo(merged[0].startMs);
+    },
+    [seekTo],
+  );
+
+  // Nilai konteks tetap sama selama posisi putar berjalan, supaya cap waktu dan kartu pembicara tidak
+  // digambar ulang setiap detik.
+  const api = useMemo<PlayerApi>(() => ({ seek, playOnly, onlyLabel }), [seek, playOnly, onlyLabel]);
 
   /** Dalam mode satu pembicara: lompat ke ucapan berikutnya bila posisi sudah lewat ucapan saat ini. */
   const followOnly = (ms: number) => {
@@ -122,7 +141,7 @@ export function PlayerProvider({
   if (chunks.length === 0) return <PlayerContext.Provider value={null}>{children}</PlayerContext.Provider>;
 
   return (
-    <PlayerContext.Provider value={{ seek, playOnly, onlyLabel }}>
+    <PlayerContext.Provider value={api}>
       {children}
       <div className="sticky bottom-0 z-10 mt-10 border-t border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-2 px-5 py-3 sm:px-8">

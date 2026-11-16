@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/spinner";
 import { speakerLabel } from "@/lib/pipeline/parts";
 import { formatDuration } from "@/lib/recordings/format";
 import { speakerColor } from "@/lib/recordings/speakers";
@@ -37,43 +36,24 @@ const GROUPS = [
 ] as const;
 
 function RenameForm({
-  recordingId,
   card,
-  onDone,
+  initial,
+  error,
+  onSave,
+  onCancel,
 }: {
-  recordingId: string;
   card: SpeakerCard;
-  onDone: () => void;
+  initial: string;
+  error: string | null;
+  onSave: (name: string) => void;
+  onCancel: () => void;
 }) {
-  const router = useRouter();
   const inputId = useId();
-  const [name, setName] = useState(card.name ?? "");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [name, setName] = useState(initial);
 
-  async function save(event: FormEvent) {
+  function save(event: FormEvent) {
     event.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      for (const speaker of card.speakers) {
-        const response = await fetch(`/api/recordings/${recordingId}/speakers/${speaker}`, {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name }),
-        });
-        if (!response.ok) {
-          const body = (await response.json().catch(() => null)) as { error?: string } | null;
-          throw new Error(body?.error ?? "Nama gagal disimpan. Coba lagi.");
-        }
-      }
-      router.refresh();
-      onDone();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Nama gagal disimpan.");
-    } finally {
-      setBusy(false);
-    }
+    onSave(name);
   }
 
   return (
@@ -91,11 +71,10 @@ function RenameForm({
           autoFocus
           className="h-10"
         />
-        <Button type="submit" className="h-10 shrink-0 gap-2 px-4" disabled={busy}>
-          {busy && <Spinner />}
+        <Button type="submit" className="h-10 shrink-0 px-4">
           Simpan
         </Button>
-        <Button type="button" variant="outline" className="h-10 shrink-0 px-3" onClick={onDone} disabled={busy}>
+        <Button type="button" variant="outline" className="h-10 shrink-0 px-3" onClick={onCancel}>
           Batal
         </Button>
       </div>
@@ -110,39 +89,78 @@ function RenameForm({
 }
 
 function Card({ recordingId, card, summarizing }: { recordingId: string; card: SpeakerCard; summarizing: boolean }) {
+  const router = useRouter();
   const player = usePlayer();
   const [renaming, setRenaming] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  // Nama yang baru disimpan tampil seketika; berlaku selama data server masih sama dengan saat disimpan.
+  const [optimistic, setOptimistic] = useState<{ base: string | null; name: string | null } | null>(null);
+  const pending = optimistic && optimistic.base === card.name ? optimistic : null;
+  const shownName = pending ? pending.name : card.name;
+  const label = shownName ?? speakerLabel(card.speaker);
+
+  async function save(typed: string) {
+    const name = typed.trim() || null;
+    setError(null);
+    setRenaming(false);
+    setOptimistic({ base: card.name, name });
+    try {
+      for (const speaker of card.speakers) {
+        const response = await fetch(`/api/recordings/${recordingId}/speakers/${speaker}`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name: typed }),
+        });
+        if (!response.ok) {
+          const body = (await response.json().catch(() => null)) as { error?: string } | null;
+          throw new Error(body?.error ?? "Nama gagal disimpan. Coba lagi.");
+        }
+      }
+      router.refresh();
+    } catch (cause) {
+      // Kembalikan ke nama lama dan buka lagi isian dengan yang tadi diketik.
+      setOptimistic(null);
+      setDraft(typed);
+      setError(cause instanceof Error ? cause.message : "Nama gagal disimpan.");
+      setRenaming(true);
+    }
+  }
   const color = speakerColor(card.speaker);
   const groups = card.summary ? GROUPS.filter((g) => card.summary![g.key].length > 0) : [];
-  const listening = player?.onlyLabel === card.label;
+  const listening = player?.onlyLabel === label;
 
   return (
     <article
       className="flex flex-col gap-4 rounded-xl border border-border bg-card px-5 py-5"
       style={{ borderLeftColor: color, borderLeftWidth: 4 }}
-      aria-label={card.label}
+      aria-label={label}
     >
       {renaming ? (
-        <RenameForm recordingId={recordingId} card={card} onDone={() => setRenaming(false)} />
+        <RenameForm card={card} initial={draft} error={error} onSave={save} onCancel={() => setRenaming(false)} />
       ) : (
         <header className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="flex items-center gap-2 text-lg font-bold text-nila-pekat">
               <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
-              <span className="truncate">{card.label}</span>
+              <span className="truncate">{label}</span>
             </h3>
             <p className="text-sm text-muted-foreground">
               Bicara sekitar {formatDuration(card.spokenMs)}
-              {card.name ? `, ${card.speakers.map(speakerLabel).join(" dan ")} di transkrip` : ""}.
+              {shownName ? `, ${card.speakers.map(speakerLabel).join(" dan ")} di transkrip` : ""}.
             </p>
           </div>
           <button
             type="button"
-            onClick={() => setRenaming(true)}
+            onClick={() => {
+              setDraft(shownName ?? "");
+              setError(null);
+              setRenaming(true);
+            }}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-sm font-semibold text-muted-foreground hover:bg-secondary hover:text-nila-pekat"
           >
             <Pencil className="size-3.5" aria-hidden="true" />
-            {card.name ? "Ganti nama" : "Beri nama"}
+            {shownName ? "Ganti nama" : "Beri nama"}
           </button>
         </header>
       )}
@@ -151,7 +169,7 @@ function Card({ recordingId, card, summarizing }: { recordingId: string; card: S
         <Button
           variant="outline"
           className="h-10 w-fit gap-2 bg-card px-4"
-          onClick={() => player.playOnly(card.ranges, card.label)}
+          onClick={() => player.playOnly(card.ranges, label)}
           aria-pressed={listening}
         >
           <Headphones className="size-4" aria-hidden="true" />

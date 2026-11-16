@@ -1,18 +1,11 @@
-import { Logo } from "@/components/brand/logo";
 import { LoadingAnnouncement, Skeleton } from "@/components/loading/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 
 /** Kerangka halaman rekaman selama data dan ringkasannya dibaca. */
 export default function RekamanLoading() {
   return (
-    <div className="min-h-screen">
+    <>
       <LoadingAnnouncement label="Memuat rekaman" />
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-5 py-3 sm:px-8">
-          <Logo />
-          <Skeleton className="h-10 w-20 rounded-lg" />
-        </div>
-      </header>
       <main className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-5 py-10 sm:px-8 lg:py-12">
         <div className="flex flex-col gap-4">
           <Skeleton className="h-5 w-32" />
@@ -30,6 +23,6 @@ export default function RekamanLoading() {
           ))}
         </div>
       </main>
-    </div>
+    </>
   );
 }

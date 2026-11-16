@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { AppHeader } from "@/components/app/app-header";
 import { LinkPending } from "@/components/nav/link-pending";
 import { StatusBadge } from "@/components/recordings/status-badge";
 import { Button } from "@/components/ui/button";
@@ -19,9 +18,7 @@ export default async function BerandaPage() {
   const firstName = account.profile.name.split(" ")[0];
 
   return (
-    <div className="min-h-screen">
-      <AppHeader name={account.profile.name} email={user.email} current="/beranda" />
-
+    <>
       <main className="mx-auto w-full max-w-5xl px-5 py-10 sm:px-8 lg:py-14">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -106,6 +103,6 @@ export default async function BerandaPage() {
           </ul>
         </section>
       </main>
-    </div>
+    </>
   );
 }
