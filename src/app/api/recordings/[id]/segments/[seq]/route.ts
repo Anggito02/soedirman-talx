@@ -34,7 +34,8 @@ export async function PATCH(request: Request, { params }: Context) {
       .update(transcriptSegments)
       .set({ editedText: text === segment.text ? null : text, isUncertain: false })
       .where(and(eq(transcriptSegments.recordingId, id), eq(transcriptSegments.seq, seq)));
-    const learned = learnFromCorrection(shown, text);
+    // Mengembalikan teks ke aslinya adalah pembatalan, bukan koreksi baru: tidak ada yang dipelajari.
+    const learned = text === segment.text ? [] : learnFromCorrection(shown, text);
     if (learned.length > 0) {
       const [main] = await tx
         .select({ id: brains.id })

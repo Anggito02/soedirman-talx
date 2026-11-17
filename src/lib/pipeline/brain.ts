@@ -53,7 +53,7 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
         await logUsage(db, ownerId, { recordingId: null, stage: "brain", model: result.model, usage: result.usage });
         const layers = cleanBrainSummary(result.data, source.recordings.length);
         if (layers.poinKunci.length === 0 && layers.tema.length === 0) {
-          throw new Error("Hasil summary brain tidak merujuk rekaman mana pun.");
+          throw new UserFacingError("Hasil summary brain tidak merujuk rekaman mana pun. Coba lagi.");
         }
         await saveBrainSummary(db, ownerId, brainId, {
           layers,

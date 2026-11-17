@@ -1,7 +1,7 @@
 "use client";
 
 import { Pencil } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 
@@ -23,6 +23,14 @@ export function SegmentText({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [learned, setLearned] = useState(0);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+
+  // Form koreksi dibongkar saat selesai; kembalikan fokus ke tombol Koreksi supaya pengguna keyboard tidak kehilangan posisi.
+  useEffect(() => {
+    if (wasEditing.current && !editing) editButton.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -44,7 +52,7 @@ export function SegmentText({
       setError(body?.error ?? "Koreksi tidak bisa disimpan. Coba lagi.");
       return;
     }
-    const body = (await response.json()) as { learned?: number };
+    const body = (await response.json().catch(() => ({}))) as { learned?: number };
     setShown(next);
     setUncertain(false);
     setLearned(body.learned ?? 0);
@@ -94,6 +102,7 @@ export function SegmentText({
         {shown}
       </span>{" "}
       <button
+        ref={editButton}
         type="button"
         onClick={() => setEditing(true)}
         className="inline-flex items-center gap-1 align-middle text-sm text-muted-foreground hover:text-nila-pekat focus-visible:text-nila-pekat"

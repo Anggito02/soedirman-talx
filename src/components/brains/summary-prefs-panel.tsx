@@ -43,7 +43,7 @@ export function SummaryPrefsPanel({ brainId, prefs }: { brainId: string; prefs: 
           yang disusun sesudah ini; yang sudah ada tidak berubah.
         </p>
       </div>
-      <form onSubmit={save} className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
+      <form onSubmit={save} onChange={() => setSaved(false)} className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-semibold text-nila-pekat">Tingkat detail</legend>
           {DETAIL_LEVELS.map((level: DetailLevel) => (

@@ -1,7 +1,7 @@
 "use client";
 
 import { ThumbsDown, ThumbsUp } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { FeedbackInfo } from "@/lib/feedback/queries";
@@ -15,6 +15,13 @@ export function SummaryFeedback({ endpoint, initial }: { endpoint: string; initi
   const [choosing, setChoosing] = useState<1 | -1 | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const badButton = useRef<HTMLButtonElement>(null);
+  const wasChoosing = useRef(false);
+
+  useEffect(() => {
+    if (wasChoosing.current && choosing === null) badButton.current?.focus();
+    wasChoosing.current = choosing !== null;
+  }, [choosing]);
 
   async function send(rating: 1 | -1, note: string) {
     setError(null);
@@ -57,6 +64,7 @@ export function SummaryFeedback({ endpoint, initial }: { endpoint: string; initi
             Berguna
           </Button>
           <Button
+            ref={badButton}
             type="button"
             variant={saved?.rating === -1 || choosing === -1 ? "default" : "outline"}
             className="h-9 gap-2 px-3"

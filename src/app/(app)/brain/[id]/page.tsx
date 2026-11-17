@@ -63,7 +63,7 @@ export default async function BrainPage({ params }: { params: Promise<{ id: stri
 
       {summary?.layers && <BrainSummaryView layers={summary.layers} recordings={sources} />}
       {summary?.layers && summary.status === "done" && (
-        <SummaryFeedback endpoint={`/api/brains/${brain.id}/feedback`} initial={ownFeedback} />
+        <SummaryFeedback key={summary.updatedAt} endpoint={`/api/brains/${brain.id}/feedback`} initial={ownFeedback} />
       )}
 
       {main && prefs && <SummaryPrefsPanel brainId={brain.id} prefs={prefs} />}

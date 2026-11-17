@@ -12,9 +12,14 @@ export const MAX_GLOSSARY_HINTS = 60;
 export async function upsertLearnedTerms(tx: UserTransaction, brainId: string, learned: LearnedTerm[]): Promise<void> {
   for (const { term, alias } of learned) {
     await tx.execute(sql`
-      insert into glossary_terms (brain_id, term, aliases) values (${brainId}, ${term}, ${`{${JSON.stringify(alias)}}`}::text[])
+      insert into glossary_terms (brain_id, term, aliases) values (${brainId}, ${term}, array[${alias}]::text[])
       on conflict (brain_id, lower(term)) do update
-        set aliases = (select (array(select distinct unnest(glossary_terms.aliases || excluded.aliases)))[1:10]),
+        set aliases = (
+          select coalesce(array_agg(a order by o), '{}'::text[]) from (
+            select a, min(ord) as o from unnest(glossary_terms.aliases || excluded.aliases) with ordinality as t(a, ord)
+            group by a order by min(ord) limit 10
+          ) x
+        ),
             updated_at = now()`);
   }
 }

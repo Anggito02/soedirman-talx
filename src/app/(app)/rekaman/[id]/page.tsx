@@ -227,7 +227,7 @@ export default async function RekamanPage({ params }: Props) {
                   ` Pemeriksaan otomatis mencatat ${summary.quality.masalah.length} hal yang mungkin kurang tepat; cocokkan dengan rekamannya.`}
               </p>
               <Summary layers={nameLayers(summary.layers, names)} timeOf={timeOf} />
-              <SummaryFeedback endpoint={`/api/recordings/${recording.id}/feedback`} initial={ownFeedback} />
+              <SummaryFeedback key={summary.createdAt} endpoint={`/api/recordings/${recording.id}/feedback`} initial={ownFeedback} />
             </>
           )}
 
@@ -263,7 +263,7 @@ export default async function RekamanPage({ params }: Props) {
                       )}
                       <span className="flex gap-3 text-[15px] leading-relaxed">
                       <TimeButton ms={s.startMs} className="mt-0.5 h-fit shrink-0" />
-                      <SegmentText recordingId={recording.id} seq={s.seq} text={s.text} isUncertain={s.isUncertain} />
+                      <SegmentText key={`${s.seq}:${s.text}:${s.isUncertain}`} recordingId={recording.id} seq={s.seq} text={s.text} isUncertain={s.isUncertain} />
                       </span>
                     </li>
                   ))}

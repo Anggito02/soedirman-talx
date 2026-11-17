@@ -1,5 +1,5 @@
 import { neon } from "@neondatabase/serverless";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ensureAccount } from "@/lib/account/bootstrap";
 import { withUser } from "@/lib/db/client";
@@ -85,8 +85,26 @@ describe.skipIf(!url)("Kamus istilah", () => {
     expect(byTerm.get("Soedirman-Talx")).toEqual(["Sudirman Talk", "Sudirman Tok"]);
   });
 
+  it("batas 10 ejaan lain mempertahankan yang lama dan mengabaikan yang baru", async () => {
+    const learned = Array.from({ length: 12 }, (_, i) => ({ term: "Banyak", alias: `salah${String(i + 1).padStart(2, "0")}` }));
+    await withUser(url, sari.id, (tx) => upsertLearnedTerms(tx, sariMain, learned));
+    const [row] = await withUser(url, sari.id, (tx) =>
+      tx.select().from(glossaryTerms).where(and(eq(glossaryTerms.brainId, sariMain), eq(glossaryTerms.term, "Banyak"))),
+    );
+    expect(row.aliases).toHaveLength(10);
+    expect(row.aliases.slice().sort()).toEqual(Array.from({ length: 10 }, (_, i) => `salah${String(i + 1).padStart(2, "0")}`));
+  });
+
+  it("alias dengan tanda kutip dan garis miring tersimpan apa adanya", async () => {
+    await withUser(url, sari.id, (tx) => upsertLearnedTerms(tx, sariMain, [{ term: "Aneh", alias: 'ia "bilang" a\b' }]));
+    const [row] = await withUser(url, sari.id, (tx) =>
+      tx.select().from(glossaryTerms).where(and(eq(glossaryTerms.brainId, sariMain), eq(glossaryTerms.term, "Aneh"))),
+    );
+    expect(row.aliases).toEqual(['ia "bilang" a\b']);
+  });
+
   it("petunjuk transkripsi memuat istilah brain yang memuat rekaman, bukan milik orang lain", async () => {
     const hints = await withUser(url, sari.id, (tx) => glossaryHints(tx, recordingId));
-    expect(hints.sort()).toEqual(["Hafizh", "Soedirman-Talx"]);
+    expect(hints.sort()).toEqual(["Aneh", "Banyak", "Hafizh", "Soedirman-Talx"]);
   });
 });

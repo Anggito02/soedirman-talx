@@ -2,7 +2,7 @@
 
 import { Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,7 +17,8 @@ export function GlossaryPanel({ brainId, terms }: { brainId: string; terms: Glos
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [removing, setRemoving] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<ReadonlySet<string>>(() => new Set());
+  const heading = useRef<HTMLHeadingElement>(null);
 
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -46,20 +47,26 @@ export function GlossaryPanel({ brainId, terms }: { brainId: string; terms: Glos
 
   async function remove(term: GlossaryItem) {
     setError(null);
-    setRemoving(term.id);
+    setRemoving((current) => new Set(current).add(term.id));
     const response = await fetch(`/api/brains/${brainId}/glossary/${term.id}`, { method: "DELETE" }).catch(() => null);
-    setRemoving(null);
+    setRemoving((current) => {
+      const next = new Set(current);
+      next.delete(term.id);
+      return next;
+    });
     if (!response?.ok) {
       setError(`Istilah "${term.term}" gagal dihapus. Coba lagi.`);
       return;
     }
     router.refresh();
+    // Baris yang dihapus ikut hilang bersama fokusnya; pindahkan ke judul bagian.
+    heading.current?.focus();
   }
 
   return (
     <section aria-labelledby="kamus-istilah" className="flex flex-col gap-4">
       <div>
-        <h2 id="kamus-istilah" className="text-xl font-bold text-nila-pekat">
+        <h2 id="kamus-istilah" ref={heading} tabIndex={-1} className="text-xl font-bold text-nila-pekat outline-none">
           Kamus istilah
         </h2>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
@@ -83,10 +90,10 @@ export function GlossaryPanel({ brainId, terms }: { brainId: string; terms: Glos
                 variant="ghost"
                 className="size-9 shrink-0 p-0"
                 onClick={() => void remove(t)}
-                disabled={removing === t.id}
+                disabled={removing.has(t.id)}
                 aria-label={`Hapus istilah ${t.term}`}
               >
-                {removing === t.id ? <Spinner /> : <X className="size-4" aria-hidden="true" />}
+                {removing.has(t.id) ? <Spinner /> : <X className="size-4" aria-hidden="true" />}
               </Button>
             </li>
           ))}
