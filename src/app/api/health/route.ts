@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     } catch (cause) {
       auth = `${(cause as Error).name}: ${(cause as Error).message}`.slice(0, 300);
     }
-    let direct = "";
+    let direct: string;
     try {
       const base = process.env.NEON_AUTH_BASE_URL ?? "";
       const r = await fetch(`${base.replace(/\/$/, "")}/get-session`, { headers: { origin: new URL(request.url).origin } });
