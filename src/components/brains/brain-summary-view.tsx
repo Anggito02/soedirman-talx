@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ConceptMap } from "@/components/recordings/concept-map";
+import type { BrainGraph } from "@/lib/concepts/queries";
 import type { BrainSummary } from "@/lib/pipeline/schemas";
 
 const KIND_LABEL = { keputusan: "Keputusan", tugas: "Tugas", pertanyaan: "Pertanyaan yang masih terbuka" } as const;
@@ -41,10 +42,14 @@ function Section({ id, title, children }: { id: string; title: string; children:
 export function BrainSummaryView({
   layers,
   recordings,
+  graph,
 }: {
   layers: BrainSummary;
   recordings: Array<{ id: string; title: string }>;
+  /** Peta dari konsep gabungan (tahap 5); bila belum ada, peta buatan AI dipakai. */
+  graph?: BrainGraph | null;
 }) {
+  const peta = graph?.peta ?? layers.peta;
   const kinds = (["keputusan", "tugas", "pertanyaan"] as const).filter((k) => layers.tindakLanjut.some((t) => t.jenis === k));
   return (
     <div className="flex flex-col gap-10">
@@ -79,9 +84,16 @@ export function BrainSummaryView({
         </Section>
       )}
 
-      {layers.peta.konsep.length > 0 && (
+      {peta.konsep.length > 0 && (
         <Section id="peta-brain" title="Peta pengetahuan">
-          <ConceptMap peta={layers.peta} />
+          {graph && (
+            <p className="-mt-2 text-sm text-muted-foreground">
+              Konsep yang sama dari rekaman berbeda sudah disatukan.
+              {graph.totalConcepts > graph.peta.konsep.length &&
+                ` Menampilkan ${graph.peta.konsep.length} dari ${graph.totalConcepts} konsep yang paling sering disebut.`}
+            </p>
+          )}
+          <ConceptMap peta={peta} />
         </Section>
       )}
 

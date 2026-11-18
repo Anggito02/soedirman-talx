@@ -1,10 +1,11 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep, type WorkflowStepConfig } from "cloudflare:workers";
 import { NonRetryableError } from "cloudflare:workflows";
-import { AiProviderError, WorkersAiJsonGenerator, type AiRunner } from "@/lib/ai/workers-ai";
+import { AiProviderError, WorkersAiEmbedder, WorkersAiJsonGenerator, type AiRunner } from "@/lib/ai/workers-ai";
+import { mergeBrainConcepts } from "@/lib/concepts/store";
 import { loadBrainSource, saveBrainSummary, updateBrainSummary } from "./brain-store";
 import { cleanBrainSummary } from "./postprocess";
-import { brainSummaryPrompt } from "./prompts";
-import { brainSummarySchema } from "./schemas";
+import { brainSummaryPrompt, conceptMatchPrompt } from "./prompts";
+import { brainSummarySchema, conceptMatchSchema } from "./schemas";
 import { logUsage } from "./store";
 
 export interface BrainParams {
@@ -30,6 +31,38 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
     const { brainId, ownerId } = event.payload;
     const db = this.env.DATABASE_URL;
     const ai = this.env.AI as unknown as AiRunner;
+    // Tahap 5: konsep dari peta tiap rekaman disatukan lebih dulu, supaya peta gabungan sudah siap saat summary
+    // ditandai selesai. Kegagalannya tidak menggagalkan summary; halaman memakai peta buatan AI sebagai cadangan.
+    try {
+      await step.do("gabung-konsep", AI_STEP, async () => {
+        const source = await loadBrainSource(db, ownerId, brainId);
+        if (!source || source.recordings.length === 0) return { concepts: 0 };
+        const generator = new WorkersAiJsonGenerator(ai);
+        const result = await mergeBrainConcepts(
+          db,
+          ownerId,
+          brainId,
+          source.recordings.map((r) => ({ recordingId: r.id, konsep: r.layers.peta.konsep, hubungan: r.layers.peta.hubungan })),
+          {
+            embed: (texts) => new WorkersAiEmbedder(ai).embed(texts),
+            confirm: async (pairs) => {
+              const answer = await generator.generate({
+                ...conceptMatchPrompt({ brain: source.name, pairs }),
+                schema: conceptMatchSchema,
+                maxTokens: 500,
+              });
+              await logUsage(db, ownerId, { recordingId: null, stage: "gabung-konsep", model: answer.model, usage: answer.usage });
+              const same = new Set(answer.data.sama);
+              return pairs.map((_, i) => same.has(i + 1));
+            },
+          },
+        );
+        return result;
+      });
+    } catch {
+      // Dicatat di riwayat Workflow; summary tetap disusun.
+    }
+
     try {
       await step.do("susun", AI_STEP, async () => {
         const source = await loadBrainSource(db, ownerId, brainId);

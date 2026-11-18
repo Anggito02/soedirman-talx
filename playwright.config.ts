@@ -6,7 +6,8 @@ import { defineConfig } from "@playwright/test";
  */
 export default defineConfig({
   testDir: "e2e",
-  timeout: 30_000,
+  // Muatan pertama server pengembangan mengompilasi ulang halaman dan bisa lebih dari 30 detik.
+  timeout: 60_000,
   use: { baseURL: "http://localhost:5173", channel: "chrome" },
   webServer: {
     command: "npm run dev",

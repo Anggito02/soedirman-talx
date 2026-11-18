@@ -1,0 +1,116 @@
+/**
+ * Logika murni penggabungan konsep lintas rekaman dalam satu brain (docs/PLAN.md bagian 8 tahap 5).
+ * Akses database ada di ./store.ts; langkah alurnya di src/lib/pipeline/brain.ts.
+ */
+
+/** Kemiripan kosinus minimal untuk langsung disatukan tanpa bertanya ke AI. Perkiraan awal; perlu dikalibrasi. */
+export const MERGE_THRESHOLD = 0.92;
+/** Di antara ambang ini dan `MERGE_THRESHOLD`, AI diminta memastikan apakah dua konsep sama. */
+export const CONFIRM_THRESHOLD = 0.82;
+
+export type MatchDecision = "merge" | "confirm" | "new";
+
+export function decide(similarity: number | null): MatchDecision {
+  if (similarity === null) return "new";
+  if (similarity >= MERGE_THRESHOLD) return "merge";
+  if (similarity >= CONFIRM_THRESHOLD) return "confirm";
+  return "new";
+}
+
+/** Kunci pembanding nama: huruf kecil, spasi dirapikan, tanda baca di tepi dibuang. */
+export function conceptKey(name: string): string {
+  return name
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")
+    .trim();
+}
+
+export interface RecordingMap {
+  recordingId: string;
+  konsep: Array<{ nama: string; definisi: string }>;
+  hubungan: Array<{ dari: string; ke: string; label: string }>;
+}
+
+export interface Candidate {
+  key: string;
+  /** Nama pertama yang muncul, dipakai bila konsep ini menjadi konsep baru. */
+  name: string;
+  definition: string;
+  recordingIds: string[];
+}
+
+/** Label pembicara bukan konsep. */
+const SPEAKER_LABEL = /^pembicara \d+$/;
+
+/** Mengumpulkan konsep dari peta semua rekaman, menyatukan yang namanya sama persis (menurut `conceptKey`). */
+export function collectCandidates(maps: RecordingMap[]): Candidate[] {
+  const byKey = new Map<string, Candidate>();
+  for (const map of maps) {
+    for (const k of map.konsep) {
+      const key = conceptKey(k.nama);
+      if (!key || SPEAKER_LABEL.test(key)) continue;
+      const found = byKey.get(key);
+      if (found) {
+        if (!found.recordingIds.includes(map.recordingId)) found.recordingIds.push(map.recordingId);
+        if (!found.definition && k.definisi) found.definition = k.definisi.trim();
+      } else {
+        byKey.set(key, { key, name: k.nama.trim(), definition: (k.definisi ?? "").trim(), recordingIds: [map.recordingId] });
+      }
+    }
+  }
+  return [...byKey.values()];
+}
+
+export interface MergedRelation {
+  from: string;
+  to: string;
+  label: string;
+  support: number;
+}
+
+/**
+ * Hubungan gabungan: ujung-ujungnya dipetakan ke id konsep lewat `conceptOf` (kunci nama → id). Hubungan ke
+ * konsep yang tidak dikenal atau ke dirinya sendiri dibuang; yang sama (ujung dan label) dihitung sekali per rekaman.
+ */
+export function mergeRelations(maps: RecordingMap[], conceptOf: ReadonlyMap<string, string>): MergedRelation[] {
+  const merged = new Map<string, MergedRelation & { recordings: Set<string> }>();
+  for (const map of maps) {
+    for (const h of map.hubungan) {
+      const from = conceptOf.get(conceptKey(h.dari));
+      const to = conceptOf.get(conceptKey(h.ke));
+      const label = h.label.trim();
+      if (!from || !to || from === to || !label) continue;
+      const key = `${from}|${to}|${label.toLowerCase()}`;
+      const found = merged.get(key);
+      if (found) found.recordings.add(map.recordingId);
+      else merged.set(key, { from, to, label, support: 0, recordings: new Set([map.recordingId]) });
+    }
+  }
+  return [...merged.values()].map(({ recordings, ...r }) => ({ ...r, support: recordings.size }));
+}
+
+/** Teks yang diberi embedding: nama dan definisi, supaya konsep dengan nama mirip tetapi arti berbeda terpisah. */
+export function embeddingText(c: { name: string; definition: string }): string {
+  return c.definition ? `${c.name}: ${c.definition}` : c.name;
+}
+
+/** Kemiripan kosinus dua vektor; 0 bila salah satunya nol atau panjangnya berbeda. */
+export function cosine(a: number[], b: number[]): number {
+  if (a.length !== b.length) return 0;
+  let dot = 0;
+  let na = 0;
+  let nb = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    na += a[i] * a[i];
+    nb += b[i] * b[i];
+  }
+  return na === 0 || nb === 0 ? 0 : dot / Math.sqrt(na * nb);
+}
+
+/** Format vektor untuk parameter pgvector. */
+export function toVectorLiteral(values: number[]): string {
+  return `[${values.join(",")}]`;
+}

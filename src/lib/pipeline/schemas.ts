@@ -196,3 +196,6 @@ export const BRAIN_SUMMARY_EXAMPLE = {
   tindakLanjut: [{ jenis: "keputusan", teks: "Gotong royong tiap Minggu mulai tanggal 9.", rekaman: [2] }],
   konteks: "Brain tentang perbaikan jalan dusun: dana desa 95 juta, kebutuhan 180 juta, pengecoran bertahap dimulai dari 150 meter terparah.",
 };
+
+/** Balasan konfirmasi penyatuan konsep: nomor pasangan (mulai 1) yang dianggap sama. */
+export const conceptMatchSchema = z.object({ sama: z.array(z.coerce.number().int()).default([]) });

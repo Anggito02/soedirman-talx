@@ -426,6 +426,19 @@ supaya perubahan instruksi bisa dibandingkan. Penilaian belum dipakai otomatis u
 manual saat meninjau set uji. `PROMPT_VERSION` naik ke 2026-11-16.2. Belum: profil pengetahuan Main Brain,
 penggabungan konsep dengan embedding (tahap 5), summary tiap rekaman per brain (tahap 6 per brain), tahap koreksi AI.
 
+**Potongan kelima (18 November 2026): penggabungan konsep per brain (tahap 5).** Saat "Susun ringkasan brain"
+ditekan, langkah `gabung-konsep` di `BrainPipeline` menyatukan konsep dari peta tiap rekaman anggota ke tabel
+`concepts` (dengan embedding `@cf/baai/bge-m3`, 1024 dimensi, pgvector), `concept_recordings` (konsep muncul di
+rekaman mana), dan `relations`. Urutannya: nama atau ejaan lain yang sama persis (tanpa beda huruf besar) langsung
+disatukan; sisanya diberi embedding dan dicocokkan ke konsep terdekat di brain itu: kemiripan kosinus minimal 0,92
+disatukan, 0,82 sampai 0,92 dikonfirmasi AI dalam satu panggilan, di bawahnya menjadi konsep baru. Ambang ini
+perkiraan awal dan perlu dikalibrasi dengan data nyata. Embedding hanya dihitung untuk konsep yang belum dikenal,
+jadi menambah rekaman keenam hanya memproses konsep barunya (tanpa memproses ulang audio). Keterkaitan konsep ke
+rekaman dan hubungan dibangun ulang setiap kali, dan konsep yang tidak lagi muncul di rekaman mana pun dihapus.
+Peta di halaman brain kini digambar dari tabel ini (paling banyak 15 konsep, diurutkan menurut jumlah rekaman dan
+hubungan), bukan dari peta buatan AI; bila belum ada, peta AI tetap dipakai. Kegagalan langkah ini tidak
+menggagalkan summary brain. `relations` belum mencatat bukti per segmen (`evidence` menyusul).
+
 **Keputusan potongan kedua (16 November 2026):** summary tingkat brain disusun dari summary Main Brain tiap
 rekaman anggota, bukan dari ekstraksi mentah, dan dijalankan saat tombol ditekan (bukan otomatis tiap rekaman
 dimasukkan, supaya biaya terkendali). Disimpan di tabel `brain_summaries` (satu baris per brain: status, lima lapis

@@ -15,6 +15,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  vector,
 } from "drizzle-orm/pg-core";
 
 /**
@@ -516,6 +517,92 @@ export const feedback = pgTable(
       withCheck: sql`owner_id = ${currentUser}
         and (recording_id is null or exists (select 1 from recordings r where r.id = recording_id and r.owner_id = ${currentUser}))
         and (brain_id is null or exists (select 1 from brains b where b.id = brain_id and b.owner_id = ${currentUser}))`,
+    }),
+  ],
+).enableRLS();
+
+// ─── Fase 2: penggabungan konsep per brain (tahap 5) ─────────────────────────
+
+/** Dimensi embedding `@cf/baai/bge-m3`. */
+export const EMBEDDING_DIMENSIONS = 1024;
+
+const ownsBrain = sql`exists (select 1 from brains b where b.id = brain_id and b.owner_id = ${currentUser})`;
+
+/** Konsep gabungan sebuah brain: satu baris untuk tiap gagasan, walau disebut dengan nama berbeda di rekaman. */
+export const concepts = pgTable(
+  "concepts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brainId: uuid("brain_id")
+      .notNull()
+      .references(() => brains.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    definition: text("definition").notNull().default(""),
+    /** Nama lain yang disatukan ke konsep ini. */
+    aliases: text("aliases").array().notNull().default(sql`'{}'::text[]`),
+    embedding: vector("embedding", { dimensions: EMBEDDING_DIMENSIONS }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("concepts_brain_name_idx").on(t.brainId, sql`lower(${t.name})`),
+    index("concepts_embedding_idx").using("hnsw", t.embedding.op("vector_cosine_ops")),
+    pgPolicy("concepts_owner", { for: "all", using: ownsBrain, withCheck: ownsBrain }),
+  ],
+).enableRLS();
+
+/** Rekaman mana yang menyebut sebuah konsep (bukti tingkat rekaman). */
+export const conceptRecordings = pgTable(
+  "concept_recordings",
+  {
+    conceptId: uuid("concept_id")
+      .notNull()
+      .references(() => concepts.id, { onDelete: "cascade" }),
+    recordingId: uuid("recording_id")
+      .notNull()
+      .references(() => recordings.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.conceptId, t.recordingId] }),
+    index("concept_recordings_recording_idx").on(t.recordingId),
+    pgPolicy("concept_recordings_owner", {
+      for: "all",
+      using: sql`exists (select 1 from concepts c join brains b on b.id = c.brain_id
+                         where c.id = concept_id and b.owner_id = ${currentUser})`,
+      withCheck: sql`exists (select 1 from concepts c join brains b on b.id = c.brain_id
+                             where c.id = concept_id and b.owner_id = ${currentUser})
+                     and ${ownsRecording(t.recordingId)}`,
+    }),
+  ],
+).enableRLS();
+
+/** Hubungan antarkonsep gabungan sebuah brain, dibangun ulang dari peta tiap rekaman. */
+export const relations = pgTable(
+  "relations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brainId: uuid("brain_id")
+      .notNull()
+      .references(() => brains.id, { onDelete: "cascade" }),
+    fromConcept: uuid("from_concept")
+      .notNull()
+      .references(() => concepts.id, { onDelete: "cascade" }),
+    toConcept: uuid("to_concept")
+      .notNull()
+      .references(() => concepts.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    /** Jumlah rekaman yang menyebut hubungan ini. */
+    support: integer("support").notNull().default(1),
+  },
+  (t) => [
+    uniqueIndex("relations_unique_idx").on(t.brainId, t.fromConcept, t.toConcept, sql`lower(${t.label})`),
+    index("relations_brain_idx").on(t.brainId),
+    // Kedua ujung harus konsep di brain yang sama (dan, lewat RLS konsep, milik pengguna yang sama).
+    pgPolicy("relations_owner", {
+      for: "all",
+      using: ownsBrain,
+      withCheck: sql`${ownsBrain}
+        and exists (select 1 from concepts c where c.id = from_concept and c.brain_id = relations.brain_id)
+        and exists (select 1 from concepts c where c.id = to_concept and c.brain_id = relations.brain_id)`,
     }),
   ],
 ).enableRLS();

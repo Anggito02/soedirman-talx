@@ -9,6 +9,7 @@ import { SummaryPrefsPanel } from "@/components/brains/summary-prefs-panel";
 import { getBrainFeedback } from "@/lib/feedback/queries";
 import { GlossaryPanel } from "@/components/brains/glossary-panel";
 import { listGlossary } from "@/lib/glossary/queries";
+import { getBrainGraph } from "@/lib/concepts/queries";
 import { BrainSummaryPanel } from "@/components/brains/brain-summary-panel";
 import { BrainSummaryView } from "@/components/brains/brain-summary-view";
 import { getBrain, getBrainSummary, getSummaryPrefs } from "@/lib/brains/queries";
@@ -22,12 +23,13 @@ export default async function BrainPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const { user, databaseUrl } = await requirePageUser();
-  const [brain, summary, glossary, ownFeedback, prefs] = await Promise.all([
+  const [brain, summary, glossary, ownFeedback, prefs, graph] = await Promise.all([
     getBrain(databaseUrl, user.id, id),
     getBrainSummary(databaseUrl, user.id, id),
     listGlossary(databaseUrl, user.id, id),
     getBrainFeedback(databaseUrl, user.id, id),
     getSummaryPrefs(databaseUrl, user.id, id),
+    getBrainGraph(databaseUrl, user.id, id),
   ]);
   if (!brain) notFound();
   const main = brain.type === "main";
@@ -61,7 +63,7 @@ export default async function BrainPage({ params }: { params: Promise<{ id: stri
 
       <BrainSummaryPanel brainId={brain.id} summary={summary} readyCount={readyCount} />
 
-      {summary?.layers && <BrainSummaryView layers={summary.layers} recordings={sources} />}
+      {summary?.layers && <BrainSummaryView layers={summary.layers} recordings={sources} graph={graph} />}
       {summary?.layers && summary.status === "done" && (
         <SummaryFeedback key={summary.updatedAt} endpoint={`/api/brains/${brain.id}/feedback`} initial={ownFeedback} />
       )}
