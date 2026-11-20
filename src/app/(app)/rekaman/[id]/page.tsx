@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { LinkPending } from "@/components/nav/link-pending";
 import { ConceptMap } from "@/components/recordings/concept-map";
+import { FollowUpHeading } from "@/components/recordings/follow-up-heading";
 import { DeleteRecordingButton } from "@/components/recordings/delete-button";
 import { PlayerProvider, TimeButton } from "@/components/recordings/player";
 import { RecordingBrains } from "@/components/brains/recording-brains";
@@ -37,11 +38,7 @@ function Section({ title, children, id }: { title: string; children: ReactNode; 
   );
 }
 
-const FOLLOW_UP_GROUPS = [
-  { jenis: "keputusan", label: "Keputusan" },
-  { jenis: "tugas", label: "Tugas" },
-  { jenis: "pertanyaan", label: "Belum terjawab" },
-] as const;
+const FOLLOW_UP_GROUPS = [{ jenis: "keputusan" }, { jenis: "tugas" }, { jenis: "pertanyaan" }] as const;
 
 function Summary({ layers, timeOf }: { layers: SummaryLayers; timeOf: (sumber: number[]) => number | null }) {
   const Time = ({ sumber }: { sumber: number[] }) => {
@@ -50,8 +47,11 @@ function Summary({ layers, timeOf }: { layers: SummaryLayers; timeOf: (sumber: n
   };
   return (
     <div className="flex flex-col gap-12">
-      <section aria-label="Inti" className="rounded-2xl bg-nila px-6 py-6 text-white sm:px-8 sm:py-7">
-        <p className="max-w-3xl text-lg leading-relaxed sm:text-xl">{layers.inti}</p>
+      <section aria-labelledby="inti" className="rounded-2xl bg-nila px-6 py-6 text-white sm:px-8 sm:py-7">
+        <h2 id="inti" className="text-sm font-bold text-kunyit">
+          Inti
+        </h2>
+        <p className="mt-2 max-w-3xl text-lg leading-relaxed sm:text-xl">{layers.inti}</p>
       </section>
 
       {layers.poinKunci.length > 0 && (
@@ -75,7 +75,7 @@ function Summary({ layers, timeOf }: { layers: SummaryLayers; timeOf: (sumber: n
               if (items.length === 0) return null;
               return (
                 <div key={group.jenis} className="rounded-xl border border-border bg-card px-5 py-4">
-                  <h3 className="text-sm font-bold text-muted-foreground">{group.label}</h3>
+                  <FollowUpHeading kind={group.jenis} count={items.length} />
                   <ul className="mt-3 flex flex-col gap-3">
                     {items.map((t, i) => (
                       <li key={i} className="flex gap-3 text-[15px] leading-snug">

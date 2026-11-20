@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { BookOpen, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ export function GlossaryPanel({ brainId, terms }: { brainId: string; terms: Glos
   const [pending, setPending] = useState(false);
   const [removing, setRemoving] = useState<ReadonlySet<string>>(() => new Set());
   const heading = useRef<HTMLHeadingElement>(null);
+  const termInput = useRef<HTMLInputElement>(null);
 
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,6 +43,7 @@ export function GlossaryPanel({ brainId, terms }: { brainId: string; terms: Glos
       return;
     }
     form.reset();
+    termInput.current?.focus();
     router.refresh();
   }
 
@@ -67,62 +69,97 @@ export function GlossaryPanel({ brainId, terms }: { brainId: string; terms: Glos
     <section aria-labelledby="kamus-istilah" className="flex flex-col gap-4">
       <div>
         <h2 id="kamus-istilah" ref={heading} tabIndex={-1} className="text-xl font-bold text-nila-pekat outline-none">
-          Kamus istilah
+          Kamus istilah{" "}
+          {terms.length > 0 && <span className="text-base font-semibold text-muted-foreground">({terms.length})</span>}
         </h2>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          Nama dan istilah yang sering salah dengar. Dipakai sebagai petunjuk saat rekaman berikutnya di brain ini
+          Nama dan istilah yang sering salah dengar, dipakai sebagai petunjuk saat rekaman berikutnya di brain ini
           ditranskripsi. Mengoreksi transkrip juga menambah kamus Main Brain secara otomatis.
         </p>
       </div>
 
-      {terms.length > 0 && (
-        <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
-          {terms.map((t) => (
-            <li key={t.id} className="flex items-start justify-between gap-4 px-5 py-3.5">
-              <div className="min-w-0">
-                <p className="font-bold text-nila-pekat">{t.term}</p>
-                {t.aliases.length > 0 && (
-                  <p className="text-sm text-muted-foreground">Sering terdengar: {t.aliases.join(", ")}</p>
-                )}
-                {t.meaning && <p className="mt-0.5 text-sm text-foreground/85">{t.meaning}</p>}
-              </div>
-              <Button
-                variant="ghost"
-                className="size-9 shrink-0 p-0"
-                onClick={() => void remove(t)}
-                disabled={removing.has(t.id)}
-                aria-label={`Hapus istilah ${t.term}`}
-              >
-                {removing.has(t.id) ? <Spinner /> : <X className="size-4" aria-hidden="true" />}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="overflow-hidden rounded-2xl border border-border bg-card">
+        <form onSubmit={add} className="flex flex-col gap-4 px-5 py-5 sm:px-6">
+          <p className="font-bold text-nila-pekat">Tambah istilah</p>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="glossary-term">Ejaan yang benar</Label>
+              <Input ref={termInput} className="h-10" id="glossary-term" name="term" required maxLength={80} placeholder="Soedirman-Talx" />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="glossary-aliases">Sering terdengar sebagai</Label>
+              <Input
+                className="h-10"
+                id="glossary-aliases"
+                name="aliases"
+                aria-describedby="glossary-aliases-hint"
+                placeholder="Sudirman Talk, Sudirman Tok"
+              />
+              <p id="glossary-aliases-hint" className="text-xs text-muted-foreground">
+                Pisahkan dengan koma. Boleh kosong.
+              </p>
+            </div>
+            <div className="flex flex-col gap-1.5 md:col-span-2">
+              <Label htmlFor="glossary-meaning">Arti</Label>
+              <Input className="h-10" id="glossary-meaning" name="meaning" maxLength={200} aria-describedby="glossary-meaning-hint" />
+              <p id="glossary-meaning-hint" className="text-xs text-muted-foreground">
+                Penjelasan singkat untuk dibaca sendiri. Boleh kosong.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
+            {error && (
+              <p role="alert" className="text-sm text-destructive sm:mr-auto">
+                {error}
+              </p>
+            )}
+            <Button type="submit" className="h-10 w-fit gap-2 px-5" disabled={pending}>
+              {pending ? <Spinner /> : <Plus className="size-4" aria-hidden="true" />}
+              Tambah ke kamus
+            </Button>
+          </div>
+        </form>
 
-      <form onSubmit={add} className="grid gap-3 rounded-2xl border border-border bg-card p-5 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="glossary-term">Istilah</Label>
-          <Input id="glossary-term" name="term" required maxLength={80} placeholder="Soedirman-Talx" />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="glossary-aliases">Sering terdengar sebagai (pisahkan dengan koma)</Label>
-          <Input id="glossary-aliases" name="aliases" placeholder="Sudirman Talk, Sudirman Tok" />
-        </div>
-        <Button type="submit" className="h-10 gap-2 px-4" disabled={pending}>
-          {pending ? <Spinner /> : <Plus className="size-4" aria-hidden="true" />}
-          Tambah
-        </Button>
-        <div className="flex flex-col gap-1.5 sm:col-span-3">
-          <Label htmlFor="glossary-meaning">Arti (boleh kosong)</Label>
-          <Input id="glossary-meaning" name="meaning" maxLength={200} />
-        </div>
-      </form>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+        {terms.length === 0 ? (
+          <div className="flex items-center gap-3 border-t border-border bg-background/60 px-5 py-5 text-sm text-muted-foreground sm:px-6">
+            <BookOpen className="size-5 shrink-0 text-nila/60" aria-hidden="true" />
+            Belum ada istilah. Tambahkan nama orang, tempat, atau singkatan yang sering muncul di rekaman.
+          </div>
+        ) : (
+          <ul className="grid gap-2.5 border-t border-border bg-background/60 p-4 sm:grid-cols-2 sm:p-5">
+            {terms.map((t) => (
+              <li
+                key={t.id}
+                className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3"
+              >
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <p className="font-bold break-words text-nila-pekat">{t.term}</p>
+                  {t.aliases.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                      <span>Terdengar:</span>
+                      {t.aliases.map((alias) => (
+                        <span key={alias} className="rounded-md bg-secondary px-1.5 py-0.5 text-secondary-foreground">
+                          {alias}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {t.meaning && <p className="text-sm leading-relaxed text-foreground/80">{t.meaning}</p>}
+                </div>
+                <Button
+                  variant="ghost"
+                  className="size-8 shrink-0 p-0 text-muted-foreground hover:text-destructive"
+                  onClick={() => void remove(t)}
+                  disabled={removing.has(t.id)}
+                  aria-label={`Hapus istilah ${t.term}`}
+                >
+                  {removing.has(t.id) ? <Spinner /> : <X className="size-4" aria-hidden="true" />}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }

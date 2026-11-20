@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { edgePoint, layoutConcepts, type Hubungan, type Konsep } from "./concept-layout";
+import { edgeLabel, edgePoint, layoutConcepts, LABEL_HEIGHT, NODE_HEIGHT, type ConceptGroup, type Hubungan, type Konsep } from "./concept-layout";
 
 const k = (nama: string): Konsep => ({ nama, definisi: `${nama}.` });
 
@@ -73,6 +73,81 @@ describe("tata letak peta konsep", () => {
           expect(apartX || apartY, `${a.nama} dan ${b.nama} bertumpuk`).toBe(true);
         }
       }
+    }
+  });
+
+  /** Tidak ada label hubungan yang menutupi simpul, dan tiap garis cukup panjang untuk labelnya. */
+  function expectReadable(group: ConceptGroup) {
+    const byKey = new Map(group.nodes.map((n) => [n.key, n]));
+    const mids = group.edges.map((e) => {
+      const a = byKey.get(e.from)!;
+      const b = byKey.get(e.to)!;
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w: edgeLabel(e.label).w, label: e.label };
+    });
+    for (const [i, m] of mids.entries()) {
+      for (const o of mids.slice(i + 1)) {
+        const apart = Math.abs(m.x - o.x) >= (m.w + o.w) / 2 || Math.abs(m.y - o.y) >= LABEL_HEIGHT;
+        expect(apart, `label "${m.label}" menindih label "${o.label}"`).toBe(true);
+      }
+    }
+    for (const e of group.edges) {
+      const a = byKey.get(e.from)!;
+      const b = byKey.get(e.to)!;
+      const { w } = edgeLabel(e.label);
+      const mx = (a.x + b.x) / 2;
+      const my = (a.y + b.y) / 2;
+      for (const n of group.nodes) {
+        const apartX = Math.abs(n.x - mx) >= (w + n.w) / 2;
+        const apartY = Math.abs(n.y - my) >= (LABEL_HEIGHT + NODE_HEIGHT) / 2;
+        expect(apartX || apartY, `label "${e.label}" menutupi ${n.nama}`).toBe(true);
+      }
+    }
+  }
+
+  it("label hubungan tidak tertutup simpul pada peta kecil dan peta pusat", () => {
+    const cases: Array<{ konsep: string[]; hubungan: Array<[string, string, string]> }> = [
+      {
+        konsep: ["Kenakalan Santri", "Garam", "Kyai", "Bahar"],
+        hubungan: [
+          ["Kenakalan Santri", "Garam", "menggunakan"],
+          ["Kyai", "Kenakalan Santri", "menghukum"],
+          ["Kyai", "Bahar", "mengingat"],
+        ],
+      },
+      {
+        konsep: ["Pengembangan Talenta", "Mentor", "GE", "KPDP", "Lingkungan Kerja", "Budaya"],
+        hubungan: [
+          ["Pengembangan Talenta", "Mentor", "dibantu"],
+          ["Pengembangan Talenta", "GE", "contoh"],
+          ["GE", "KPDP", "menerapkan"],
+          ["Pengembangan Talenta", "Lingkungan Kerja", "dipengaruhi"],
+          ["Budaya", "Pengembangan Talenta", "mempengaruhi"],
+        ],
+      },
+    ];
+    for (const c of cases) {
+      const { groups } = layoutConcepts(
+        c.konsep.map(k),
+        c.hubungan.map(([dari, ke, label]) => ({ dari, ke, label })),
+      );
+      expect(groups).toHaveLength(1);
+      expectReadable(groups[0]);
+    }
+  });
+
+  it("label tetap terbaca pada bentuk peta yang umum", () => {
+    const names = Array.from({ length: 10 }, (_, i) => `Konsep nomor ${i}`);
+    const shapes: Array<[number, number][]> = [
+      [[0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6], [0, 7], [0, 8], [0, 9]],
+      [[0, 1], [0, 2], [0, 3], [1, 4], [1, 5], [2, 6], [2, 7], [3, 8], [3, 9]],
+      [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9]],
+    ];
+    for (const shape of shapes) {
+      const { groups } = layoutConcepts(
+        names.map(k),
+        shape.map(([a, b]) => ({ dari: names[a], ke: names[b], label: "berhubungan dengan" })),
+      );
+      expectReadable(groups[0]);
     }
   });
 

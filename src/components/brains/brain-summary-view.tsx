@@ -1,15 +1,14 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ConceptMap } from "@/components/recordings/concept-map";
+import { FollowUpHeading } from "@/components/recordings/follow-up-heading";
 import type { BrainGraph } from "@/lib/concepts/queries";
 import type { BrainSummary } from "@/lib/pipeline/schemas";
-
-const KIND_LABEL = { keputusan: "Keputusan", tugas: "Tugas", pertanyaan: "Pertanyaan yang masih terbuka" } as const;
 
 /** Chip rekaman sumber sebuah butir; nomor rujukan (mulai 1) mengikuti urutan `recordings`. */
 function Sources({ refs, recordings }: { refs: number[]; recordings: Array<{ id: string; title: string }> }) {
   return (
-    <span className="inline-flex flex-wrap gap-1.5">
+    <span className="inline-flex shrink-0 flex-wrap gap-1.5">
       {refs.map((n) => {
         const rec = recordings[n - 1];
         return rec ? (
@@ -53,9 +52,12 @@ export function BrainSummaryView({
   const kinds = (["keputusan", "tugas", "pertanyaan"] as const).filter((k) => layers.tindakLanjut.some((t) => t.jenis === k));
   return (
     <div className="flex flex-col gap-10">
-      <Section id="inti-brain" title="Inti">
-        <p className="max-w-3xl text-lg leading-relaxed text-nila-pekat">{layers.inti}</p>
-      </Section>
+      <section aria-labelledby="inti-brain" className="rounded-2xl bg-nila px-6 py-6 text-white sm:px-8 sm:py-7">
+        <h2 id="inti-brain" className="text-sm font-bold text-kunyit">
+          Inti
+        </h2>
+        <p className="mt-2 max-w-3xl text-lg leading-relaxed sm:text-xl">{layers.inti}</p>
+      </section>
 
       {layers.tema.length > 0 && (
         <Section id="tema-brain" title="Tema">
@@ -99,22 +101,23 @@ export function BrainSummaryView({
 
       {kinds.length > 0 && (
         <Section id="tindak-brain" title="Tindak lanjut">
-          <div className="flex flex-col gap-5">
-            {kinds.map((kind) => (
-              <div key={kind}>
-                <h3 className="text-sm font-bold text-muted-foreground">{KIND_LABEL[kind]}</h3>
-                <ul className="mt-2 flex flex-col gap-2">
-                  {layers.tindakLanjut
-                    .filter((t) => t.jenis === kind)
-                    .map((t, i) => (
-                      <li key={i} className="flex flex-col gap-1.5 sm:flex-row sm:gap-3">
+          <div className="flex flex-col gap-4">
+            {kinds.map((kind) => {
+              const items = layers.tindakLanjut.filter((t) => t.jenis === kind);
+              return (
+                <div key={kind} className="rounded-xl border border-border bg-card px-5 py-4">
+                  <FollowUpHeading kind={kind} count={items.length} />
+                  <ul className="mt-3 flex flex-col divide-y divide-border">
+                    {items.map((t, i) => (
+                      <li key={i} className="flex flex-col gap-1.5 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                         <span className="leading-relaxed">{t.teks}</span>
                         <Sources refs={t.rekaman} recordings={recordings} />
                       </li>
                     ))}
-                </ul>
-              </div>
-            ))}
+                  </ul>
+                </div>
+              );
+            })}
           </div>
         </Section>
       )}
