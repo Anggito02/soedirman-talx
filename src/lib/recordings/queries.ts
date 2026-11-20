@@ -244,3 +244,39 @@ export const SESSION_LABEL: Record<RecordingListItem["sessionType"], string> = {
   interview: "Interview",
   other: "Lainnya",
 };
+
+const versionRow = z.object({ layers: z.unknown(), created_at: z.coerce.date() });
+const jobRow = z.object({ status: z.enum(["processing", "done", "failed"]), error: z.string().nullable() });
+
+export interface BrainVersion {
+  /** Summary rekaman versi brain ini, bila sudah disusun. */
+  summary: { layers: SummaryLayers; createdAt: string } | null;
+  job: { status: "processing" | "done" | "failed"; error: string | null } | null;
+}
+
+/** Summary sebuah rekaman versi brain selain Main Brain (tahap 6 per brain), beserta status penyusunannya. */
+export async function getBrainVersion(
+  databaseUrl: string,
+  userId: string,
+  recordingId: string,
+  brainId: string,
+): Promise<BrainVersion> {
+  const [summaryRows, jobRows] = await Promise.all([
+    readAsUser(
+      databaseUrl,
+      userId,
+      (sql) => sql`select layers, created_at from summaries where recording_id = ${recordingId} and brain_id = ${brainId}`,
+    ),
+    readAsUser(
+      databaseUrl,
+      userId,
+      (sql) => sql`select status, error from summary_jobs where recording_id = ${recordingId} and brain_id = ${brainId}`,
+    ),
+  ]);
+  const row = versionRow.safeParse(summaryRows[0]);
+  const layers = row.success ? summarySchema.safeParse(row.data.layers) : null;
+  return {
+    summary: row.success && layers?.success ? { layers: layers.data, createdAt: row.data.created_at.toISOString() } : null,
+    job: jobRow.safeParse(jobRows[0]).data ?? null,
+  };
+}

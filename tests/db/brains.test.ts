@@ -16,7 +16,7 @@ const run = `brn-${Date.now()}`;
 const dewi = { id: `${run}-dewi`, name: "Dewi" };
 const eko = { id: `${run}-eko`, name: "Eko" };
 
-describe.skipIf(!url)("Private Brain", () => {
+describe.skipIf(!url)("Private Brain", { timeout: 60_000 }, () => {
   let dewiMain = "";
   let ekoMain = "";
   let privateId = "";

@@ -14,7 +14,7 @@ import {
  * Instruksi AI alur pemrosesan. Mengubah isi file ini wajib menjalankan set uji (CLAUDE.md,
  * docs/PLAN.md bagian 16) dan menaikkan versinya. Versi disimpan bersama setiap summary.
  */
-export const PROMPT_VERSION = "2026-11-16.2";
+export const PROMPT_VERSION = "2026-11-20.1";
 
 export type SessionType = "learning" | "interview" | "meeting" | "other";
 
@@ -122,10 +122,36 @@ export function prefsBlock(prefs: SummaryPrefs | undefined): string {
   if (!prefs) return "";
   const lines = [DETAIL_HINT[prefs.detail]];
   if (prefs.fokus) lines.push(`Utamakan hal berikut bila ada di bahan: ${JSON.stringify(prefs.fokus)}.`);
+  if (prefs.dikuasai) {
+    lines.push(
+      `Pembaca sudah menguasai hal berikut, jadi istilah dan konsep ini tidak perlu dijelaskan ulang: ${JSON.stringify(prefs.dikuasai)}.`,
+    );
+  }
   const text = lines.filter(Boolean).join("\n");
   return text
     ? `Preferensi pembaca (hanya mengarahkan penekanan; bentuk JSON, nomor sumber, dan aturan lain tetap berlaku):\n${text}\n\n`
     : "";
+}
+
+export interface BrainFocus {
+  name: string;
+  topic: string | null;
+  description: string | null;
+}
+
+/**
+ * Arah penekanan summary versi brain. Nama, topik, dan deskripsi ditulis pengguna, jadi dikutip sebagai data;
+ * isi summary tetap hanya dari bahan rekaman.
+ */
+export function brainFocusBlock(focus: BrainFocus | undefined): string {
+  if (!focus) return "";
+  const parts = [`nama ${JSON.stringify(focus.name)}`];
+  if (focus.topic) parts.push(`topik ${JSON.stringify(focus.topic)}`);
+  if (focus.description) parts.push(`deskripsi ${JSON.stringify(focus.description)}`);
+  return `Summary ini untuk sebuah brain dengan ${parts.join(", ")}. Utamakan dan uraikan lebih rinci bagian rekaman yang
+berkaitan dengan brain ini; bagian lain tetap disebut singkat. Isi tetap hanya dari bahan rekaman.
+
+`;
 }
 
 export function summaryPrompt(input: {
@@ -136,6 +162,8 @@ export function summaryPrompt(input: {
   parts: Array<{ partSeq: number; startMs: number; data: Extraction }>;
   feedback?: QualityReport["masalah"];
   prefs?: SummaryPrefs;
+  /** Summary versi brain tertentu (tahap 6 per brain): penekanan mengikuti topik brain itu. */
+  brainFocus?: BrainFocus;
 }): { system: string; prompt: string } {
   return {
     system: `Kamu menyusun summary ${SESSION_LABEL[input.sessionType]} untuk pembaca yang tidak hadir.
@@ -158,7 +186,7 @@ Susun lima lapis:
 Pastikan setiap bagian bahan terwakili, dan angka penting (jumlah uang, panjang, tanggal) tidak hilang.
 Balas hanya dengan satu objek JSON, tanpa teks lain, dengan bentuk persis seperti contoh ini (isinya hanya contoh):
 ${JSON.stringify(SUMMARY_EXAMPLE)}`,
-    prompt: `${prefsBlock(input.prefs)}${contextBlock(input.context)}Judul rekaman: ${input.title}
+    prompt: `${prefsBlock(input.prefs)}${brainFocusBlock(input.brainFocus)}${contextBlock(input.context)}Judul rekaman: ${input.title}
 Durasi: ${input.durationText}
 
 Hasil ekstraksi per bagian:

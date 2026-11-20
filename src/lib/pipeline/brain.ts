@@ -3,14 +3,18 @@ import { NonRetryableError } from "cloudflare:workflows";
 import { AiProviderError, WorkersAiEmbedder, WorkersAiJsonGenerator, type AiRunner } from "@/lib/ai/workers-ai";
 import { mergeBrainConcepts } from "@/lib/concepts/store";
 import { loadBrainSource, saveBrainSummary, updateBrainSummary } from "./brain-store";
-import { cleanBrainSummary } from "./postprocess";
-import { brainSummaryPrompt, conceptMatchPrompt } from "./prompts";
-import { brainSummarySchema, conceptMatchSchema } from "./schemas";
-import { logUsage } from "./store";
+import { formatTime } from "./parts";
+import { cleanBrainSummary, cleanSummary } from "./postprocess";
+import { loadBrainFocus, updateSummaryJob } from "./brain-recording";
+import { brainSummaryPrompt, conceptMatchPrompt, summaryPrompt } from "./prompts";
+import { brainSummarySchema, conceptMatchSchema, summarySchema } from "./schemas";
+import { loadExtractions, loadJob, loadSegments, logUsage, saveSummary, seqSet } from "./store";
 
 export interface BrainParams {
   brainId: string;
   ownerId: string;
+  /** Bila diisi: menyusun summary rekaman ini versi brain tersebut (tahap 6 per brain), bukan summary brain. */
+  recordingId?: string;
 }
 
 const AI_STEP: WorkflowStepConfig = {
@@ -28,9 +32,10 @@ class UserFacingError extends NonRetryableError {}
  */
 export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
   async run(event: WorkflowEvent<BrainParams>, step: WorkflowStep) {
-    const { brainId, ownerId } = event.payload;
+    const { brainId, ownerId, recordingId } = event.payload;
     const db = this.env.DATABASE_URL;
     const ai = this.env.AI as unknown as AiRunner;
+    if (recordingId) return this.adaptRecording(step, db, ai, ownerId, brainId, recordingId);
     // Tahap 5: konsep dari peta tiap rekaman disatukan lebih dulu, supaya peta gabungan sudah siap saat summary
     // ditandai selesai. Kegagalannya tidak menggagalkan summary; halaman memakai peta buatan AI sebagai cadangan.
     try {
@@ -99,6 +104,53 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
       const message =
         cause instanceof UserFacingError ? cause.message : "Summary brain gagal disusun. Coba lagi beberapa saat lagi.";
       await step.do("tandai-gagal", DB_STEP, () => updateBrainSummary(db, ownerId, brainId, { status: "failed", error: message }));
+      throw cause;
+    }
+  }
+
+  /**
+   * Summary satu rekaman versi brain tertentu (tahap 6 per brain): disusun dari ekstraksi yang sudah ada, tanpa
+   * memproses ulang audio, dengan penekanan sesuai topik brain dan preferensi pemilik. Tahap 7 tidak dijalankan.
+   */
+  private async adaptRecording(step: WorkflowStep, db: string, ai: AiRunner, ownerId: string, brainId: string, recordingId: string) {
+    try {
+      await step.do("sesuaikan", AI_STEP, async () => {
+        const [focus, job, extracted, segments] = await Promise.all([
+          loadBrainFocus(db, ownerId, brainId, recordingId),
+          loadJob(db, ownerId, recordingId),
+          loadExtractions(db, ownerId, recordingId),
+          loadSegments(db, ownerId, recordingId),
+        ]);
+        if (!focus) throw new UserFacingError("Rekaman ini tidak ada di brain tersebut.");
+        if (extracted.length === 0) throw new UserFacingError("Rekaman ini belum selesai diproses.");
+        const result = await new WorkersAiJsonGenerator(ai)
+          .generate({
+            ...summaryPrompt({
+              sessionType: job.sessionType,
+              title: job.title,
+              durationText: formatTime(segments[segments.length - 1]?.endMs ?? 0),
+              context: { summary: job.brainSummary },
+              parts: extracted,
+              prefs: job.prefs,
+              brainFocus: focus,
+            }),
+            schema: summarySchema,
+            maxTokens: 6000,
+          })
+          .catch((cause: unknown) => {
+            if (cause instanceof AiProviderError && !cause.retryable) {
+              throw new UserFacingError("Model menyusun summary dalam bentuk yang tidak dikenali. Coba lagi.");
+            }
+            throw cause;
+          });
+        await logUsage(db, ownerId, { recordingId, stage: "summary-brain", model: result.model, usage: result.usage });
+        const cleaned = cleanSummary(result.data, seqSet(segments));
+        await saveSummary(db, ownerId, { recordingId, brainId, layers: cleaned.layers, quality: null, model: result.model });
+        await updateSummaryJob(db, ownerId, recordingId, brainId, { status: "done" });
+      });
+    } catch (cause) {
+      const message = cause instanceof UserFacingError ? cause.message : "Summary versi brain gagal disusun. Coba lagi beberapa saat lagi.";
+      await step.do("tandai-gagal", DB_STEP, () => updateSummaryJob(db, ownerId, recordingId, brainId, { status: "failed", error: message }));
       throw cause;
     }
   }

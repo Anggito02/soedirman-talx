@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { withUser } from "@/lib/db/client";
-import { brainRecordings, brains } from "@/lib/db/schema";
+import { brainRecordings, brains, summaries, summaryJobs } from "@/lib/db/schema";
 import { databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
 
 type Context = { params: Promise<{ id: string; recordingId: string }> };
@@ -23,7 +23,7 @@ export async function PUT(_request: Request, { params }: Context) {
 }
 
 /**
- * Mengeluarkan rekaman dari brain. Dari Main Brain tidak boleh: setiap rekaman selalu ada di sana,
+ * Mengeluarkan rekaman dari brain, beserta summary versi brain itu. Dari Main Brain tidak boleh: setiap rekaman selalu ada di sana,
  * dan summary utamanya tersimpan untuk Main Brain.
  */
 export async function DELETE(_request: Request, { params }: Context) {
@@ -36,6 +36,9 @@ export async function DELETE(_request: Request, { params }: Context) {
     if (!brain) return "missing" as const;
     if (brain.type === "main") return "main" as const;
     await tx.delete(brainRecordings).where(and(eq(brainRecordings.brainId, id), eq(brainRecordings.recordingId, recordingId)));
+    // Summary rekaman versi brain ini ikut dihapus bersama keanggotaannya.
+    await tx.delete(summaries).where(and(eq(summaries.brainId, id), eq(summaries.recordingId, recordingId)));
+    await tx.delete(summaryJobs).where(and(eq(summaryJobs.brainId, id), eq(summaryJobs.recordingId, recordingId)));
     return "ok" as const;
   });
   if (result === "missing") return jsonError(404, "Brain atau rekaman tidak ditemukan.");

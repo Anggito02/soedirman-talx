@@ -14,10 +14,12 @@ export const summaryPrefsSchema = z.object({
   detail: z.enum(DETAIL_LEVELS).default("sedang"),
   /** Hal yang ingin diutamakan, mis. "keputusan dan angka anggaran". Teks bebas milik pengguna. */
   fokus: z.string().trim().max(300, "Fokus paling panjang 300 huruf.").default(""),
+  /** Profil pengetahuan: yang sudah dikuasai pengguna, supaya tidak dijelaskan ulang (docs/PLAN.md bagian 9). */
+  dikuasai: z.string().trim().max(600, "Profil pengetahuan paling panjang 600 huruf.").default(""),
 });
 export type SummaryPrefs = z.infer<typeof summaryPrefsSchema>;
 
-export const DEFAULT_PREFS: SummaryPrefs = { detail: "sedang", fokus: "" };
+export const DEFAULT_PREFS: SummaryPrefs = { detail: "sedang", fokus: "", dikuasai: "" };
 
 /** Membaca preferensi dari kolom jsonb; isi yang rusak atau kosong menjadi bawaan, tidak pernah galat. */
 export function readPrefs(value: unknown): SummaryPrefs {

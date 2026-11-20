@@ -426,6 +426,18 @@ supaya perubahan instruksi bisa dibandingkan. Penilaian belum dipakai otomatis u
 manual saat meninjau set uji. `PROMPT_VERSION` naik ke 2026-11-16.2. Belum: profil pengetahuan Main Brain,
 penggabungan konsep dengan embedding (tahap 5), summary tiap rekaman per brain (tahap 6 per brain), tahap koreksi AI.
 
+**Potongan keenam (20 November 2026): profil pengetahuan dan summary rekaman per brain.**
+- Profil pengetahuan Main Brain: teks bebas "yang sudah saya kuasai" (maks 600 huruf) disimpan di `summary_prefs`
+  bersama preferensi lain dan masuk ke instruksi summary sebagai data: hal yang sudah dikuasai tidak dijelaskan ulang
+  (bagian 9, aturan penulisan). Konteks otomatis Main Brain (`context_summary`) tetap dipakai seperti sebelumnya.
+- Summary tiap rekaman per brain (tahap 6 per brain): disusun saat diminta dari halaman rekaman ("Susun versi untuk
+  brain ini"), tidak otomatis saat rekaman dimasukkan ke brain, supaya biaya terkendali. Bahannya ekstraksi yang sudah
+  ada (tanpa memproses ulang audio), dengan konteks brain itu (nama, topik, deskripsi, konteks brain) dan preferensi
+  pemilik. Pemeriksaan mutu (tahap 7) tidak dijalankan untuk versi ini. Disimpan di `summaries` dengan `brain_id` brain
+  itu; status penyusunan di tabel `summary_jobs`. Mengeluarkan rekaman dari brain menghapus versinya. Halaman rekaman
+  menampilkan pilihan versi (Main Brain atau brain lain yang memuatnya).
+- Collective brain belum ada, jadi aturan 7 bagian 6 (summary collective tidak memakai Main Brain) baru berlaku di Fase 3.
+
 **Potongan kelima (18 November 2026): penggabungan konsep per brain (tahap 5).** Saat "Susun ringkasan brain"
 ditekan, langkah `gabung-konsep` di `BrainPipeline` menyatukan konsep dari peta tiap rekaman anggota ke tabel
 `concepts` (dengan embedding `@cf/baai/bge-m3`, 1024 dimensi, pgvector), `concept_recordings` (konsep muncul di

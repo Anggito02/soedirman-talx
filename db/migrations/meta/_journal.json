@@ -120,6 +120,13 @@
       "when": 1795000441163,
       "tag": "0016_concepts",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795137604505,
+      "tag": "0017_summary_jobs",
+      "breakpoints": true
     }
   ]
 }

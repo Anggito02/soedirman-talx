@@ -17,13 +17,14 @@ import type { SpeakerSummary, SummaryLayers } from "@/lib/pipeline/schemas";
 import { formatDate, formatDuration } from "@/lib/recordings/format";
 import { SummaryFeedback } from "@/components/feedback/summary-feedback";
 import { getRecordingFeedback } from "@/lib/feedback/queries";
-import { getRecordingDetail, SESSION_LABEL } from "@/lib/recordings/queries";
+import { BrainVersionPanel } from "@/components/brains/brain-version-panel";
+import { getBrainVersion, getRecordingDetail, SESSION_LABEL } from "@/lib/recordings/queries";
 import { isUuid } from "@/lib/recordings/server";
 import { nameLayers, namesOf, speakerColor, speakerName, withSpeakerNames, type SpeakerNames } from "@/lib/recordings/speakers";
 
 export const metadata = { title: "Rekaman — Soedirman-Talx" };
 
-type Props = { params: Promise<{ id: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ brain?: string | string[] }> };
 
 function Section({ title, children, id }: { title: string; children: ReactNode; id: string }) {
   return (
@@ -157,8 +158,9 @@ function speakerCards(
   return [...groups.values()].sort((a, b) => b.spokenMs - a.spokenMs);
 }
 
-export default async function RekamanPage({ params }: Props) {
+export default async function RekamanPage({ params, searchParams }: Props) {
   const { id } = await params;
+  const { brain: brainParam } = await searchParams;
   if (!isUuid(id)) notFound();
   const { user, databaseUrl } = await requirePageUser();
   const [detail, brainList, memberOf, ownFeedback] = await Promise.all([
@@ -169,6 +171,10 @@ export default async function RekamanPage({ params }: Props) {
   ]);
   if (!detail) notFound();
   const { recording, chunks, segments, summary, speakers, recap } = detail;
+  // Versi summary per brain (tahap 6 per brain): hanya brain selain Main Brain yang memuat rekaman ini.
+  const versionBrains = brainList.filter((b) => b.type !== "main" && memberOf.includes(b.id));
+  const selectedBrain = versionBrains.find((b) => b.id === brainParam) ?? null;
+  const version = selectedBrain ? await getBrainVersion(databaseUrl, user.id, id, selectedBrain.id) : null;
   const names = namesOf(speakers);
 
   const startOf = new Map(segments.map((s) => [s.seq, s.startMs]));
@@ -219,7 +225,45 @@ export default async function RekamanPage({ params }: Props) {
             <RecapPanel recordingId={recording.id} recap={recap} />
           )}
 
-          {summary && (
+          {summary && versionBrains.length > 0 && (
+            <nav aria-label="Versi summary" className="-mb-4 flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-muted-foreground">Versi summary:</span>
+              {[{ id: null, name: "Main Brain" }, ...versionBrains.map((b) => ({ id: b.id, name: b.name }))].map((v) => {
+                const active = (selectedBrain?.id ?? null) === v.id;
+                return (
+                  <Link
+                    key={v.id ?? "main"}
+                    href={v.id ? `/rekaman/${recording.id}?brain=${v.id}` : `/rekaman/${recording.id}`}
+                    aria-current={active ? "page" : undefined}
+                    scroll={false}
+                    className={
+                      active
+                        ? "rounded-full bg-nila px-3 py-1 font-semibold text-white"
+                        : "rounded-full border border-border px-3 py-1 font-semibold text-nila-pekat hover:bg-secondary"
+                    }
+                  >
+                    {v.name}
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
+
+          {summary && selectedBrain && version && (
+            <>
+              <BrainVersionPanel
+                key={`${selectedBrain.id}|${version.job?.status ?? "none"}|${version.summary?.createdAt ?? ""}`}
+                brainId={selectedBrain.id}
+                brainName={selectedBrain.name}
+                recordingId={recording.id}
+                hasSummary={version.summary !== null}
+                job={version.job}
+              />
+              {version.summary && <Summary layers={nameLayers(version.summary.layers, names)} timeOf={timeOf} />}
+            </>
+          )}
+
+          {summary && !selectedBrain && (
             <>
               <p className="-mb-4 text-sm text-muted-foreground">
                 Klik cap waktu kuning untuk mendengar bagian aslinya.

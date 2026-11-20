@@ -606,3 +606,31 @@ export const relations = pgTable(
     }),
   ],
 ).enableRLS();
+
+/**
+ * Status penyusunan summary sebuah rekaman untuk brain selain Main Brain (tahap 6 per brain). Hasilnya di
+ * `summaries`; baris ini hanya mencatat sedang disusun atau gagal, seperti `brain_summaries`.
+ */
+export const summaryJobs = pgTable(
+  "summary_jobs",
+  {
+    recordingId: uuid("recording_id")
+      .notNull()
+      .references(() => recordings.id, { onDelete: "cascade" }),
+    brainId: uuid("brain_id")
+      .notNull()
+      .references(() => brains.id, { onDelete: "cascade" }),
+    status: recapStatus("status").notNull().default("processing"),
+    error: text("error"),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.recordingId, t.brainId] }),
+    index("summary_jobs_brain_idx").on(t.brainId),
+    pgPolicy("summary_jobs_owner", {
+      for: "all",
+      using: sql`${ownsRecording(t.recordingId)} and ${ownsBrain}`,
+      withCheck: sql`${ownsRecording(t.recordingId)} and ${ownsBrain}`,
+    }),
+  ],
+).enableRLS();

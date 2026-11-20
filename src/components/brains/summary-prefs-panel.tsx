@@ -21,7 +21,11 @@ export function SummaryPrefsPanel({ brainId, prefs }: { brainId: string; prefs: 
     const response = await fetch(`/api/brains/${brainId}/prefs`, {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ detail: String(data.get("detail") ?? "sedang"), fokus: String(data.get("fokus") ?? "") }),
+      body: JSON.stringify({
+        detail: String(data.get("detail") ?? "sedang"),
+        fokus: String(data.get("fokus") ?? ""),
+        dikuasai: String(data.get("dikuasai") ?? ""),
+      }),
     }).catch(() => null);
     setPending(false);
     if (!response?.ok) {
@@ -64,6 +68,22 @@ export function SummaryPrefsPanel({ brainId, prefs }: { brainId: string; prefs: 
             placeholder="Contoh: keputusan dan angka anggaran"
             className="w-full rounded-lg border border-input bg-card px-3 py-2 text-[15px]"
           />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="prefs-dikuasai">Profil pengetahuan: yang sudah saya kuasai (boleh kosong)</Label>
+          <textarea
+            id="prefs-dikuasai"
+            name="dikuasai"
+            defaultValue={prefs.dikuasai}
+            rows={3}
+            maxLength={600}
+            aria-describedby="prefs-dikuasai-hint"
+            placeholder="Contoh: dasar machine learning, istilah anggaran desa, bahasa Jawa ngoko"
+            className="w-full rounded-lg border border-input bg-card px-3 py-2 text-[15px]"
+          />
+          <p id="prefs-dikuasai-hint" className="text-sm text-muted-foreground">
+            Istilah dan konsep ini tidak akan dijelaskan ulang di summary.
+          </p>
         </div>
         <div className="flex items-center gap-3">
           <Button type="submit" className="h-10 gap-2 px-4" disabled={pending}>
