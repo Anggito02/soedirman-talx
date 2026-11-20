@@ -25,7 +25,10 @@ export async function PATCH(request: Request, { params }: Context) {
   return Response.json({ id });
 }
 
-/** Menghapus Private Brain. Rekamannya tetap ada; hanya keanggotaan dan summary brain itu yang ikut terhapus. */
+/**
+ * Menghapus Private Brain atau Collective Brain (pemiliknya). Rekamannya tetap ada; hanya keanggotaan, anggota,
+ * undangan, dan semua hasil brain itu yang ikut terhapus.
+ */
 export async function DELETE(_request: Request, { params }: Context) {
   const user = await requireUser();
   if (user instanceof Response) return user;

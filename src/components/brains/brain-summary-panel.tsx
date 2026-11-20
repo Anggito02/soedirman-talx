@@ -16,11 +16,14 @@ export function BrainSummaryPanel({
   brainId,
   summary,
   readyCount,
+  canEdit = true,
 }: {
   brainId: string;
   summary: BrainSummaryInfo | null;
   /** Rekaman di brain ini yang sudah selesai diproses dan bisa dirangkum. */
   readyCount: number;
+  /** Pembaca Collective Brain melihat statusnya, tetapi tidak menyusun. */
+  canEdit?: boolean;
 }) {
   const router = useRouter();
   const [requested, setRequested] = useState(false);
@@ -101,6 +104,7 @@ export function BrainSummaryPanel({
           </p>
         )}
       </div>
+      {canEdit && (
       <Button
         variant={done && !summary?.outdated ? "outline" : "default"}
         className="h-10 w-fit shrink-0 gap-2 px-4"
@@ -116,6 +120,7 @@ export function BrainSummaryPanel({
         )}
         {processing ? "Menyusun…" : done ? "Susun ulang" : "Susun ringkasan brain"}
       </Button>
+      )}
     </div>
   );
 }

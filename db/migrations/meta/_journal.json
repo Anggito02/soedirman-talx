@@ -127,6 +127,20 @@
       "when": 1795137604505,
       "tag": "0017_summary_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795189555124,
+      "tag": "0018_collective_brains",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795189564400,
+      "tag": "0019_collective_access",
+      "breakpoints": true
     }
   ]
 }

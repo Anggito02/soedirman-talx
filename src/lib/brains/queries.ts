@@ -9,6 +9,9 @@ import { brainSummarySchema, type BrainSummary } from "@/lib/pipeline/schemas";
 const typeSchema = z.enum(["main", "private", "collective"]);
 export type BrainType = z.infer<typeof typeSchema>;
 
+const roleSchema = z.enum(["owner", "editor", "viewer"]);
+export type BrainRole = z.infer<typeof roleSchema>;
+
 const brainRow = z.object({
   id: z.string(),
   type: typeSchema,
@@ -16,6 +19,9 @@ const brainRow = z.object({
   topic: z.string().nullable(),
   description: z.string().nullable(),
   recording_count: z.coerce.number(),
+  role: roleSchema,
+  creator: z.boolean(),
+  member_count: z.coerce.number(),
 });
 
 export interface BrainItem {
@@ -25,6 +31,12 @@ export interface BrainItem {
   topic: string | null;
   description: string | null;
   recordingCount: number;
+  /** Peran pengguna di brain ini; selalu `owner` untuk Main dan Private Brain. */
+  role: BrainRole;
+  /** Pengguna adalah pembuat brain (pemilik tetap). */
+  creator: boolean;
+  /** Jumlah orang di brain ini, termasuk pembuatnya. */
+  memberCount: number;
 }
 
 const toItem = (r: z.infer<typeof brainRow>): BrainItem => ({
@@ -34,15 +46,23 @@ const toItem = (r: z.infer<typeof brainRow>): BrainItem => ({
   topic: r.topic,
   description: r.description,
   recordingCount: r.recording_count,
+  role: r.role,
+  creator: r.creator,
+  memberCount: r.member_count,
 });
 
-/** Semua brain milik pengguna: Main Brain lebih dulu, lalu yang terbaru. */
+const BRAIN_COLUMNS = `b.id, b.type, b.name, b.topic, b.description,
+  (select count(*) from brain_recordings br where br.brain_id = b.id) as recording_count,
+  brain_role(b.id) as role,
+  b.owner_id = current_setting('app.user_id', true) as creator,
+  1 + (select count(*) from brain_members m where m.brain_id = b.id) as member_count`;
+
+/** Brain pengguna: miliknya dan Collective Brain tempat ia anggota. Main Brain lebih dulu, lalu yang terbaru. */
 export async function listBrains(databaseUrl: string, userId: string): Promise<BrainItem[]> {
   const rows = await readAsUser(
     databaseUrl,
     userId,
-    (sql) => sql`select b.id, b.type, b.name, b.topic, b.description,
-                        (select count(*) from brain_recordings br where br.brain_id = b.id) as recording_count
+    (sql) => sql`select ${sql.unsafe(BRAIN_COLUMNS)}
                  from brains b
                  order by (b.type = 'main') desc, b.created_at desc`,
   );
@@ -56,6 +76,8 @@ const memberRow = z.object({
   session_type: z.enum(["learning", "interview", "meeting", "other"]),
   duration_ms: z.number().nullable(),
   recorded_at: z.coerce.date(),
+  mine: z.boolean(),
+  added_by: z.string().nullable(),
 });
 
 export interface BrainRecording {
@@ -65,35 +87,86 @@ export interface BrainRecording {
   sessionType: z.infer<typeof memberRow>["session_type"];
   durationMs: number | null;
   recordedAt: string;
+  /** Rekaman milik pengguna sendiri. */
+  mine: boolean;
+  /** Nama yang memasukkan rekaman, bila terlihat (sesama anggota). */
+  addedBy: string | null;
+}
+
+export interface BrainPerson {
+  userId: string;
+  name: string;
+  role: BrainRole;
+  /** Pembuat brain: pemilik tetap yang tidak bisa dikeluarkan. */
+  creator: boolean;
+}
+
+export interface BrainInvite {
+  id: string;
+  role: "editor" | "viewer";
+  expiresAt: string;
+  createdAt: string;
 }
 
 export interface BrainDetail extends BrainItem {
   recordings: BrainRecording[];
+  /** Orang di Collective Brain (kosong untuk brain lain). */
+  people: BrainPerson[];
+  /** Undangan yang masih berlaku; hanya terbaca pemilik brain. */
+  invites: BrainInvite[];
 }
 
-/** Satu brain beserta rekaman di dalamnya, atau `null` bila tidak ada atau bukan milik pengguna. */
+const personRow = z.object({ user_id: z.string(), name: z.string(), role: roleSchema, creator: z.boolean() });
+const inviteRow = z.object({ id: z.string(), role: z.enum(["editor", "viewer"]), expires_at: z.coerce.date(), created_at: z.coerce.date() });
+
+/** Satu brain beserta rekaman (dan anggotanya), atau `null` bila tidak ada atau tidak boleh dilihat pengguna. */
 export async function getBrain(databaseUrl: string, userId: string, brainId: string): Promise<BrainDetail | null> {
-  const [brainRows, recordingRows] = await Promise.all([
+  const [brainRows, recordingRows, peopleRows, inviteRows] = await Promise.all([
+    readAsUser(databaseUrl, userId, (sql) => sql`select ${sql.unsafe(BRAIN_COLUMNS)} from brains b where b.id = ${brainId}`),
     readAsUser(
       databaseUrl,
       userId,
-      (sql) => sql`select b.id, b.type, b.name, b.topic, b.description,
-                          (select count(*) from brain_recordings br where br.brain_id = b.id) as recording_count
-                   from brains b where b.id = ${brainId}`,
+      (sql) => sql`select r.id, r.title, r.status, r.session_type, r.duration_ms, r.recorded_at,
+                          r.owner_id = current_setting('app.user_id', true) as mine, p.name as added_by
+                   from brain_recordings br
+                   join recordings r on r.id = br.recording_id
+                   left join profiles p on p.id = br.added_by
+                   where br.brain_id = ${brainId}
+                   order by r.recorded_at desc`,
+    ),
+    // Pembuat lebih dulu, lalu anggota lain menurut waktu bergabung. Nama terlihat sesama anggota.
+    readAsUser(
+      databaseUrl,
+      userId,
+      (sql) => sql`select p.id as user_id, p.name, 'owner' as role, true as creator, b.created_at as joined
+                   from brains b join profiles p on p.id = b.owner_id
+                   where b.id = ${brainId} and b.type = 'collective'
+                   union all
+                   select m.user_id, coalesce(p.name, 'Anggota'), m.role::text, false, m.created_at
+                   from brain_members m left join profiles p on p.id = m.user_id
+                   where m.brain_id = ${brainId}
+                   order by creator desc, joined`,
     ),
     readAsUser(
       databaseUrl,
       userId,
-      (sql) => sql`select r.id, r.title, r.status, r.session_type, r.duration_ms, r.recorded_at
-                   from brain_recordings br join recordings r on r.id = br.recording_id
-                   where br.brain_id = ${brainId}
-                   order by r.recorded_at desc`,
+      (sql) => sql`select id, role, expires_at, created_at from brain_invites
+                   where brain_id = ${brainId} and revoked_at is null and expires_at > now()
+                   order by created_at desc`,
     ),
   ]);
   const row = brainRow.safeParse(brainRows[0]);
   if (!row.success) return null;
   return {
     ...toItem(row.data),
+    people: z
+      .array(personRow)
+      .parse(peopleRows)
+      .map((p) => ({ userId: p.user_id, name: p.name, role: p.role, creator: p.creator })),
+    invites: z
+      .array(inviteRow)
+      .parse(inviteRows)
+      .map((i) => ({ id: i.id, role: i.role, expiresAt: i.expires_at.toISOString(), createdAt: i.created_at.toISOString() })),
     recordings: z
       .array(memberRow)
       .parse(recordingRows)
@@ -104,6 +177,8 @@ export async function getBrain(databaseUrl: string, userId: string, brainId: str
         sessionType: r.session_type,
         durationMs: r.duration_ms,
         recordedAt: r.recorded_at.toISOString(),
+        mine: r.mine,
+        addedBy: r.added_by,
       })),
   };
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { BrainItem } from "@/lib/brains/queries";
 
@@ -16,6 +17,7 @@ export function RecordingBrains({
   brains: BrainItem[];
   memberOf: string[];
 }) {
+  const router = useRouter();
   const [selected, setSelected] = useState(() => new Set(memberOf));
   const [error, setError] = useState<string | null>(null);
   // Brain yang permintaannya masih berjalan: kotaknya dikunci supaya PUT dan DELETE tidak saling mendahului.
@@ -49,7 +51,10 @@ export function RecordingBrains({
         return next;
       });
       setError(`Brain "${brain.name}" gagal diubah. Coba lagi.`);
+      return;
     }
+    // Collective Brain langsung menyusun versi bersamanya; pilihan versi di halaman perlu diperbarui.
+    if (brain.type === "collective") router.refresh();
   }
 
   return (
@@ -66,6 +71,7 @@ export function RecordingBrains({
                 className="size-4 accent-[var(--nila)]"
               />
               <span className={brain.type === "main" ? "text-muted-foreground" : "font-semibold text-nila-pekat"}>{brain.name}</span>
+              {brain.type === "collective" && <span className="text-xs text-muted-foreground">bersama tim</span>}
             </label>
           </li>
         ))}

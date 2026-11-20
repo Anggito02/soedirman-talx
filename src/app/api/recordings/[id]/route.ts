@@ -3,7 +3,6 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { readAsUser, withUser } from "@/lib/db/client";
 import { recordings } from "@/lib/db/schema";
-import { pruneOrphanConcepts } from "@/lib/concepts/store";
 import { dropBrainSummariesFor } from "@/lib/pipeline/brain-store";
 import { chunkPrefix, databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
 
@@ -35,11 +34,9 @@ export async function DELETE(_request: Request, { params }: Context) {
   const { id } = await params;
   if (!isUuid(id)) return jsonError(404, "Rekaman tidak ditemukan.");
   const deleted = await withUser(databaseUrl(), user.id, async (tx) => {
+    // Turunan di semua brain (summary brain, konsep yang hanya berasal dari rekaman ini) dibersihkan lebih dulu.
     await dropBrainSummariesFor(tx, id);
-    const removed = await tx.delete(recordings).where(eq(recordings.id, id)).returning({ id: recordings.id });
-    // Konsep gabungan yang hanya berasal dari rekaman ini ikut terhapus (keterkaitannya sudah hilang lewat cascade).
-    await pruneOrphanConcepts(tx);
-    return removed;
+    return tx.delete(recordings).where(eq(recordings.id, id)).returning({ id: recordings.id });
   });
   if (deleted.length === 0) return jsonError(404, "Rekaman tidak ditemukan.");
   // Audio dihapus setelah barisnya, supaya rekaman tidak pernah menunjuk ke audio yang sudah hilang.

@@ -31,7 +31,8 @@ export async function listRecordings(databaseUrl: string, userId: string): Promi
     databaseUrl,
     userId,
     (sql) => sql`select id, title, status, session_type, duration_ms, recorded_at
-                 from recordings order by created_at desc limit 100`,
+                 from recordings where owner_id = current_setting('app.user_id', true)
+                 order by created_at desc limit 100`,
   );
   return z
     .array(listRow)
@@ -53,6 +54,7 @@ const detailRow = listRow.extend({
   original_filename: z.string().nullable(),
   layout: z.enum(["standalone", "stream"]),
   transcriber: z.string().nullable(),
+  mine: z.boolean(),
 });
 
 const chunkRow = z.object({ seq: z.number(), start_ms: z.number(), end_ms: z.number().nullable() });
@@ -105,6 +107,8 @@ export interface RecordingDetail {
     originalFilename: string | null;
     layout: "standalone" | "stream";
     transcriber: string | null;
+    /** Rekaman milik pengguna; selain itu dibaca sebagai anggota Collective Brain (hanya baca). */
+    mine: boolean;
   };
   chunks: Array<{ seq: number; startMs: number; endMs: number | null }>;
   segments: Array<{
@@ -130,7 +134,7 @@ export async function getRecordingDetail(
       databaseUrl,
       userId,
       (sql) => sql`select id, title, status, session_type, duration_ms, recorded_at, progress, error, source, original_filename,
-                          layout, transcriber
+                          layout, transcriber, owner_id = current_setting('app.user_id', true) as mine
                    from recordings where id = ${recordingId}`,
     ),
     readAsUser(
@@ -183,6 +187,7 @@ export async function getRecordingDetail(
       originalFilename: r.original_filename,
       layout: r.layout,
       transcriber: r.transcriber,
+      mine: r.mine,
     },
     chunks: z
       .array(chunkRow)

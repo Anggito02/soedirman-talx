@@ -13,7 +13,16 @@ import type { GlossaryItem } from "@/lib/glossary/queries";
  * Kamus istilah sebuah brain: ejaan yang benar untuk nama dan istilah yang sering salah dengar. Dipakai sebagai
  * petunjuk pada transkripsi rekaman berikutnya di brain ini; rekaman yang sudah diproses tidak berubah.
  */
-export function GlossaryPanel({ brainId, terms }: { brainId: string; terms: GlossaryItem[] }) {
+export function GlossaryPanel({
+  brainId,
+  terms,
+  editable = true,
+}: {
+  brainId: string;
+  terms: GlossaryItem[];
+  /** Pembaca Collective Brain melihat kamus, tetapi tidak mengubahnya. */
+  editable?: boolean;
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -83,6 +92,7 @@ export function GlossaryPanel({ brainId, terms }: { brainId: string; terms: Glos
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-border bg-card">
+        {editable && (
         <form onSubmit={add} className="flex flex-col gap-4 px-5 py-5 sm:px-6">
           <p className="font-bold text-nila-pekat">Tambah istilah</p>
           <div className="grid gap-4 md:grid-cols-2">
@@ -123,14 +133,15 @@ export function GlossaryPanel({ brainId, terms }: { brainId: string; terms: Glos
             </Button>
           </div>
         </form>
+        )}
 
         {terms.length === 0 ? (
-          <div className="flex items-center gap-3 border-t border-border bg-background/60 px-5 py-5 text-sm text-muted-foreground sm:px-6">
+          <div className="flex items-center gap-3 border-t border-border bg-background/60 px-5 py-5 text-sm text-muted-foreground first:border-t-0 sm:px-6">
             <BookOpen className="size-5 shrink-0 text-nila/60" aria-hidden="true" />
             Belum ada istilah. Tambahkan nama orang, tempat, atau singkatan yang sering muncul di rekaman.
           </div>
         ) : (
-          <ul className="grid gap-2.5 border-t border-border bg-background/60 p-4 sm:grid-cols-2 sm:p-5">
+          <ul className="grid gap-2.5 border-t border-border bg-background/60 p-4 first:border-t-0 sm:grid-cols-2 sm:p-5">
             {terms.map((t) => (
               <li
                 key={t.id}
@@ -150,6 +161,7 @@ export function GlossaryPanel({ brainId, terms }: { brainId: string; terms: Glos
                   )}
                   {t.meaning && <p className="text-sm leading-relaxed text-foreground/80">{t.meaning}</p>}
                 </div>
+                {editable && (
                 <Button
                   variant="ghost"
                   className="size-8 shrink-0 p-0 text-muted-foreground hover:text-destructive"
@@ -159,6 +171,7 @@ export function GlossaryPanel({ brainId, terms }: { brainId: string; terms: Glos
                 >
                   {removing.has(t.id) ? <Spinner /> : <X className="size-4" aria-hidden="true" />}
                 </Button>
+                )}
               </li>
             ))}
           </ul>

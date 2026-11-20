@@ -20,12 +20,18 @@ export function BrainVersionPanel({
   recordingId,
   hasSummary,
   job,
+  canEdit = true,
+  shared = false,
 }: {
   brainId: string;
   brainName: string;
   recordingId: string;
   hasSummary: boolean;
   job: { status: "processing" | "done" | "failed"; error: string | null } | null;
+  /** Pembaca Collective Brain hanya melihat hasilnya; tombol susun hanya untuk editor dan pemilik. */
+  canEdit?: boolean;
+  /** Collective Brain: disusun tanpa konteks pribadi siapa pun (aturan 7). */
+  shared?: boolean;
 }) {
   const router = useRouter();
   const [requested, setRequested] = useState(false);
@@ -86,8 +92,12 @@ export function BrainVersionPanel({
           {processing
             ? "Sedang menyusun dari hasil olahan rekaman ini, tanpa memproses ulang audio. Biasanya satu sampai dua menit."
             : hasSummary
-              ? "Menekankan bagian rekaman yang berkaitan dengan topik brain ini."
-              : "Belum ada. Susun summary rekaman ini dengan penekanan sesuai topik brain ini."}
+              ? shared
+                ? "Versi bersama tim: menekankan topik brain ini, tanpa preferensi pribadi siapa pun."
+                : "Menekankan bagian rekaman yang berkaitan dengan topik brain ini."
+              : canEdit
+                ? "Belum ada. Susun summary rekaman ini dengan penekanan sesuai topik brain ini."
+                : "Belum ada. Editor atau pemilik brain ini bisa menyusunnya."}
         </p>
         {job?.status === "failed" && !processing && (
           <p role="alert" className="mt-1 text-sm text-destructive">
@@ -100,6 +110,7 @@ export function BrainVersionPanel({
           </p>
         )}
       </div>
+      {canEdit && (
       <Button
         variant={hasSummary ? "outline" : "default"}
         className="h-10 w-fit shrink-0 gap-2 px-4"
@@ -109,6 +120,7 @@ export function BrainVersionPanel({
         {processing ? <Spinner /> : hasSummary ? <RotateCcw className="size-4" aria-hidden="true" /> : <Sparkles className="size-4" aria-hidden="true" />}
         {processing ? "Menyusun…" : hasSummary ? "Susun ulang" : "Susun versi untuk brain ini"}
       </Button>
+      )}
     </div>
   );
 }

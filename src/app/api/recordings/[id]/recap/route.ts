@@ -51,7 +51,7 @@ export async function POST(_request: Request, { params }: Context) {
                         exists (select 1 from summaries s where s.recording_id = r.id) as has_summary,
                         (select status from recaps where recording_id = r.id) as recap_status,
                         (select updated_at from recaps where recording_id = r.id) as recap_updated_at
-                 from recordings r where r.id = ${id}`,
+                 from recordings r where r.id = ${id} and r.owner_id = current_setting('app.user_id', true)`,
   ).then((rows) =>
     z
       .array(

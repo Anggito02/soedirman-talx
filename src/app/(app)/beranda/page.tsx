@@ -2,6 +2,7 @@ import Link from "next/link";
 import { LinkPending } from "@/components/nav/link-pending";
 import { StatusBadge } from "@/components/recordings/status-badge";
 import { Button } from "@/components/ui/button";
+import { brainMeta } from "@/lib/brains/labels";
 import { BrainCreate } from "@/components/brains/brain-create";
 import { getAccount } from "@/lib/account/bootstrap";
 import { requirePageUser } from "@/lib/auth/page";
@@ -97,26 +98,18 @@ export default async function BerandaPage() {
                     <span className="flex items-center gap-2 font-bold text-nila-pekat">
                       <LinkPending>{brain.name}</LinkPending>
                     </span>
-                    <span className="mt-0.5 block text-sm text-muted-foreground">
-                      {brain.type === "main" ? "Main Brain, " : "Private Brain, "}
-                      {brain.recordingCount} rekaman, dilihat oleh: hanya kamu
-                    </span>
+                    <span className="mt-0.5 block text-sm text-muted-foreground">{brainMeta(brain)}</span>
                   </span>
                   <span className="leading-relaxed text-foreground/85">
                     {brain.type === "main"
                       ? "Semua rekamanmu masuk ke sini."
-                      : brain.topic || brain.description || "Brain per topik."}
+                      : brain.topic ||
+                        brain.description ||
+                        (brain.type === "collective" ? "Brain bersama tim." : "Brain per topik.")}
                   </span>
                 </Link>
               </li>
             ))}
-            <li className="grid gap-x-8 gap-y-2 px-6 py-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-center">
-              <div>
-                <p className="font-bold text-nila-pekat">{account.workspace.name}</p>
-                <p className="mt-0.5 text-sm text-muted-foreground">Workspace, dilihat oleh: kamu (admin)</p>
-              </div>
-              <p className="leading-relaxed text-foreground/85">Tempat collective brain bersama tim. Undangan anggota menyusul.</p>
-            </li>
           </ul>
           <div className="mt-4">
             <BrainCreate />

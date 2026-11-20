@@ -45,7 +45,11 @@ describe.skipIf(!url)("Summary rekaman versi brain", { timeout: 60_000 }, () => 
   });
 
   it("brain tujuan hanya Private Brain milik pemilik yang memuat rekaman itu", async () => {
-    expect(await loadBrainFocus(url, ani.id, privateId, recordingId)).toEqual({ name: "Riset", topic: "Jalan", description: null });
+    expect(await loadBrainFocus(url, ani.id, privateId, recordingId)).toEqual({
+      focus: { name: "Riset", topic: "Jalan", description: null },
+      type: "private",
+      contextSummary: null,
+    });
     expect(await loadBrainFocus(url, ani.id, aniMain, recordingId)).toBeNull();
     expect(await loadBrainFocus(url, ani.id, otherPrivate, recordingId)).toBeNull();
     expect(await loadBrainFocus(url, bayu.id, privateId, recordingId)).toBeNull();

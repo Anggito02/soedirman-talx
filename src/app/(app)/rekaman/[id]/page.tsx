@@ -21,6 +21,7 @@ import { getRecordingFeedback } from "@/lib/feedback/queries";
 import { BrainVersionPanel } from "@/components/brains/brain-version-panel";
 import { getBrainVersion, getRecordingDetail, SESSION_LABEL } from "@/lib/recordings/queries";
 import { isUuid } from "@/lib/recordings/server";
+import { canEdit } from "@/lib/brains/labels";
 import { nameLayers, namesOf, speakerColor, speakerName, withSpeakerNames, type SpeakerNames } from "@/lib/recordings/speakers";
 
 export const metadata = { title: "Rekaman — Soedirman-Talx" };
@@ -171,9 +172,15 @@ export default async function RekamanPage({ params, searchParams }: Props) {
   ]);
   if (!detail) notFound();
   const { recording, chunks, segments, summary, speakers, recap } = detail;
+  // Pemilik rekaman mengelola semuanya; anggota Collective Brain hanya membaca versi brain bersama (Fase 3).
+  const owner = recording.mine;
   // Versi summary per brain (tahap 6 per brain): hanya brain selain Main Brain yang memuat rekaman ini.
   const versionBrains = brainList.filter((b) => b.type !== "main" && memberOf.includes(b.id));
-  const selectedBrain = versionBrains.find((b) => b.id === brainParam) ?? null;
+  // Anggota tidak punya versi Main Brain pemilik, jadi versi brain bersama pertama langsung dipilih.
+  const selectedBrain = versionBrains.find((b) => b.id === brainParam) ?? (owner ? null : (versionBrains[0] ?? null));
+  // Brain yang bisa dicentang pemilik: miliknya, Collective Brain tempat ia editor/pemilik, dan yang sudah memuatnya.
+  const placeable = brainList.filter((b) => b.type === "main" || canEdit(b.role) || memberOf.includes(b.id));
+  const baseReady = owner ? summary !== null : recording.status === "done";
   const version = selectedBrain ? await getBrainVersion(databaseUrl, user.id, id, selectedBrain.id) : null;
   const names = namesOf(speakers);
 
@@ -210,25 +217,34 @@ export default async function RekamanPage({ params, searchParams }: Props) {
               </div>
               <div className="flex items-center gap-3">
                 <StatusBadge status={recording.status} />
-                <DeleteRecordingButton recordingId={recording.id} title={recording.title} />
+                {owner && <DeleteRecordingButton recordingId={recording.id} title={recording.title} />}
               </div>
             </div>
           </header>
 
-          <StatusPanel recordingId={recording.id} status={recording.status} progress={recording.progress} error={recording.error} />
+          {owner ? (
+            <StatusPanel recordingId={recording.id} status={recording.status} progress={recording.progress} error={recording.error} />
+          ) : (
+            <p className="-mt-4 rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+              Rekaman milik anggota lain, dibagikan lewat Collective Brain. Kamu bisa membaca dan mendengarnya; hanya
+              pemiliknya yang bisa mengubah transkrip dan nama pembicara.
+            </p>
+          )}
 
-          <Section title="Brain" id="brain">
-            <RecordingBrains recordingId={recording.id} brains={brainList} memberOf={memberOf} />
-          </Section>
+          {owner && (
+            <Section title="Brain" id="brain">
+              <RecordingBrains recordingId={recording.id} brains={placeable} memberOf={memberOf} />
+            </Section>
+          )}
 
-          {summary && recording.status === "done" && (
+          {owner && summary && recording.status === "done" && (
             <RecapPanel recordingId={recording.id} recap={recap} />
           )}
 
-          {summary && versionBrains.length > 0 && (
+          {baseReady && (owner ? versionBrains.length > 0 : versionBrains.length > 1) && (
             <nav aria-label="Versi summary" className="-mb-4 flex flex-wrap items-center gap-2 text-sm">
               <span className="text-muted-foreground">Versi summary:</span>
-              {[{ id: null, name: "Main Brain" }, ...versionBrains.map((b) => ({ id: b.id, name: b.name }))].map((v) => {
+              {[...(owner ? [{ id: null, name: "Main Brain" }] : []), ...versionBrains.map((b) => ({ id: b.id, name: b.name }))].map((v) => {
                 const active = (selectedBrain?.id ?? null) === v.id;
                 return (
                   <Link
@@ -249,7 +265,7 @@ export default async function RekamanPage({ params, searchParams }: Props) {
             </nav>
           )}
 
-          {summary && selectedBrain && version && (
+          {baseReady && selectedBrain && version && (
             <>
               <BrainVersionPanel
                 key={`${selectedBrain.id}|${version.job?.status ?? "none"}|${version.summary?.createdAt ?? ""}`}
@@ -258,12 +274,14 @@ export default async function RekamanPage({ params, searchParams }: Props) {
                 recordingId={recording.id}
                 hasSummary={version.summary !== null}
                 job={version.job}
+                canEdit={canEdit(selectedBrain.role)}
+                shared={selectedBrain.type === "collective"}
               />
               {version.summary && <Summary layers={nameLayers(version.summary.layers, names)} timeOf={timeOf} />}
             </>
           )}
 
-          {summary && !selectedBrain && (
+          {owner && summary && !selectedBrain && (
             <>
               <p className="-mb-4 text-sm text-muted-foreground">
                 Klik cap waktu kuning untuk mendengar bagian aslinya.
@@ -282,6 +300,7 @@ export default async function RekamanPage({ params, searchParams }: Props) {
                 cards={cards}
                 summarizing={summarizing}
                 splitAcrossFiles={recording.layout === "standalone" && chunks.length > 1}
+                editable={owner}
               />
             </Section>
           )}
@@ -307,7 +326,14 @@ export default async function RekamanPage({ params, searchParams }: Props) {
                       )}
                       <span className="flex gap-3 text-[15px] leading-relaxed">
                       <TimeButton ms={s.startMs} className="mt-0.5 h-fit shrink-0" />
-                      <SegmentText key={`${s.seq}:${s.text}:${s.isUncertain}`} recordingId={recording.id} seq={s.seq} text={s.text} isUncertain={s.isUncertain} />
+                      <SegmentText
+                        key={`${s.seq}:${s.text}:${s.isUncertain}`}
+                        recordingId={recording.id}
+                        seq={s.seq}
+                        text={s.text}
+                        isUncertain={s.isUncertain}
+                        editable={owner}
+                      />
                       </span>
                     </li>
                   ))}

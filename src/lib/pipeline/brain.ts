@@ -2,6 +2,7 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep, type Workflo
 import { NonRetryableError } from "cloudflare:workflows";
 import { AiProviderError, WorkersAiEmbedder, WorkersAiJsonGenerator, type AiRunner } from "@/lib/ai/workers-ai";
 import { mergeBrainConcepts } from "@/lib/concepts/store";
+import { DEFAULT_PREFS } from "@/lib/prefs/schemas";
 import { loadBrainSource, saveBrainSummary, updateBrainSummary } from "./brain-store";
 import { formatTime } from "./parts";
 import { cleanBrainSummary, cleanSummary } from "./postprocess";
@@ -127,13 +128,15 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
   private async adaptRecording(step: WorkflowStep, db: string, ai: AiRunner, ownerId: string, brainId: string, recordingId: string) {
     try {
       await step.do("sesuaikan", AI_STEP, async () => {
-        const [focus, job, extracted, segments] = await Promise.all([
+        const [target, job, extracted, segments] = await Promise.all([
           loadBrainFocus(db, ownerId, brainId, recordingId),
           loadJob(db, ownerId, recordingId),
           loadExtractions(db, ownerId, recordingId),
           loadSegments(db, ownerId, recordingId),
         ]);
-        if (!focus) throw new UserFacingError("Rekaman ini tidak ada di brain tersebut.");
+        if (!target) throw new UserFacingError("Rekaman ini tidak ada di brain tersebut.");
+        // Aturan 7: versi Collective Brain disusun tanpa konteks Main Brain dan tanpa preferensi pribadi siapa pun.
+        const shared = target.type === "collective";
         if (extracted.length === 0) throw new UserFacingError("Rekaman ini belum selesai diproses.");
         const result = await new WorkersAiJsonGenerator(ai)
           .generate({
@@ -141,10 +144,10 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
               sessionType: job.sessionType,
               title: job.title,
               durationText: formatTime(segments[segments.length - 1]?.endMs ?? 0),
-              context: { summary: job.brainSummary },
+              context: { summary: shared ? target.contextSummary : job.brainSummary },
               parts: extracted,
-              prefs: job.prefs,
-              brainFocus: focus,
+              prefs: shared ? DEFAULT_PREFS : job.prefs,
+              brainFocus: target.focus,
             }),
             schema: summarySchema,
             maxTokens: 6000,

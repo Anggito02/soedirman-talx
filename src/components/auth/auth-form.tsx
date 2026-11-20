@@ -43,7 +43,7 @@ function explain(message: string | undefined): string {
 
 const field = "h-11 bg-card px-3.5 text-[15px]";
 
-export function AuthForm({ mode }: { mode: "masuk" | "daftar" }) {
+export function AuthForm({ mode, next = null }: { mode: "masuk" | "daftar"; next?: string | null }) {
   const t = copy[mode];
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -72,7 +72,7 @@ export function AuthForm({ mode }: { mode: "masuk" | "daftar" }) {
       }
       // Muat ulang penuh supaya server membaca sesi yang baru. Tombol tetap nonaktif
       // sampai halaman berganti supaya formulir tidak terkirim dua kali.
-      window.location.assign("/beranda");
+      window.location.assign(next ?? "/beranda");
     } catch (cause) {
       // Klien Neon Auth melempar galat untuk balasan seperti 401 (sandi salah); hanya
       // kegagalan jaringan (TypeError dari fetch) yang berarti server tidak terjangkau.
@@ -139,7 +139,7 @@ export function AuthForm({ mode }: { mode: "masuk" | "daftar" }) {
       <p className="mt-6 text-sm text-muted-foreground">
         {t.otherPrompt}{" "}
         <Link
-          href={t.otherHref}
+          href={next ? `${t.otherHref}?next=${encodeURIComponent(next)}` : t.otherHref}
           className="inline-flex items-center gap-1.5 font-bold text-nila underline decoration-kunyit decoration-2 underline-offset-4"
         >
           <LinkPending>{t.otherLabel}</LinkPending>

@@ -88,7 +88,17 @@ function RenameForm({
   );
 }
 
-function Card({ recordingId, card, summarizing }: { recordingId: string; card: SpeakerCard; summarizing: boolean }) {
+function Card({
+  recordingId,
+  card,
+  summarizing,
+  editable,
+}: {
+  recordingId: string;
+  card: SpeakerCard;
+  summarizing: boolean;
+  editable: boolean;
+}) {
   const router = useRouter();
   const player = usePlayer();
   const [renaming, setRenaming] = useState(false);
@@ -150,6 +160,7 @@ function Card({ recordingId, card, summarizing }: { recordingId: string; card: S
               {shownName ? `, ${card.speakers.map(speakerLabel).join(" dan ")} di transkrip` : ""}.
             </p>
           </div>
+          {editable && (
           <button
             type="button"
             onClick={() => {
@@ -162,6 +173,7 @@ function Card({ recordingId, card, summarizing }: { recordingId: string; card: S
             <Pencil className="size-3.5" aria-hidden="true" />
             {shownName ? "Ganti nama" : "Beri nama"}
           </button>
+          )}
         </header>
       )}
 
@@ -208,23 +220,27 @@ export function SpeakerPanel({
   cards,
   summarizing,
   splitAcrossFiles,
+  editable = true,
 }: {
   recordingId: string;
   cards: SpeakerCard[];
   summarizing: boolean;
+  /** Hanya pemilik rekaman yang memberi nama pembicara. */
+  editable?: boolean;
   /** Pembicara dikenali per file, jadi orang yang sama bisa muncul lebih dari sekali. */
   splitAcrossFiles: boolean;
 }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Pembicara dikenali otomatis dari suaranya. Beri nama supaya transkrip dan ringkasan memakai nama itu.
+        Pembicara dikenali otomatis dari suaranya.
+        {editable && " Beri nama supaya transkrip dan ringkasan memakai nama itu."}
         {splitAcrossFiles &&
           " Rekaman ini terdiri dari beberapa potongan yang dikenali terpisah, jadi orang yang sama bisa muncul lebih dari sekali; beri nama yang sama untuk menyatukannya."}
       </p>
       <div className="grid gap-4 md:grid-cols-2">
         {cards.map((card) => (
-          <Card key={card.speaker} recordingId={recordingId} card={card} summarizing={summarizing} />
+          <Card key={card.speaker} recordingId={recordingId} card={card} summarizing={summarizing} editable={editable} />
         ))}
       </div>
     </div>

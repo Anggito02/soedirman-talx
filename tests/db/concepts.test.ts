@@ -5,7 +5,7 @@ import { ensureAccount } from "@/lib/account/bootstrap";
 import type { RecordingMap } from "@/lib/concepts/merge";
 import { CONFIRM_BATCH, mergeBrainConcepts, pruneOrphanConcepts, type MergeDeps } from "@/lib/concepts/store";
 import { withUser } from "@/lib/db/client";
-import { brains, conceptRecordings, concepts, EMBEDDING_DIMENSIONS, recordings, relations } from "@/lib/db/schema";
+import { brainRecordings, brains, conceptRecordings, concepts, EMBEDDING_DIMENSIONS, recordings, relations } from "@/lib/db/schema";
 
 /**
  * Penggabungan konsep per brain (docs/PLAN.md bagian 8 tahap 5; Fase 2) terhadap Neon sungguhan, dengan
@@ -71,6 +71,7 @@ describe.skipIf(!url)("Penggabungan konsep per brain", { timeout: 120_000 }, () 
       const [b] = await tx.insert(brains).values({ type: "private", ownerId: nia.id, name: "Desa" }).returning({ id: brains.id });
       for (const title of ["Rapat 1", "Rapat 2", "Rapat 3"]) {
         const [r] = await tx.insert(recordings).values({ ownerId: nia.id, title, source: "uploaded" }).returning({ id: recordings.id });
+        await tx.insert(brainRecordings).values({ brainId: b.id, recordingId: r.id, addedBy: nia.id });
         rec.push(r.id);
       }
       return b.id;
@@ -142,6 +143,7 @@ describe.skipIf(!url)("Penggabungan konsep per brain", { timeout: 120_000 }, () 
   it("menghapus rekaman ikut menghapus konsep yang hanya berasal dari rekaman itu", async () => {
     const only = await withUser(url, nia.id, async (tx) => {
       const [r] = await tx.insert(recordings).values({ ownerId: nia.id, title: "Sekali", source: "uploaded" }).returning({ id: recordings.id });
+      await tx.insert(brainRecordings).values({ brainId, recordingId: r.id, addedBy: nia.id });
       return r.id;
     });
     const calls = { embedded: [] as string[], confirmed: 0 };
@@ -179,6 +181,8 @@ describe.skipIf(!url)("Penggabungan konsep per brain", { timeout: 120_000 }, () 
     const niaConcepts = (await withUser(url, nia.id, (tx) => tx.select({ id: concepts.id }).from(concepts).where(eq(concepts.brainId, brainId)))).map(
       (c) => c.id,
     );
+    const own = await withUser(url, nia.id, (tx) => tx.select().from(conceptRecordings).where(inArray(conceptRecordings.conceptId, niaConcepts)));
+    expect(own.length).toBeGreaterThan(0);
     const seen = await withUser(url, oki.id, (tx) => tx.select().from(conceptRecordings).where(inArray(conceptRecordings.conceptId, niaConcepts)));
     expect(seen).toEqual([]);
     const { okiConcept, okiRec } = await withUser(url, oki.id, async (tx) => {
@@ -201,6 +205,7 @@ describe.skipIf(!url)("Penggabungan konsep per brain", { timeout: 120_000 }, () 
       const [t] = await tx.insert(brains).values({ type: "private", ownerId: nia.id, name: "Tani" }).returning({ id: brains.id });
       const [l] = await tx.insert(brains).values({ type: "private", ownerId: nia.id, name: "Lain" }).returning({ id: brains.id });
       const [r] = await tx.insert(recordings).values({ ownerId: nia.id, title: "Rapat tani", source: "uploaded" }).returning({ id: recordings.id });
+      await tx.insert(brainRecordings).values({ brainId: t.id, recordingId: r.id, addedBy: nia.id });
       return { tani: t.id, lain: l.id, recTani: r.id };
     });
     // Brain lain berisi 60 konsep yang persis sama dengan "Pupuk organik": cukup untuk memenuhi kandidat indeks HNSW.

@@ -30,10 +30,13 @@ export async function PATCH(request: Request, { params }: Context) {
     if (!segment) return null;
     const shown = segment.edited ?? segment.text;
     // Sama dengan teks asli berarti koreksi dibatalkan.
-    await tx
+    // Anggota Collective Brain bisa membaca transkrip, tetapi hanya pemilik rekaman yang mengubahnya (RLS).
+    const changed = await tx
       .update(transcriptSegments)
       .set({ editedText: text === segment.text ? null : text, isUncertain: false })
-      .where(and(eq(transcriptSegments.recordingId, id), eq(transcriptSegments.seq, seq)));
+      .where(and(eq(transcriptSegments.recordingId, id), eq(transcriptSegments.seq, seq)))
+      .returning({ seq: transcriptSegments.seq });
+    if (changed.length === 0) return null;
     // Mengembalikan teks ke aslinya adalah pembatalan, bukan koreksi baru: tidak ada yang dipelajari.
     const learned = text === segment.text ? [] : learnFromCorrection(shown, text);
     if (learned.length > 0) {

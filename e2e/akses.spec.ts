@@ -34,3 +34,19 @@ test("API umpan balik dan preferensi summary menolak tamu", async ({ request }) 
     expect([401, 403]).toContain(res.status());
   }
 });
+
+test("API Collective Brain menolak tamu, dan tautan undangan mengarahkan tamu ke halaman masuk", async ({ page, request }) => {
+  const brain = "00000000-0000-4000-8000-000000000000";
+  for (const [method, path] of [
+    ["POST", `/api/brains/${brain}/invites`],
+    ["PATCH", `/api/brains/${brain}/members/pengguna`],
+    ["POST", "/api/invites/accept"],
+  ] as const) {
+    const response = await request.fetch(path, { method, data: {} });
+    expect(response.status(), `${method} ${path}`).toBe(401);
+  }
+  const token = "A".repeat(43);
+  await page.goto(`/undangan/${token}`);
+  await expect(page).toHaveURL(new RegExp(`/masuk[?]next=%2Fundangan%2F${token}$`));
+});
+

@@ -484,6 +484,46 @@ summary meminta paling banyak 10 konsep bernama singkat, satu pusat, dan peta ya
 **Selesai jika:** tes hak akses lulus untuk kedelapan aturan, dua pengguna bisa bekerja di satu collective
 brain tanpa melihat data pribadi satu sama lain, dan saran koneksi dinilai relevan pada set uji.
 
+**Mulai 20 November 2026, sebelum Fase 2 resmi ditutup.** Pemilik proyek memilih memulai Fase 3 dulu; uji rekaman
+keenam untuk "Selesai jika" Fase 2 menyusul (Main Brain sudah berisi lima rekaman dengan summary dan peta gabungan;
+release-gate penutup Fase 2 GO dengan catatan).
+
+**Potongan pertama: Collective Brain, anggota, dan peran.** Keputusan:
+
+1. Pembuat Collective Brain adalah pemilik tetapnya (`brains.owner_id`) dan tidak bisa dikeluarkan. Brain terikat
+   workspace pembuat (setiap akun sudah punya satu). Anggota lain dicatat di `brain_members` dengan peran `owner`,
+   `editor`, atau `viewer`, dan tidak otomatis menjadi anggota workspace.
+2. Anggota bergabung lewat **tautan undangan** (`brain_invites`): peran `editor` atau `viewer`, berlaku 7 hari, bisa
+   dicabut, dan bisa dipakai beberapa orang. Tidak lewat email karena SMTP sendiri belum ada, dan tidak mencari akun
+   lewat alamat email supaya akun orang lain tidak bisa ditelusuri. Token hanya disimpan sebagai hash; menerima
+   undangan lewat fungsi database `accept_brain_invite`, karena calon anggota belum bisa membaca brain-nya.
+3. Hak per peran (aturan 3): `viewer` membaca brain, rekaman, transkrip, audio, summary versi brain itu, peta, dan
+   kamus istilah. `editor` juga menaruh rekaman miliknya sendiri (aturan 4), menyusun summary dan peta brain, menyusun
+   summary versi brain sebuah rekaman, dan mengelola kamus istilah. `owner` juga mengubah dan menghapus brain,
+   mengelola anggota dan undangan, serta mengeluarkan rekaman siapa pun. Pemilik rekaman selalu boleh mengeluarkan
+   rekamannya sendiri.
+4. Yang tetap pribadi bagi pemilik rekaman: summary Main Brain dan Private Brain, rekap suara, umpan balik, serta
+   menyunting transkrip dan nama pembicara. Anggota hanya membaca.
+5. Aturan 7: summary rekaman versi Collective Brain disusun tanpa konteks Main Brain dan tanpa preferensi pribadi
+   siapa pun, hanya dari ekstraksi netral dan konteks brain itu. Disusun otomatis saat rekaman yang sudah selesai
+   diproses dimasukkan; summary dan peta tingkat brain disusun dari versi-versi itu.
+6. Nama anggota terlihat oleh sesama anggota brain yang sama, tidak oleh orang lain.
+7. Pemeriksaan hak akses berbasis brain dan rekaman memakai fungsi `SECURITY DEFINER` (`brain_role`,
+   `can_read_brain`, `can_edit_brain`, `is_brain_owner`, `recording_shared_with_me`), seperti fungsi workspace, supaya
+   kebijakan antartabel tidak saling memanggil tanpa henti.
+
+Saran koneksi (bagian 11) dan pencarian di dalam brain menyusul di potongan berikutnya.
+
+**Status potongan pertama (20 November 2026): selesai dibangun.** Migrasi `0018_collective_brains` (tabel
+`brain_members` dan `brain_invites`, fungsi hak akses, pemicu kepemilikan) dan `0019_collective_access` (kebijakan RLS
+per peran untuk rekaman dan semua turunannya) sudah diterapkan ke Neon. Tes `tests/db/collective.test.ts` membuktikan
+aturan 1 sampai 5 dan 7 dengan empat pengguna (pemilik, editor, viewer, orang luar). Aturan 6 menunggu saran koneksi;
+aturan 8 tetap dijaga rute audio yang membaca lewat RLS. Tampilan: pilihan jenis brain saat membuat brain, panel
+anggota dan tautan undangan, halaman `/undangan/[token]` (tamu masuk dulu lalu kembali lewat `next` yang dibatasi
+ke tautan undangan), halaman brain dan rekaman yang menyesuaikan peran (anggota hanya membaca). Rekaman yang
+dimasukkan ke Collective Brain langsung disusun versi timnya; sudah dicoba dengan AI sungguhan. Belum dicoba di
+browser: tampilan dari akun anggota kedua.
+
 ### Fase 4 — Mutu dan bahasa daerah (sekitar 1–2 minggu)
 
 - Uji bahasa daerah dan keputusan per bahasa (bagian 10).

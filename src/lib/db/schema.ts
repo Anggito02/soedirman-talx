@@ -36,6 +36,17 @@ import {
 
 const currentUser = sql`current_setting('app.user_id', true)`;
 
+/**
+ * Pemeriksa hak akses berbasis brain dan rekaman (Fase 3, docs/PLAN.md bagian 14 potongan pertama). Semuanya fungsi
+ * SECURITY DEFINER di migrasi 0018, supaya kebijakan antartabel tidak saling memanggil tanpa henti.
+ * Main dan Private Brain hanya punya pemilik; anggota lain hanya ada di Collective Brain.
+ */
+const canReadBrain = (brainId: unknown) => sql`can_read_brain(${brainId})`;
+const canEditBrain = (brainId: unknown) => sql`can_edit_brain(${brainId})`;
+const isBrainOwner = (brainId: unknown) => sql`is_brain_owner(${brainId})`;
+const sharedWithMe = (recordingId: unknown) => sql`recording_shared_with_me(${recordingId})`;
+const recordingInBrain = (recordingId: unknown, brainId: unknown) => sql`recording_in_brain(${recordingId}, ${brainId})`;
+
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -56,6 +67,8 @@ export const profiles = pgTable(
     // Pengguna membaca, membuat, dan mengubah profilnya sendiri, tetapi tidak menghapusnya:
     // penghapusan akun berantai ke workspace, jadi kelak dilakukan lewat prosedur khusus.
     pgPolicy("profiles_self", { for: "select", using: sql`id = ${currentUser}` }),
+    // Nama sesama anggota Collective Brain terlihat (keputusan 6 potongan pertama Fase 3).
+    pgPolicy("profiles_brain_peers", { for: "select", using: sql`shares_brain_with(id)` }),
     pgPolicy("profiles_self_insert", { for: "insert", withCheck: sql`id = ${currentUser}` }),
     pgPolicy("profiles_self_update", {
       for: "update",
@@ -151,7 +164,6 @@ export const brains = pgTable(
     check("brains_collective_has_workspace", sql`(type = 'collective') = (workspace_id is not null)`),
     // Aturan 2 di docs/PLAN.md bagian 6: Main dan Private Brain hanya untuk pemiliknya.
     // Brain hanya boleh ditempelkan ke workspace yang pemiliknya ikuti.
-    // Akses baca anggota collective brain ditambahkan di Fase 3 bersama tabel brain_members.
     pgPolicy("brains_owner", {
       for: "all",
       using: sql`owner_id = ${currentUser}`,
@@ -159,6 +171,78 @@ export const brains = pgTable(
     }),
     // Main Brain tidak bisa dihapus lewat aplikasi; ia hanya hilang bersama akunnya (cascade).
     pgPolicy("brains_main_not_deletable", { as: "restrictive", for: "delete", using: sql`type <> 'main'` }),
+    // Aturan 3: anggota Collective Brain membaca; pemilik tambahan (peran owner) mengubah dan menghapus.
+    pgPolicy("brains_member_read", { for: "select", using: sql`type = 'collective' and ${canReadBrain(t.id)}` }),
+    pgPolicy("brains_coowner_update", {
+      for: "update",
+      using: sql`type = 'collective' and ${isBrainOwner(t.id)}`,
+      withCheck: sql`type = 'collective' and ${isBrainOwner(t.id)}`,
+    }),
+    pgPolicy("brains_coowner_delete", { for: "delete", using: sql`type = 'collective' and ${isBrainOwner(t.id)}` }),
+  ],
+).enableRLS();
+
+export const brainRole = pgEnum("brain_role", ["owner", "editor", "viewer"]);
+
+/**
+ * Anggota Collective Brain selain pembuatnya (pembuat adalah `brains.owner_id`, selalu pemilik). Ditambahkan hanya
+ * lewat fungsi `accept_brain_invite`, jadi tidak ada kebijakan INSERT.
+ */
+export const brainMembers = pgTable(
+  "brain_members",
+  {
+    brainId: uuid("brain_id")
+      .notNull()
+      .references(() => brains.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    role: brainRole("role").notNull().default("viewer"),
+    /** Undangan yang dipakai untuk bergabung, bila ada. */
+    inviteId: uuid("invite_id"),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.brainId, t.userId] }),
+    index("brain_members_user_idx").on(t.userId),
+    pgPolicy("brain_members_read", { for: "select", using: canReadBrain(t.brainId) }),
+    pgPolicy("brain_members_owner_update", {
+      for: "update",
+      using: isBrainOwner(t.brainId),
+      withCheck: isBrainOwner(t.brainId),
+    }),
+    // Pemilik mengeluarkan anggota; anggota boleh keluar sendiri.
+    pgPolicy("brain_members_remove", { for: "delete", using: sql`${isBrainOwner(t.brainId)} or user_id = ${currentUser}` }),
+  ],
+).enableRLS();
+
+/** Tautan undangan ke Collective Brain. Token hanya disimpan sebagai hash SHA-256. */
+export const brainInvites = pgTable(
+  "brain_invites",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brainId: uuid("brain_id")
+      .notNull()
+      .references(() => brains.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    role: brainRole("role").notNull(),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("brain_invites_token_idx").on(t.tokenHash),
+    index("brain_invites_brain_idx").on(t.brainId),
+    check("brain_invites_role_not_owner", sql`role <> 'owner'`),
+    pgPolicy("brain_invites_owner", {
+      for: "all",
+      using: isBrainOwner(t.brainId),
+      withCheck: sql`${isBrainOwner(t.brainId)} and created_by = ${currentUser}
+        and exists (select 1 from brains b where b.id = brain_id and b.type = 'collective')`,
+    }),
   ],
 ).enableRLS();
 
@@ -215,6 +299,8 @@ export const recordings = pgTable(
       using: sql`owner_id = ${currentUser}`,
       withCheck: sql`owner_id = ${currentUser}`,
     }),
+    // Aturan 1: anggota Collective Brain yang memuat rekaman ini ikut membaca.
+    pgPolicy("recordings_member_read", { for: "select", using: sharedWithMe(t.id) }),
   ],
 ).enableRLS();
 
@@ -242,6 +328,7 @@ export const recordingChunks = pgTable(
       using: ownsRecording(t.recordingId),
       withCheck: ownsRecording(t.recordingId),
     }),
+    pgPolicy("recording_chunks_member_read", { for: "select", using: sharedWithMe(t.recordingId) }),
   ],
 ).enableRLS();
 
@@ -263,13 +350,14 @@ export const brainRecordings = pgTable(
   (t) => [
     primaryKey({ columns: [t.brainId, t.recordingId] }),
     index("brain_recordings_recording_idx").on(t.recordingId),
-    // Fase 1: pemilik rekaman menaruh rekamannya ke brain miliknya sendiri (aturan 4).
-    // Collective brain menyusul di Fase 3 bersama brain_members.
-    pgPolicy("brain_recordings_owner", {
-      for: "all",
-      using: ownsRecording(t.recordingId),
-      withCheck: sql`added_by = ${currentUser} and ${ownsRecording(t.recordingId)} and exists (select 1 from brains b where b.id = brain_id and b.owner_id = ${currentUser})`,
+    pgPolicy("brain_recordings_read", { for: "select", using: sql`${ownsRecording(t.recordingId)} or ${canReadBrain(t.brainId)}` }),
+    // Aturan 4: hanya pemilik rekaman yang menaruh rekamannya, ke brain yang boleh ia sunting.
+    pgPolicy("brain_recordings_add", {
+      for: "insert",
+      withCheck: sql`added_by = ${currentUser} and ${ownsRecording(t.recordingId)} and ${canEditBrain(t.brainId)}`,
     }),
+    // Pemilik rekaman mengeluarkan rekamannya; pemilik brain mengeluarkan rekaman siapa pun.
+    pgPolicy("brain_recordings_remove", { for: "delete", using: sql`${ownsRecording(t.recordingId)} or ${isBrainOwner(t.brainId)}` }),
   ],
 ).enableRLS();
 
@@ -298,6 +386,7 @@ export const transcriptSegments = pgTable(
       using: ownsRecording(t.recordingId),
       withCheck: ownsRecording(t.recordingId),
     }),
+    pgPolicy("transcript_segments_member_read", { for: "select", using: sharedWithMe(t.recordingId) }),
   ],
 ).enableRLS();
 
@@ -323,6 +412,7 @@ export const extractions = pgTable(
       using: ownsRecording(t.recordingId),
       withCheck: ownsRecording(t.recordingId),
     }),
+    pgPolicy("extractions_member_read", { for: "select", using: sharedWithMe(t.recordingId) }),
   ],
 ).enableRLS();
 
@@ -345,12 +435,23 @@ export const summaries = pgTable(
   (t) => [
     uniqueIndex("summaries_recording_brain_idx").on(t.recordingId, t.brainId),
     index("summaries_brain_id_idx").on(t.brainId),
-    // Summary hanya boleh menunjuk brain milik pemilik rekaman itu sendiri.
-    pgPolicy("summaries_owner", {
-      for: "all",
-      using: ownsRecording(t.recordingId),
-      withCheck: sql`${ownsRecording(t.recordingId)} and exists (select 1 from brains b where b.id = ${t.brainId} and b.owner_id = ${currentUser})`,
+    // Pemilik rekaman membaca semua versinya; anggota Collective Brain hanya versi brain itu (aturan 1 dan 7).
+    pgPolicy("summaries_read", {
+      for: "select",
+      using: sql`${ownsRecording(t.recordingId)}
+        or (${canReadBrain(t.brainId)} and exists (select 1 from brains b where b.id = ${t.brainId} and b.type = 'collective'))`,
     }),
+    // Ditulis untuk brain yang boleh disunting, dan hanya untuk rekaman miliknya atau yang ada di brain itu.
+    pgPolicy("summaries_write", {
+      for: "insert",
+      withCheck: sql`${canEditBrain(t.brainId)} and (${ownsRecording(t.recordingId)} or ${recordingInBrain(t.recordingId, t.brainId)})`,
+    }),
+    pgPolicy("summaries_update", {
+      for: "update",
+      using: sql`${canEditBrain(t.brainId)} and (${ownsRecording(t.recordingId)} or ${recordingInBrain(t.recordingId, t.brainId)})`,
+      withCheck: sql`${canEditBrain(t.brainId)} and (${ownsRecording(t.recordingId)} or ${recordingInBrain(t.recordingId, t.brainId)})`,
+    }),
+    pgPolicy("summaries_delete", { for: "delete", using: sql`${ownsRecording(t.recordingId)} or ${canEditBrain(t.brainId)}` }),
   ],
 ).enableRLS();
 
@@ -401,6 +502,7 @@ export const recordingSpeakers = pgTable(
       using: ownsRecording(t.recordingId),
       withCheck: ownsRecording(t.recordingId),
     }),
+    pgPolicy("recording_speakers_member_read", { for: "select", using: sharedWithMe(t.recordingId) }),
   ],
 ).enableRLS();
 
@@ -452,12 +554,11 @@ export const brainSummaries = pgTable(
     error: text("error"),
     ...timestamps,
   },
-  () => [
-    pgPolicy("brain_summaries_owner", {
-      for: "all",
-      using: sql`exists (select 1 from brains b where b.id = brain_id and b.owner_id = ${currentUser})`,
-      withCheck: sql`exists (select 1 from brains b where b.id = brain_id and b.owner_id = ${currentUser})`,
-    }),
+  (t) => [
+    pgPolicy("brain_summaries_read", { for: "select", using: canReadBrain(t.brainId) }),
+    pgPolicy("brain_summaries_write", { for: "insert", withCheck: canEditBrain(t.brainId) }),
+    pgPolicy("brain_summaries_update", { for: "update", using: canEditBrain(t.brainId), withCheck: canEditBrain(t.brainId) }),
+    pgPolicy("brain_summaries_delete", { for: "delete", using: canEditBrain(t.brainId) }),
   ],
 ).enableRLS();
 
@@ -480,11 +581,10 @@ export const glossaryTerms = pgTable(
   },
   (t) => [
     uniqueIndex("glossary_terms_brain_term_idx").on(t.brainId, sql`lower(${t.term})`),
-    pgPolicy("glossary_terms_owner", {
-      for: "all",
-      using: sql`exists (select 1 from brains b where b.id = brain_id and b.owner_id = ${currentUser})`,
-      withCheck: sql`exists (select 1 from brains b where b.id = brain_id and b.owner_id = ${currentUser})`,
-    }),
+    pgPolicy("glossary_terms_read", { for: "select", using: canReadBrain(t.brainId) }),
+    pgPolicy("glossary_terms_write", { for: "insert", withCheck: canEditBrain(t.brainId) }),
+    pgPolicy("glossary_terms_update", { for: "update", using: canEditBrain(t.brainId), withCheck: canEditBrain(t.brainId) }),
+    pgPolicy("glossary_terms_delete", { for: "delete", using: canEditBrain(t.brainId) }),
   ],
 ).enableRLS();
 
@@ -516,7 +616,7 @@ export const feedback = pgTable(
       using: sql`owner_id = ${currentUser}`,
       withCheck: sql`owner_id = ${currentUser}
         and (recording_id is null or exists (select 1 from recordings r where r.id = recording_id and r.owner_id = ${currentUser}))
-        and (brain_id is null or exists (select 1 from brains b where b.id = brain_id and b.owner_id = ${currentUser}))`,
+        and (brain_id is null or ${canReadBrain(t.brainId)})`,
     }),
   ],
 ).enableRLS();
@@ -526,7 +626,6 @@ export const feedback = pgTable(
 /** Dimensi embedding `@cf/baai/bge-m3`. */
 export const EMBEDDING_DIMENSIONS = 1024;
 
-const ownsBrain = sql`exists (select 1 from brains b where b.id = brain_id and b.owner_id = ${currentUser})`;
 
 /** Konsep gabungan sebuah brain: satu baris untuk tiap gagasan, walau disebut dengan nama berbeda di rekaman. */
 export const concepts = pgTable(
@@ -546,7 +645,10 @@ export const concepts = pgTable(
   (t) => [
     uniqueIndex("concepts_brain_name_idx").on(t.brainId, sql`lower(${t.name})`),
     index("concepts_embedding_idx").using("hnsw", t.embedding.op("vector_cosine_ops")),
-    pgPolicy("concepts_owner", { for: "all", using: ownsBrain, withCheck: ownsBrain }),
+    pgPolicy("concepts_read", { for: "select", using: canReadBrain(t.brainId) }),
+    pgPolicy("concepts_write", { for: "insert", withCheck: canEditBrain(t.brainId) }),
+    pgPolicy("concepts_update", { for: "update", using: canEditBrain(t.brainId), withCheck: canEditBrain(t.brainId) }),
+    pgPolicy("concepts_delete", { for: "delete", using: canEditBrain(t.brainId) }),
   ],
 ).enableRLS();
 
@@ -564,13 +666,19 @@ export const conceptRecordings = pgTable(
   (t) => [
     primaryKey({ columns: [t.conceptId, t.recordingId] }),
     index("concept_recordings_recording_idx").on(t.recordingId),
-    pgPolicy("concept_recordings_owner", {
-      for: "all",
-      using: sql`exists (select 1 from concepts c join brains b on b.id = c.brain_id
-                         where c.id = concept_id and b.owner_id = ${currentUser})`,
-      withCheck: sql`exists (select 1 from concepts c join brains b on b.id = c.brain_id
-                             where c.id = concept_id and b.owner_id = ${currentUser})
-                     and ${ownsRecording(t.recordingId)}`,
+    pgPolicy("concept_recordings_read", {
+      for: "select",
+      using: sql`exists (select 1 from concepts c where c.id = concept_id and can_read_brain(c.brain_id))`,
+    }),
+    // Konsep di brain yang boleh disunting, dan rekaman yang memang ada di brain itu.
+    pgPolicy("concept_recordings_write", {
+      for: "insert",
+      withCheck: sql`exists (select 1 from concepts c where c.id = concept_id
+                             and can_edit_brain(c.brain_id) and recording_in_brain(${t.recordingId}, c.brain_id))`,
+    }),
+    pgPolicy("concept_recordings_delete", {
+      for: "delete",
+      using: sql`exists (select 1 from concepts c where c.id = concept_id and can_edit_brain(c.brain_id))`,
     }),
   ],
 ).enableRLS();
@@ -596,14 +704,15 @@ export const relations = pgTable(
   (t) => [
     uniqueIndex("relations_unique_idx").on(t.brainId, t.fromConcept, t.toConcept, sql`lower(${t.label})`),
     index("relations_brain_idx").on(t.brainId),
-    // Kedua ujung harus konsep di brain yang sama (dan, lewat RLS konsep, milik pengguna yang sama).
-    pgPolicy("relations_owner", {
-      for: "all",
-      using: ownsBrain,
-      withCheck: sql`${ownsBrain}
+    pgPolicy("relations_read", { for: "select", using: canReadBrain(t.brainId) }),
+    // Kedua ujung harus konsep di brain yang sama.
+    pgPolicy("relations_write", {
+      for: "insert",
+      withCheck: sql`${canEditBrain(t.brainId)}
         and exists (select 1 from concepts c where c.id = from_concept and c.brain_id = relations.brain_id)
         and exists (select 1 from concepts c where c.id = to_concept and c.brain_id = relations.brain_id)`,
     }),
+    pgPolicy("relations_delete", { for: "delete", using: canEditBrain(t.brainId) }),
   ],
 ).enableRLS();
 
@@ -627,10 +736,16 @@ export const summaryJobs = pgTable(
   (t) => [
     primaryKey({ columns: [t.recordingId, t.brainId] }),
     index("summary_jobs_brain_idx").on(t.brainId),
-    pgPolicy("summary_jobs_owner", {
-      for: "all",
-      using: sql`${ownsRecording(t.recordingId)} and ${ownsBrain}`,
-      withCheck: sql`${ownsRecording(t.recordingId)} and ${ownsBrain}`,
+    pgPolicy("summary_jobs_read", { for: "select", using: canReadBrain(t.brainId) }),
+    pgPolicy("summary_jobs_write", {
+      for: "insert",
+      withCheck: sql`${canEditBrain(t.brainId)} and ${recordingInBrain(t.recordingId, t.brainId)}`,
     }),
+    pgPolicy("summary_jobs_update", {
+      for: "update",
+      using: canEditBrain(t.brainId),
+      withCheck: sql`${canEditBrain(t.brainId)} and ${recordingInBrain(t.recordingId, t.brainId)}`,
+    }),
+    pgPolicy("summary_jobs_delete", { for: "delete", using: sql`${ownsRecording(t.recordingId)} or ${canEditBrain(t.brainId)}` }),
   ],
 ).enableRLS();

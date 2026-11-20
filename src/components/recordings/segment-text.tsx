@@ -11,11 +11,14 @@ export function SegmentText({
   seq,
   text,
   isUncertain,
+  editable = true,
 }: {
   recordingId: string;
   seq: number;
   text: string;
   isUncertain: boolean;
+  /** Hanya pemilik rekaman yang bisa mengoreksi; anggota Collective Brain hanya membaca. */
+  editable?: boolean;
 }) {
   const [shown, setShown] = useState(text);
   const [uncertain, setUncertain] = useState(isUncertain);
@@ -101,6 +104,7 @@ export function SegmentText({
       >
         {shown}
       </span>{" "}
+      {editable && (
       <button
         ref={editButton}
         type="button"
@@ -111,6 +115,7 @@ export function SegmentText({
         <Pencil className="size-3.5" aria-hidden="true" />
         <span className="sr-only sm:not-sr-only">Koreksi</span>
       </button>
+      )}
       {learned > 0 && (
         <span role="status" className="ml-2 text-sm text-muted-foreground">
           {learned} istilah masuk kamus.

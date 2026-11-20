@@ -1,9 +1,9 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { readAsUser, withUser, type UserTransaction } from "@/lib/db/client";
 import { brains, brainSummaries } from "@/lib/db/schema";
 import type { BrainSourceRecording } from "./prompts";
-import { readPrefs, type SummaryPrefs } from "@/lib/prefs/schemas";
+import { DEFAULT_PREFS, readPrefs, type SummaryPrefs } from "@/lib/prefs/schemas";
 import { summarySchema, type BrainSummary } from "./schemas";
 
 /** Akses database untuk summary tingkat brain, atas nama pemilik brain. */
@@ -23,7 +23,12 @@ export interface BrainSource {
   prefs: SummaryPrefs;
 }
 
-const brainRow = z.object({ name: z.string(), topic: z.string().nullable(), description: z.string().nullable() });
+const brainRow = z.object({
+  type: z.enum(["main", "private", "collective"]),
+  name: z.string(),
+  topic: z.string().nullable(),
+  description: z.string().nullable(),
+});
 const recordingRow = z.object({
   id: z.string(),
   title: z.string(),
@@ -33,6 +38,15 @@ const recordingRow = z.object({
 });
 
 const memberRow = z.object({ id: z.string(), summary_at: z.coerce.date() });
+
+/**
+ * Summary rekaman yang dipakai summary brain: untuk Main dan Private Brain, summary Main Brain pemiliknya; untuk
+ * Collective Brain, summary versi brain itu sendiri (aturan 7: tidak pernah dari Main Brain perorangan).
+ */
+const SOURCE_SUMMARY = `join brains tb on tb.id = br.brain_id
+                   join summaries s on s.recording_id = r.id
+                   join brains sb on sb.id = s.brain_id
+                     and ((tb.type = 'collective' and sb.id = tb.id) or (tb.type <> 'collective' and sb.type = 'main'))`;
 
 /**
  * Anggota yang akan dipakai summary brain, tanpa memuat isi summary-nya (ringan, untuk halaman dan
@@ -51,8 +65,7 @@ export async function loadBrainMembership(
       (sql) => sql`select r.id, s.created_at as summary_at
                    from brain_recordings br
                    join recordings r on r.id = br.recording_id and r.status = 'done'
-                   join summaries s on s.recording_id = r.id
-                   join brains mb on mb.id = s.brain_id and mb.type = 'main'
+                   ${sql.unsafe(SOURCE_SUMMARY)}
                    where br.brain_id = ${brainId}
                    order by r.recorded_at desc
                    limit ${MAX_BRAIN_RECORDINGS}`,
@@ -67,15 +80,14 @@ export async function loadBrainMembership(
 /** Bahan summary brain: summary Main Brain tiap rekaman yang selesai diproses. `null` bila brain tidak ada. */
 export async function loadBrainSource(databaseUrl: string, ownerId: string, brainId: string): Promise<BrainSource | null> {
   const [brainRows, recordingRows, prefRows] = await Promise.all([
-    readAsUser(databaseUrl, ownerId, (sql) => sql`select name, topic, description from brains where id = ${brainId}`),
+    readAsUser(databaseUrl, ownerId, (sql) => sql`select type, name, topic, description from brains where id = ${brainId}`),
     readAsUser(
       databaseUrl,
       ownerId,
       (sql) => sql`select r.id, r.title, r.recorded_at, s.layers, s.created_at as summary_at
                    from brain_recordings br
                    join recordings r on r.id = br.recording_id and r.status = 'done'
-                   join summaries s on s.recording_id = r.id
-                   join brains mb on mb.id = s.brain_id and mb.type = 'main'
+                   ${sql.unsafe(SOURCE_SUMMARY)}
                    where br.brain_id = ${brainId}
                    order by r.recorded_at desc
                    limit ${MAX_BRAIN_RECORDINGS}`,
@@ -99,29 +111,26 @@ export async function loadBrainSource(databaseUrl: string, ownerId: string, brai
     })
     .reverse();
   const latest = recordings.reduce<Date | null>((max, r) => (max && max > r.summaryAt ? max : r.summaryAt), null);
+  const { type, ...info } = brain.data;
   return {
-    ...brain.data,
+    ...info,
     recordings: recordings.map((r) => ({ id: r.id, title: r.title, recordedOn: r.recordedOn, layers: r.layers })),
     sourceAt: latest,
-    prefs: readPrefs(z.object({ summary_prefs: z.unknown() }).safeParse(prefRows[0]).data?.summary_prefs),
+    // Aturan 7: Collective Brain tidak memakai preferensi pribadi siapa pun.
+    prefs:
+      type === "collective"
+        ? DEFAULT_PREFS
+        : readPrefs(z.object({ summary_prefs: z.unknown() }).safeParse(prefRows[0]).data?.summary_prefs),
   };
 }
 
 /**
- * Menghapus summary brain (dan konteks AI-nya) yang disusun dari sebuah rekaman, dipanggil sebelum rekaman
- * dihapus supaya isinya tidak tertinggal. Pengguna bisa menyusunnya ulang dari rekaman yang tersisa.
+ * Membersihkan turunan sebuah rekaman di semua brain sebelum rekaman itu dihapus pemiliknya: summary brain (dan
+ * konteks AI-nya) yang memuatnya, keterkaitan konsepnya, dan konsep yang hanya berasal darinya. Lewat fungsi
+ * database `forget_recording`, supaya ikut berlaku di Collective Brain tempat pemiliknya hanya `viewer`.
  */
 export async function dropBrainSummariesFor(tx: UserTransaction, recordingId: string): Promise<void> {
-  const stale = await tx
-    .delete(brainSummaries)
-    .where(sql`${brainSummaries.recordingIds} @> ${JSON.stringify([recordingId])}::jsonb`)
-    .returning({ brainId: brainSummaries.brainId });
-  if (stale.length > 0) {
-    await tx
-      .update(brains)
-      .set({ contextSummary: null })
-      .where(inArray(brains.id, stale.map((r) => r.brainId)));
-  }
+  await tx.execute(sql`select forget_recording(${recordingId})`);
 }
 
 export type BrainSummaryPatch = Partial<{

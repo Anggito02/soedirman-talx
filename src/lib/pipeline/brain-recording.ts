@@ -14,26 +14,43 @@ const brainRow = z.object({
   name: z.string(),
   topic: z.string().nullable(),
   description: z.string().nullable(),
+  context_summary: z.string().nullable(),
   member: z.boolean(),
+  can_edit: z.boolean(),
 });
 
-/** Brain tujuan, bila milik pemilik, bukan Main Brain, dan memuat rekaman itu. `null` bila tidak memenuhi. */
+export interface BrainTarget {
+  focus: BrainFocus;
+  type: "private" | "collective";
+  /** Konteks brain itu sendiri; dipakai Collective Brain sebagai pengganti konteks Main Brain (aturan 7). */
+  contextSummary: string | null;
+}
+
+/**
+ * Brain tujuan, bila pengguna boleh menyuntingnya (pemilik, atau `editor`/`owner` Collective Brain), bukan Main
+ * Brain, dan memuat rekaman itu. `null` bila tidak memenuhi.
+ */
 export async function loadBrainFocus(
   databaseUrl: string,
-  ownerId: string,
+  userId: string,
   brainId: string,
   recordingId: string,
-): Promise<BrainFocus | null> {
+): Promise<BrainTarget | null> {
   const rows = await readAsUser(
     databaseUrl,
-    ownerId,
-    (sql) => sql`select b.type, b.name, b.topic, b.description,
-                        exists (select 1 from brain_recordings br where br.brain_id = b.id and br.recording_id = ${recordingId}) as member
+    userId,
+    (sql) => sql`select b.type, b.name, b.topic, b.description, b.context_summary,
+                        recording_in_brain(${recordingId}, b.id) as member,
+                        can_edit_brain(b.id) as can_edit
                  from brains b where b.id = ${brainId}`,
   );
   const row = brainRow.safeParse(rows[0]);
-  if (!row.success || row.data.type === "main" || !row.data.member) return null;
-  return { name: row.data.name, topic: row.data.topic, description: row.data.description };
+  if (!row.success || row.data.type === "main" || !row.data.member || !row.data.can_edit) return null;
+  return {
+    focus: { name: row.data.name, topic: row.data.topic, description: row.data.description },
+    type: row.data.type,
+    contextSummary: row.data.context_summary,
+  };
 }
 
 export async function updateSummaryJob(

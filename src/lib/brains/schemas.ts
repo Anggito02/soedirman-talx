@@ -8,8 +8,19 @@ const description = z.string().trim().max(500, "Deskripsi paling panjang 500 hur
 const blankToNull = (value: string | null | undefined) => value || null;
 
 export const createBrainSchema = z
-  .object({ name, topic: topic.nullish(), description: description.nullish() })
-  .transform((v) => ({ name: v.name, topic: blankToNull(v.topic), description: blankToNull(v.description) }));
+  .object({
+    name,
+    topic: topic.nullish(),
+    description: description.nullish(),
+    /** Private Brain hanya untuk pemiliknya; Collective Brain dipakai bersama anggota (Fase 3). */
+    type: z.enum(["private", "collective"]).default("private"),
+  })
+  .transform((v) => ({ type: v.type, name: v.name, topic: blankToNull(v.topic), description: blankToNull(v.description) }));
+
+/** Peran yang bisa diberikan lewat undangan; `owner` hanya lewat pengubahan peran oleh pemilik. */
+export const inviteRoleSchema = z.object({ role: z.enum(["editor", "viewer"]) });
+export const memberRoleSchema = z.object({ role: z.enum(["owner", "editor", "viewer"]) });
+export const acceptInviteSchema = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, "Tautan undangan tidak valid.") });
 
 /** Hanya kolom yang dikirim yang diubah; mengirim teks kosong mengosongkan kolomnya. */
 export const updateBrainSchema = z
