@@ -17,7 +17,8 @@ import {
  * Penggabungan konsep sebuah brain ke tabel `concepts`, `concept_recordings`, dan `relations` (docs/PLAN.md
  * bagian 8 tahap 5). Panggilan AI (embedding dan konfirmasi) disuntikkan supaya bisa diuji tanpa penyedia.
  * Semua akses database lewat `withUser`, jadi Row Level Security berlaku. Jumlah perjalanan ke database dijaga
- * tetap kecil: satu baca, satu pencarian tetangga terdekat untuk semua konsep baru, dan satu transaksi tulis.
+ * tetap kecil: satu baca, satu pencarian tetangga terdekat untuk semua konsep baru, dan satu transaksi tulis yang
+ * menulis per kelompok.
  */
 
 export interface ConceptRef {
@@ -40,6 +41,12 @@ export interface MergeResult {
 }
 
 const EMBED_BATCH = 50;
+/** Pasangan per panggilan konfirmasi AI; lebih banyak dari ini membuat balasan berisiko terpotong. */
+export const CONFIRM_BATCH = 20;
+const WRITE_BATCH = 50;
+const MAX_ALIASES = 20;
+
+const countRow = z.object({ n: z.coerce.number() });
 
 const knownRow = z.object({ id: z.string(), name: z.string(), aliases: z.array(z.string()) });
 const nearestRow = z.object({
@@ -79,9 +86,12 @@ export async function mergeBrainConcepts(
     vectors.push(...(await deps.embed(unknown.slice(i, i + EMBED_BATCH).map(embeddingText))));
   }
 
-  // Tetangga terdekat di antara konsep tersimpan, untuk semua konsep baru sekaligus.
+  // Tetangga terdekat di antara konsep tersimpan brain ini, untuk semua konsep baru sekaligus. Jaraknya dihitung
+  // persis terhadap konsep brain ini (CTE `materialized` tidak bisa memakai indeks HNSW). Indeks HNSW mencakup semua
+  // brain dan menyaring brain setelah mengambil kandidat, sehingga bisa tidak menemukan apa pun saat database berisi
+  // banyak brain. Konsep per brain hanya ratusan, jadi hitungan persis tetap murah.
   const nearestStored = new Map<number, z.infer<typeof nearestRow>>();
-  if (unknown.length > 0) {
+  if (unknown.length > 0 && known.length > 0) {
     const literals = sql.join(
       vectors.map((v) => sql`${toVectorLiteral(v)}`),
       sql`, `,
@@ -91,12 +101,14 @@ export async function mergeBrainConcepts(
         with q as (
           select ord::int as idx, v::vector as v
           from unnest(array[${literals}]::text[]) with ordinality as t(v, ord)
+        ), b as materialized (
+          select id, name, definition, embedding from concepts
+          where brain_id = ${brainId} and embedding is not null
         )
         select q.idx, n.id, n.name, n.definition, n.sim
         from q cross join lateral (
           select id, name, definition, 1 - (embedding <=> q.v) as sim
-          from concepts
-          where brain_id = ${brainId} and embedding is not null
+          from b
           order by embedding <=> q.v
           limit 1
         ) n`);
@@ -149,9 +161,16 @@ export async function mergeBrainConcepts(
   }
 
   if (pending.length > 0) {
-    const answers = await deps.confirm(
-      pending.map((p) => ({ a: { name: unknown[p.index].name, definition: unknown[p.index].definition }, b: p.target.ref })),
-    );
+    // Per kelompok kecil supaya balasan AI tidak terpotong; kelompok berjalan bersamaan.
+    const groups: Array<typeof pending> = [];
+    for (let i = 0; i < pending.length; i += CONFIRM_BATCH) groups.push(pending.slice(i, i + CONFIRM_BATCH));
+    const answers = (
+      await Promise.all(
+        groups.map((group) =>
+          deps.confirm(group.map((p) => ({ a: { name: unknown[p.index].name, definition: unknown[p.index].definition }, b: p.target.ref }))),
+        ),
+      )
+    ).flat();
     for (const [i, p] of pending.entries()) {
       const candidate = unknown[p.index];
       if (answers[i]) {
@@ -164,57 +183,94 @@ export async function mergeBrainConcepts(
     }
   }
 
-  // Satu transaksi tulis: konsep baru, ejaan lain, keterkaitan rekaman, hubungan, lalu pembersihan.
+  // Ejaan lain baru untuk konsep tersimpan, dihitung dari bacaan awal: tanpa duplikat (tanpa beda huruf besar),
+  // paling banyak MAX_ALIASES.
+  const knownById = new Map(known.map((k) => [k.id, k]));
+  const aliasUpdates: Array<{ id: string; aliases: string[] }> = [];
+  for (const [conceptId, adds] of aliasAdds) {
+    const stored = knownById.get(conceptId);
+    if (!stored) continue;
+    const seen = new Set([stored.name, ...stored.aliases].map((a) => a.toLowerCase()));
+    const aliases = [...stored.aliases];
+    for (const alias of adds) {
+      if (seen.has(alias.toLowerCase())) continue;
+      seen.add(alias.toLowerCase());
+      aliases.push(alias);
+    }
+    if (aliases.length > stored.aliases.length) aliasUpdates.push({ id: conceptId, aliases: aliases.slice(0, MAX_ALIASES) });
+  }
+
+  // Satu transaksi tulis: konsep baru, ejaan lain, keterkaitan rekaman, hubungan, lalu pembersihan. Tiap jenis
+  // ditulis per kelompok (jsonb_to_recordset), bukan satu pernyataan per baris.
   const outcome = await withUser(databaseUrl, ownerId, async (tx) => {
     const freshIds: string[] = [];
-    for (const f of fresh) {
+    for (let start = 0; start < fresh.length; start += WRITE_BATCH) {
+      const group = fresh.slice(start, start + WRITE_BATCH).map((f, i) => ({
+        ord: i,
+        name: f.candidate.name,
+        definition: f.candidate.definition,
+        aliases: f.aliases,
+        embedding: toVectorLiteral(f.vector),
+      }));
       // Aman diulang: konsep bernama sama di brain ini dipakai ulang.
       const result = await tx.execute(sql`
-        insert into concepts (brain_id, name, definition, aliases, embedding)
-        values (${brainId}, ${f.candidate.name}, ${f.candidate.definition},
-                ${f.aliases.length > 0 ? sql`array[${sql.join(f.aliases.map((a) => sql`${a}`), sql`, `)}]::text[]` : sql`'{}'::text[]`},
-                ${toVectorLiteral(f.vector)}::vector)
-        on conflict (brain_id, lower(name)) do update set updated_at = now()
-        returning id`);
-      freshIds.push(z.object({ id: z.string() }).parse(result.rows[0]).id);
+        with input as (
+          select * from jsonb_to_recordset(${JSON.stringify(group)}::jsonb)
+            as x(ord int, name text, definition text, aliases jsonb, embedding text)
+        ), ins as (
+          insert into concepts (brain_id, name, definition, aliases, embedding)
+          select ${brainId}, name, definition,
+                 array(select jsonb_array_elements_text(aliases)), embedding::vector
+          from input
+          on conflict (brain_id, lower(name)) do update set updated_at = now()
+          returning id, lower(name) as k
+        )
+        select input.ord, ins.id from input join ins on ins.k = lower(input.name) order by input.ord`);
+      const ids = z.array(z.object({ ord: z.coerce.number(), id: z.string() })).parse(result.rows);
+      if (ids.length !== group.length) throw new Error("Jumlah konsep tersimpan tidak sesuai.");
+      freshIds.push(...ids.map((r) => r.id));
     }
-    for (const [conceptId, aliases] of aliasAdds) {
-      for (const alias of aliases) {
-        await tx.execute(sql`
-          update concepts
-          set aliases = case
-                when lower(name) = lower(${alias}) or exists (select 1 from unnest(aliases) a where lower(a) = lower(${alias}))
-                  then aliases
-                else (aliases || array[${alias}]::text[])[1:20]
-              end,
-              updated_at = now()
-          where id = ${conceptId}`);
-      }
+    for (let start = 0; start < aliasUpdates.length; start += WRITE_BATCH) {
+      const group = aliasUpdates.slice(start, start + WRITE_BATCH);
+      await tx.execute(sql`
+        update concepts c
+        set aliases = array(select jsonb_array_elements_text(x.aliases)), updated_at = now()
+        from jsonb_to_recordset(${JSON.stringify(group)}::jsonb) as x(id uuid, aliases jsonb)
+        where c.id = x.id and c.brain_id = ${brainId}`);
     }
 
     const conceptOf = new Map(storedOf);
     for (const [key, target] of assignment) conceptOf.set(key, target.kind === "stored" ? target.id : freshIds[target.index]);
 
-    const links = new Set<string>();
+    const recordingsOf = new Map<string, Set<string>>();
     for (const c of candidates) {
       const id = conceptOf.get(c.key);
-      if (id) for (const r of c.recordingIds) links.add(`${id}|${r}`);
+      if (!id) continue;
+      const set = recordingsOf.get(id) ?? new Set<string>();
+      for (const r of c.recordingIds) set.add(r);
+      recordingsOf.set(id, set);
     }
+    const links = [...recordingsOf].flatMap(([concept_id, recs]) => [...recs].map((recording_id) => ({ concept_id, recording_id })));
     await tx.execute(sql`
       delete from concept_recordings where concept_id in (select id from concepts where brain_id = ${brainId})`);
-    for (const link of links) {
-      const [conceptId, recordingId] = link.split("|");
+    for (let start = 0; start < links.length; start += WRITE_BATCH * 4) {
       await tx.execute(sql`
-        insert into concept_recordings (concept_id, recording_id) values (${conceptId}, ${recordingId})
+        insert into concept_recordings (concept_id, recording_id)
+        select concept_id, recording_id
+        from jsonb_to_recordset(${JSON.stringify(links.slice(start, start + WRITE_BATCH * 4))}::jsonb)
+          as x(concept_id uuid, recording_id uuid)
         on conflict do nothing`);
     }
 
     const rels = mergeRelations(maps, conceptOf);
     await tx.execute(sql`delete from relations where brain_id = ${brainId}`);
-    for (const r of rels) {
+    for (let start = 0; start < rels.length; start += WRITE_BATCH * 4) {
+      const group = rels.slice(start, start + WRITE_BATCH * 4).map((r) => ({ from_concept: r.from, to_concept: r.to, label: r.label, support: r.support }));
       await tx.execute(sql`
         insert into relations (brain_id, from_concept, to_concept, label, support)
-        values (${brainId}, ${r.from}, ${r.to}, ${r.label}, ${r.support})
+        select ${brainId}, from_concept, to_concept, label, support
+        from jsonb_to_recordset(${JSON.stringify(group)}::jsonb)
+          as x(from_concept uuid, to_concept uuid, label text, support int)
         on conflict do nothing`);
     }
     // Konsep yang tidak lagi disebut rekaman mana pun dihapus.
@@ -222,7 +278,7 @@ export async function mergeBrainConcepts(
       delete from concepts c where c.brain_id = ${brainId}
         and not exists (select 1 from concept_recordings cr where cr.concept_id = c.id)`);
     const count = await tx.execute(sql`select count(*)::int as n from concepts where brain_id = ${brainId}`);
-    return { total: Number((count.rows[0] as { n?: unknown } | undefined)?.n ?? 0), relations: rels.length };
+    return { total: countRow.parse(count.rows[0]).n, relations: rels.length };
   });
 
   return { concepts: outcome.total, created: fresh.length, merged, confirmed, relations: outcome.relations };

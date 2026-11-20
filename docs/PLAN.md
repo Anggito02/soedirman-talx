@@ -451,6 +451,15 @@ Peta di halaman brain kini digambar dari tabel ini (paling banyak 15 konsep, diu
 hubungan), bukan dari peta buatan AI; bila belum ada, peta AI tetap dipakai. Kegagalan langkah ini tidak
 menggagalkan summary brain. `relations` belum mencatat bukti per segmen (`evidence` menyusul).
 
+Perbaikan release-gate (20 November 2026): pencarian konsep terdekat untuk penggabungan dihitung persis terhadap
+konsep brain itu saja, tidak lewat indeks HNSW. Indeks HNSW mencakup semua brain, dan filter brain diterapkan setelah
+indeks mengambil kandidat, sehingga konsep yang sama bisa tidak ditemukan saat database berisi banyak brain. Konsep
+per brain berjumlah ratusan, jadi hitungan persis tetap cepat; indeks HNSW disimpan untuk pencarian lintas brain
+(saran koneksi, Fase 3). Konfirmasi AI dikirim per kelompok 20 pasangan; balasan yang tidak dikenali dianggap
+"berbeda" (sesuai aturan "bila ragu, anggap berbeda") tanpa mengulang langkah. Tulis konsep, keterkaitan, dan
+hubungan dilakukan per kelompok, bukan satu pernyataan per baris. Menyusun ulang summary versi brain yang sama baru
+bisa satu menit setelah penyusunan terakhir, supaya jatah Workers AI tidak habis karena klik berulang.
+
 **Keputusan potongan kedua (16 November 2026):** summary tingkat brain disusun dari summary Main Brain tiap
 rekaman anggota, bukan dari ekstraksi mentah, dan dijalankan saat tombol ditekan (bukan otomatis tiap rekaman
 dimasukkan, supaya biaya terkendali). Disimpan di tabel `brain_summaries` (satu baris per brain: status, lima lapis

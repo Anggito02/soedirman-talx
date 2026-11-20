@@ -10,6 +10,8 @@ type Context = { params: Promise<{ id: string; recordingId: string }> };
 
 /** Penyusunan yang "sedang berjalan" selama ini dianggap macet (lebih lama dari waktu terburuk satu langkah AI). */
 const STALE_MS = 35 * 60_000;
+/** Jeda minimal sebelum menyusun ulang, supaya klik berulang tidak menghabiskan jatah Workers AI. */
+const COOLDOWN_MS = 60_000;
 
 const statusRow = z.object({ status: z.enum(["processing", "done", "failed"]), error: z.string().nullable() });
 
@@ -47,11 +49,21 @@ export async function POST(_request: Request, { params }: Context) {
       .onConflictDoUpdate({
         target: [summaryJobs.recordingId, summaryJobs.brainId],
         set: { status: "processing", error: null, updatedAt: new Date() },
-        setWhere: sql`${summaryJobs.status} <> 'processing' or ${summaryJobs.updatedAt} < ${new Date(Date.now() - STALE_MS)}`,
+        setWhere: sql`(${summaryJobs.status} <> 'processing' and ${summaryJobs.updatedAt} < ${new Date(Date.now() - COOLDOWN_MS)})
+                      or ${summaryJobs.updatedAt} < ${new Date(Date.now() - STALE_MS)}`,
       })
       .returning({ brainId: summaryJobs.brainId }),
   );
-  if (claimed.length === 0) return jsonError(409, "Summary versi brain ini sedang disusun.");
+  if (claimed.length === 0) {
+    const rows = await readAsUser(
+      db,
+      user.id,
+      (q) => q`select status, error from summary_jobs where brain_id = ${id} and recording_id = ${recordingId}`,
+    );
+    const current = statusRow.safeParse(rows[0]);
+    if (current.success && current.data.status === "processing") return jsonError(409, "Summary versi brain ini sedang disusun.");
+    return jsonError(429, "Summary versi brain ini baru saja disusun. Tunggu satu menit sebelum menyusun ulang.");
+  }
 
   try {
     await env.BRAIN.create({

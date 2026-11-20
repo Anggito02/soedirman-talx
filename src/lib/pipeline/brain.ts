@@ -51,21 +51,33 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
           {
             embed: (texts) => new WorkersAiEmbedder(ai).embed(texts),
             confirm: async (pairs) => {
-              const answer = await generator.generate({
-                ...conceptMatchPrompt({ brain: source.name, pairs }),
-                schema: conceptMatchSchema,
-                maxTokens: 500,
-              });
+              const answer = await generator
+                .generate({
+                  ...conceptMatchPrompt({ brain: source.name, pairs }),
+                  schema: conceptMatchSchema,
+                  maxTokens: 500,
+                })
+                .catch((cause: unknown) => {
+                  // Balasan yang tidak dikenali tidak membaik dengan diulang; sesuai aturan "bila ragu, anggap berbeda".
+                  if (cause instanceof AiProviderError && !cause.retryable) return null;
+                  throw cause;
+                });
+              if (!answer) return pairs.map(() => false);
               await logUsage(db, ownerId, { recordingId: null, stage: "gabung-konsep", model: answer.model, usage: answer.usage });
               const same = new Set(answer.data.sama);
               return pairs.map((_, i) => same.has(i + 1));
             },
           },
-        );
+        ).catch((cause: unknown) => {
+          // Galat penyedia yang tidak bisa pulih (mis. bentuk embedding salah) tidak perlu diulang.
+          if (cause instanceof AiProviderError && !cause.retryable) throw new NonRetryableError(cause.message);
+          throw cause;
+        });
         return result;
       });
-    } catch {
-      // Dicatat di riwayat Workflow; summary tetap disusun.
+    } catch (cause) {
+      // Summary tetap disusun dengan peta buatan AI sebagai cadangan; jejaknya dicatat tanpa isi rekaman.
+      console.error("gabung-konsep gagal", { brainId, error: cause instanceof Error ? cause.name : "unknown" });
     }
 
     try {

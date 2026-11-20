@@ -1,11 +1,11 @@
 import { neon } from "@neondatabase/serverless";
-import { eq } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ensureAccount } from "@/lib/account/bootstrap";
 import type { RecordingMap } from "@/lib/concepts/merge";
-import { mergeBrainConcepts, pruneOrphanConcepts, type MergeDeps } from "@/lib/concepts/store";
+import { CONFIRM_BATCH, mergeBrainConcepts, pruneOrphanConcepts, type MergeDeps } from "@/lib/concepts/store";
 import { withUser } from "@/lib/db/client";
-import { brains, concepts, EMBEDDING_DIMENSIONS, recordings, relations } from "@/lib/db/schema";
+import { brains, conceptRecordings, concepts, EMBEDDING_DIMENSIONS, recordings, relations } from "@/lib/db/schema";
 
 /**
  * Penggabungan konsep per brain (docs/PLAN.md bagian 8 tahap 5; Fase 2) terhadap Neon sungguhan, dengan
@@ -34,9 +34,14 @@ const VECTORS: Record<string, number[]> = {
   Jalan: vec(3),
   "Perbaikan jalan": vec(4, { axis: 3, cos: 0.86 }), // ragu: AI ditanya
   Gotong: vec(5),
+  Pupuk: vec(10),
+  "Pupuk organik": vec(11, { axis: 10, cos: 0.97 }), // hampir sama dengan Pupuk
 };
+/** Banyak konsep yang sama-sama "ragu" terhadap Pupuk, untuk menguji konfirmasi per kelompok. */
+const VARIANTS = Array.from({ length: CONFIRM_BATCH + 5 }, (_, i) => `Varian ${i + 1}`);
+for (const [i, name] of VARIANTS.entries()) VECTORS[name] = vec(100 + i, { axis: 10, cos: 0.86 });
 
-function deps(answer: boolean, calls: { embedded: string[]; confirmed: number }): MergeDeps {
+function deps(answer: boolean, calls: { embedded: string[]; confirmed: number; groups?: number[] }): MergeDeps {
   return {
     async embed(texts) {
       calls.embedded.push(...texts);
@@ -48,6 +53,7 @@ function deps(answer: boolean, calls: { embedded: string[]; confirmed: number })
     },
     async confirm(pairs) {
       calls.confirmed += pairs.length;
+      calls.groups?.push(pairs.length);
       return pairs.map(() => answer);
     },
   };
@@ -167,5 +173,64 @@ describe.skipIf(!url)("Penggabungan konsep per brain", { timeout: 120_000 }, () 
     );
     const message = [forged, (forged as Error | null)?.cause].map((e) => (e instanceof Error ? e.message : "")).join(" | ");
     expect(message).toMatch(/row-level security/);
+  });
+
+  it("orang lain tidak melihat keterkaitan konsep-rekaman dan tidak bisa memalsukannya", async () => {
+    const niaConcepts = (await withUser(url, nia.id, (tx) => tx.select({ id: concepts.id }).from(concepts).where(eq(concepts.brainId, brainId)))).map(
+      (c) => c.id,
+    );
+    const seen = await withUser(url, oki.id, (tx) => tx.select().from(conceptRecordings).where(inArray(conceptRecordings.conceptId, niaConcepts)));
+    expect(seen).toEqual([]);
+    const { okiConcept, okiRec } = await withUser(url, oki.id, async (tx) => {
+      const [c] = await tx.insert(concepts).values({ brainId: okiBrain, name: "Milik Oki" }).returning({ id: concepts.id });
+      const [r] = await tx.insert(recordings).values({ ownerId: oki.id, title: "Rekaman Oki", source: "uploaded" }).returning({ id: recordings.id });
+      return { okiConcept: c.id, okiRec: r.id };
+    });
+    const attempt = (conceptId: string, recordingId: string) =>
+      withUser(url, oki.id, (tx) => tx.insert(conceptRecordings).values({ conceptId, recordingId })).then(
+        () => null,
+        (e: unknown) => [e, (e as Error | null)?.cause].map((x) => (x instanceof Error ? x.message : "")).join(" | "),
+      );
+    // Konsep milik orang lain ke rekaman sendiri, dan konsep sendiri ke rekaman orang lain: keduanya ditolak.
+    expect(await attempt(niaConcepts[0], okiRec)).toMatch(/row-level security/);
+    expect(await attempt(okiConcept, rec[0])).toMatch(/row-level security/);
+  });
+
+  it("konsep terdekat dicari di brain ini saja walau brain lain punya banyak konsep yang lebih mirip", async () => {
+    const { tani, lain, recTani } = await withUser(url, nia.id, async (tx) => {
+      const [t] = await tx.insert(brains).values({ type: "private", ownerId: nia.id, name: "Tani" }).returning({ id: brains.id });
+      const [l] = await tx.insert(brains).values({ type: "private", ownerId: nia.id, name: "Lain" }).returning({ id: brains.id });
+      const [r] = await tx.insert(recordings).values({ ownerId: nia.id, title: "Rapat tani", source: "uploaded" }).returning({ id: recordings.id });
+      return { tani: t.id, lain: l.id, recTani: r.id };
+    });
+    // Brain lain berisi 60 konsep yang persis sama dengan "Pupuk organik": cukup untuk memenuhi kandidat indeks HNSW.
+    const literal = `[${VECTORS["Pupuk organik"].join(",")}]`;
+    await withUser(url, nia.id, (tx) =>
+      tx.execute(sql`
+        insert into concepts (brain_id, name, embedding)
+        select ${lain}, 'Pengalih ' || g, ${literal}::vector from generate_series(1, 60) g`),
+    );
+    const first = await mergeBrainConcepts(url, nia.id, tani, [{ recordingId: recTani, konsep: [{ nama: "Pupuk", definisi: "" }], hubungan: [] }], deps(true, { embedded: [], confirmed: 0 }));
+    expect(first.created).toBe(1);
+    const second = await mergeBrainConcepts(
+      url,
+      nia.id,
+      tani,
+      [{ recordingId: recTani, konsep: [{ nama: "Pupuk", definisi: "" }, { nama: "Pupuk organik", definisi: "" }], hubungan: [] }],
+      deps(true, { embedded: [], confirmed: 0 }),
+    );
+    expect(second).toMatchObject({ merged: 1, created: 0, concepts: 1 });
+
+    // Banyak pasangan ragu dikonfirmasi per kelompok, tidak dalam satu panggilan besar.
+    const calls = { embedded: [] as string[], confirmed: 0, groups: [] as number[] };
+    const third = await mergeBrainConcepts(
+      url,
+      nia.id,
+      tani,
+      [{ recordingId: recTani, konsep: [{ nama: "Pupuk", definisi: "" }, ...VARIANTS.map((nama) => ({ nama, definisi: "" }))], hubungan: [] }],
+      deps(false, calls),
+    );
+    expect(calls.groups.sort((a, b) => b - a)).toEqual([CONFIRM_BATCH, 5]);
+    expect(third).toMatchObject({ created: VARIANTS.length, confirmed: 0, concepts: VARIANTS.length + 1 });
   });
 });
