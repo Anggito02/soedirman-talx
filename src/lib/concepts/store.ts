@@ -209,7 +209,7 @@ export async function mergeBrainConcepts(
         ord: i,
         name: f.candidate.name,
         definition: f.candidate.definition,
-        aliases: f.aliases,
+        aliases: f.aliases.slice(0, MAX_ALIASES),
         embedding: toVectorLiteral(f.vector),
       }));
       // Aman diulang: konsep bernama sama di brain ini dipakai ulang.

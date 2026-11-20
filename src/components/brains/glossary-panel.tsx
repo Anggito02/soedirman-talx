@@ -25,10 +25,14 @@ export function GlossaryPanel({ brainId, terms }: { brainId: string; terms: Glos
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    const aliases = String(data.get("aliases") ?? "")
-      .split(",")
-      .map((a) => a.trim())
-      .filter(Boolean);
+    const aliases = [
+      ...new Set(
+        String(data.get("aliases") ?? "")
+          .split(",")
+          .map((a) => a.trim())
+          .filter(Boolean),
+      ),
+    ];
     setError(null);
     setPending(true);
     const response = await fetch(`/api/brains/${brainId}/glossary`, {
@@ -137,8 +141,8 @@ export function GlossaryPanel({ brainId, terms }: { brainId: string; terms: Glos
                   {t.aliases.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                       <span>Terdengar:</span>
-                      {t.aliases.map((alias) => (
-                        <span key={alias} className="rounded-md bg-secondary px-1.5 py-0.5 text-secondary-foreground">
+                      {t.aliases.map((alias, i) => (
+                        <span key={`${alias}-${i}`} className="rounded-md bg-secondary px-1.5 py-0.5 text-secondary-foreground">
                           {alias}
                         </span>
                       ))}

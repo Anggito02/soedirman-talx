@@ -222,7 +222,7 @@ function Group({
  */
 export function ConceptMap({ peta }: { peta: Peta }) {
   const graph = useMemo(() => layoutConcepts(peta.konsep, peta.hubungan), [peta]);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [picked, setSelected] = useState<string | null>(null);
   const cards = useRef(new Map<string, HTMLElement>());
   const { names, edges, linked, loose } = useMemo(() => {
     const edges = graph.groups.flatMap((g) => g.edges);
@@ -243,6 +243,8 @@ export function ConceptMap({ peta }: { peta: Peta }) {
   }, [graph, peta.konsep]);
   if (peta.konsep.length === 0) return null;
 
+  // Pilihan lama yang konsepnya sudah tidak ada (summary disusun ulang) diabaikan.
+  const selected = picked !== null && names.has(picked) ? picked : null;
   const near = selected
     ? new Set([selected, ...edges.filter((e) => e.from === selected || e.to === selected).flatMap((e) => [e.from, e.to])])
     : null;
@@ -251,7 +253,8 @@ export function ConceptMap({ peta }: { peta: Peta }) {
   const jump = (key: string) => {
     setSelected(key);
     const card = cards.current.get(key);
-    card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    card?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "nearest" });
     card?.focus({ preventScroll: true });
   };
 
@@ -263,8 +266,9 @@ export function ConceptMap({ peta }: { peta: Peta }) {
             Tekan konsep untuk menyorot hubungannya, atau geser untuk mengatur susunan. Panah menunjukkan arah: &ldquo;A
             menuju B&rdquo; berarti panah dari A ke B.
           </p>
-          {graph.groups.map((group, i) => (
-            <div key={i} className="rounded-2xl border border-border bg-card p-3">
+          {graph.groups.map((group) => (
+            // Kunci dari isi kelompok: bila peta berubah, susunan hasil geser ikut diatur ulang.
+            <div key={group.nodes.map((n) => n.key).sort().join("|")} className="rounded-2xl border border-border bg-card p-3">
               <Group group={group} selected={selected} near={near} onSelect={toggle} />
             </div>
           ))}
@@ -324,17 +328,15 @@ export function ConceptMap({ peta }: { peta: Peta }) {
                       return (
                         <li key={i} className="flex items-start gap-2 leading-snug">
                           <Icon className="mt-0.5 size-3.5 shrink-0 text-kunyit" aria-hidden="true" />
-                          <span className="sr-only">
-                            {outgoing ? `${k.nama} ${e.label} ${otherName}` : `${otherName} ${e.label} ${k.nama}`}:
-                          </span>
-                          <span aria-hidden="true" className="flex flex-wrap gap-x-1.5">
+                          <span className="flex flex-wrap gap-x-1.5">
+                            {/* Nama konsep kartu ini hanya untuk pembaca layar; arah terlihat dari ikon. */}
                             {outgoing ? (
                               <>
-                                {label} {other}
+                                <span className="sr-only">{k.nama}</span> {label} {other}
                               </>
                             ) : (
                               <>
-                                {other} {label}
+                                {other} {label} <span className="sr-only">{k.nama}</span>
                               </>
                             )}
                           </span>
