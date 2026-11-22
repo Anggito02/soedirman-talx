@@ -1,62 +1,80 @@
 # Laporan Release Gate
 
-- **Tanggal:** 20 November 2026 (gate penutup Fase 2, putaran kedua; putaran pertama NO-GO)
-- **Commit:** `0bbd2a4` (cabang `fase-1`) ditambah perbaikan temuan putaran ini, yang di-commit bersama laporan ini.
-- **Cakupan:** Fase 1 dan seluruh Fase 2. Putaran ini memeriksa perbaikan temuan putaran pertama (`1447f50`) dan
-  desain ulang peta pengetahuan, daftar konsep, tindak lanjut, Inti, preferensi, serta kamus istilah (`0bbd2a4`).
+- **Tanggal:** 22 November 2026 (sebelum merge Fase 3 bagian 1 dan 2 ke `main`)
+- **Commit:** `b031f69` (cabang `fase-1`); `main` di `82f1250` (gate penutup Fase 2, GO dengan catatan).
+- **Cakupan:** perubahan `82f1250..b031f69`: Collective Brain, anggota, peran, tautan undangan (migrasi 0018, 0019),
+  saran koneksi (migrasi 0020), dan perbaikan halaman 500 saat Neon Auth memperbarui sesi.
 
 ## Vonis: GO dengan catatan
 
-Tahap 1 lulus. Tahap 2 menemukan satu HIGH (aksesibilitas) dan satu MEDIUM pada komponen peta. Keduanya sudah
-diperbaiki di putaran ini, lalu diperiksa ulang oleh pemeriksa React dengan hasil AMAN. Sisanya hanya LOW.
-Ketiga perbaikan putaran pertama (pencarian konsep per brain, konfirmasi AI berkelompok, tulis berkelompok)
-terverifikasi benar oleh pemeriksa kode dan database.
+Tahap 1 lulus seluruhnya. Tahap 2 (enam pemeriksa) tidak menemukan CRITICAL. Dua temuan HIGH dari pemeriksa performa
+diukur langsung di Neon dan diturunkan ke MEDIUM (lihat di bawah). Sisanya MEDIUM dan LOW. Aturan 1 sampai 7 dinyatakan
+terpenuhi oleh pemeriksa keamanan dan kode; aturan 8 tetap dijaga rute audio yang membaca lewat RLS.
 
 ## Tahap 1 — Kesehatan build
 
 | Pemeriksaan | Hasil |
 |---|---|
-| `npm run check` (tipe, lint, unit) | Lulus, 93 tes (juga setelah perbaikan) |
+| `npm run check` (tipe, lint, unit) | Lulus, 100 tes |
 | `npm run build` | Lulus |
-| `npm run test:db` (Neon) | Lulus, 71 tes |
-| `npx playwright test` | Lulus, 7 tes, pada dev server yang sudah dihangatkan. Saat server baru dinyalakan, dua tes pertama gagal karena Vite mengoptimalkan ulang dependensi dan memuat ulang halaman di kunjungan pertama (masalah lingkungan tes, bukan aplikasi). |
+| `npm run test:db` (Neon) | Lulus, 85 tes (termasuk `collective.test.ts` dan `connections.test.ts`) |
+| `npx playwright test` | Lulus, 8 tes, pada dev server yang sudah dihangatkan |
 | `npm audit --omit=dev` | 13 moderate, tanpa high/critical (tetap sama) |
 | `git ls-files` file rahasia | Hanya `.env.example` |
 
 ## Tahap 2 — Temuan
 
-Pemeriksa: code-reviewer (AMAN), security-reviewer (AMAN), performance-optimizer (AMAN), typescript-reviewer
-(AMAN), react-reviewer (HIGH dan MEDIUM, sudah diperbaiki; pemeriksaan ulang AMAN), database-reviewer.
+Pemeriksa: security-reviewer, database-reviewer, code-reviewer, typescript-reviewer, react-reviewer,
+performance-optimizer. Semuanya tanpa CRITICAL.
 
-### Sudah diperbaiki di putaran ini
+### HIGH yang diturunkan setelah diukur
 
-- **[HIGH] Tombol nama konsep di dalam `aria-hidden`** — `src/components/recordings/concept-map.tsx`. Pembaca layar
-  mendarat di tombol tanpa nama. Kini baris hubungan terbaca utuh ("A dipengaruhi B") tanpa bagian tersembunyi.
-- **[MEDIUM] Susunan hasil geser dan pilihan tidak ikut diatur ulang saat peta berubah** — kunci kelompok kini dari
-  isinya, dan pilihan yang konsepnya hilang diabaikan.
-- [LOW] Gulir halus mengikuti pengaturan "kurangi gerakan"; alias kamus istilah tanpa duplikat; alias konsep baru
-  dibatasi 20.
+Pemeriksa performa menandai fungsi `SECURITY DEFINER` di kebijakan RLS (`recording_shared_with_me` di
+`transcript_segments`, `can_read_brain` di `concepts`/`relations`) sebagai HIGH karena dipanggil per baris. Diukur dengan
+`EXPLAIN ANALYZE` sebagai `app_user` pada rekaman terpanjang (196 segmen): pemilik 0,75 ms (pemeriksaan pemilik
+dihitung sekali sebagai hashed subplan); anggota Collective Brain 4,8 ms, sekitar 24 µs per baris, kira-kira 70 ms untuk
+rekaman 3 jam. Masih wajar, jadi MEDIUM: ubah ke bentuk "hitung sekali per kueri" (`recording_id in (select
+shared_recording_ids())`, `brain_id in (select readable_brain_ids())`) sebelum data membesar.
 
-### LOW (belum diperbaiki)
+### MEDIUM
 
-- Pembaruan alias dihitung dari bacaan awal, sehingga dua penggabungan bersamaan di brain yang sama bisa saling
-  menimpa (`src/lib/concepts/store.ts`). Pemeriksa database menilainya MEDIUM; diturunkan karena penyusunan per brain
-  sudah dikunci klaim atomik, jadi penggabungan bersamaan tidak terjadi lewat aplikasi.
-- Tes DB belum mencakup lebih dari 50 konsep baru (lintas kelompok tulis) dan belum punya kontrol positif untuk baca
-  `concept_recordings` oleh pemilik.
-- Panjang jawaban konfirmasi per kelompok tidak diperiksa; non-null `!` pada pencarian simpul peta.
-- Pesan galat penyedia (Deepgram, TTS) bisa memuat potongan respons bila kelak dibungkus `NonRetryableError`.
-- Perpindahan simpul lewat papan ketik tidak diumumkan ke pembaca layar.
-- Peta merender ulang seluruh SVG tiap gerakan saat digeser; ringan untuk ukuran sekarang.
-- Kegagalan memulai penyusunan versi brain diikuti jeda satu menit dengan pesan "baru saja disusun".
-- Catatan LOW putaran pertama yang belum disentuh (konsep tidak langsung dibersihkan saat rekaman dikeluarkan dari
-  Private Brain, `pruneOrphanConcepts` tanpa batas brain, ringkasan Main Brain di prompt versi brain sebelum Fase 3,
-  spinner versi brain setelah 35 menit, sentinel Wake Lock).
+1. **`remove_recording_from_brain` tidak memeriksa rekaman memang ada di brain itu** —
+   `db/migrations/0018_collective_brains.sql`. Pemilik rekaman bisa memanggilnya dengan brain lain yang ia ketahui UUID-nya
+   dan memangkas konsep yatim di brain itu. Saran: syaratkan `recording_in_brain(r, b)` dan pangkas hanya konsep yang
+   tautannya baru dihapus.
+2. **Tulis `recording_embeddings` terlalu longgar** — `0020`. Anggota mana pun, termasuk viewer, bisa menimpa embedding
+   rekaman orang lain dan merusak skor saran koneksi pemiliknya. Saran: INSERT untuk editor/owner bersama, UPDATE hanya
+   pemilik rekaman, dengan tes viewer ditolak.
+3. **Terima saran tidak atomik** — `src/app/api/suggestions/[id]/route.ts`. Status `accepted` dan keanggotaan di dua
+   transaksi; galat selain RLS dijawab 403. Saran: satu `withUser` untuk keduanya, bedakan galat RLS.
+4. **Pembaruan sesi tanpa pengaman putaran** — `src/lib/auth/server.ts`, `src/app/api/sesi/segarkan/route.ts`. Bila
+   cookie gagal diperbarui, halaman bisa mengalihkan berulang. Deteksi galat juga bergantung teks pesan. Saran: penanda
+   sekali pakai di `next`, dan tes unit deteksi galat.
+5. **Balasan AI saran koneksi dibuang seluruhnya bila satu butir menyimpang** — `connectionCheckSchema` (`terkait` null
+   atau 1/0, teks lebih panjang dari batas). Saran: baca null sebagai tidak terkait, potong teks, parse per butir.
+6. **Panjang hasil embedding tidak diperiksa** — `src/lib/connections/suggest.ts`. Saran: lempar galat jelas bila jumlah
+   vektor tidak sama dengan batch.
+7. **`RecordingBrains` dipasang ulang lewat `key` saat halaman diperbarui** — `src/app/(app)/rekaman/[id]/page.tsx`.
+   Permintaan yang masih berjalan untuk brain lain kehilangan status sibuknya.
+8. **Kinerja RLS per baris** (lihat bagian di atas).
+
+### LOW
+
+- Tes `forget_recording` untuk pemilik rekaman yang hanya viewer di Collective Brain belum ada.
+- Kebijakan DELETE `brain_recordings` membolehkan hapus langsung tanpa pembersihan aturan 5 (aplikasi memakai fungsi).
+- Anggota bisa menulis objek R2 yatim lewat PUT potongan pada rekaman bersama yang masih `uploading`.
+- `logUsage` saran koneksi bisa tercatat ganda saat langkah diulang, atau membuang hasil AI bila gagal; rute saran
+  menelan galat tanpa log; cast `env.AI as unknown as AiRunner`.
+- Backfill embedding (sampai 40 rekaman) dalam satu langkah Workflow; `findBrainCandidates` memakai `array_agg` per brain.
+- Panel anggota: "Tersalin" tidak diumumkan, tautan yang dicabut tetap tampil, tombol "Cabut" tanpa nama pembeda,
+  pemilik tambahan bisa menurunkan perannya sendiri tanpa konfirmasi.
+- Tombol "Gabung" tidak bekerja bila diklik sebelum hidrasi (terlihat saat uji dua akun).
+- Petunjuk "beri nama yang sama" tampil untuk pembaca di panel pembicara; saran lain ke brain yang sama tetap tampil
+  setelah satu diterima.
+- Nama brain dan konsep dari anggota lain masuk prompt saran koneksi (sudah dikutip JSON dan dibatasi Zod).
 
 ## Langkah berikutnya
 
-1. Merge `fase-1` ke `main` (memicu deploy produksi lewat Cloudflare) setelah disetujui.
-2. Uji brain berisi lima rekaman bertopik sama, lalu tambah rekaman keenam (kriteria "Selesai jika" Fase 2), sekaligus
-   kalibrasi ambang penyatuan konsep 0,92 dan 0,82.
-3. Sesudah itu Fase 3 (Collective Brain). Sebelum memulai, tinjau ringkasan Main Brain di prompt versi brain dan
-   `loadBrainFocus` yang menerima jenis `collective`.
+1. Merge `fase-1` ke `main` (membawa perbaikan sesi login ke produksi).
+2. Perbaiki MEDIUM 1, 2, dan 4 lebih dulu (hak akses dan login), lalu sisanya.
+3. Lanjut Fase 3 potongan ketiga: pencarian di dalam brain. Kalibrasi ambang saran koneksi saat ada rekaman bertopik sama.
