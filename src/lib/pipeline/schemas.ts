@@ -201,18 +201,28 @@ export const BRAIN_SUMMARY_EXAMPLE = {
 export const conceptMatchSchema = z.object({ sama: z.array(z.coerce.number().int()).default([]) });
 
 /** Balasan pemeriksaan saran koneksi: satu butir per kandidat (nomor mulai 1); yang tidak terkait boleh dilewati. */
+const connectionItemSchema = z.object({
+  nomor: z.coerce.number().int(),
+  // z.coerce.boolean() mengubah "false" menjadi true, jadi nilai dibaca eksplisit; null/kosong berarti tidak terkait.
+  terkait: z
+    .union([z.boolean(), z.literal(1), z.literal(0), z.enum(["true", "false"]), z.null()])
+    .optional()
+    .transform((v) => v === true || v === 1 || v === "true"),
+  // Untuk kandidat yang tidak terkait, model kadang mengisi null; teks yang terlalu panjang dipotong.
+  topik: z.string().nullish().transform((v) => (v ?? "").trim().slice(0, 80)),
+  alasan: z.string().nullish().transform((v) => (v ?? "").trim().slice(0, 300)),
+});
+
+/** Butir yang menyimpang dilewati satu per satu, supaya tidak membuang butir lain yang sah. */
 export const connectionCheckSchema = z.object({
   saran: z
-    .array(
-      z.object({
-        nomor: z.coerce.number().int(),
-        // z.coerce.boolean() mengubah "false" menjadi true, jadi teks dibaca secara eksplisit.
-        terkait: z.union([z.boolean(), z.enum(["true", "false"]).transform((v) => v === "true")]),
-        // Untuk kandidat yang tidak terkait, model kadang mengisi null.
-        topik: z.string().trim().max(80).nullish().transform((v) => v ?? ""),
-        alasan: z.string().trim().max(300).nullish().transform((v) => v ?? ""),
+    .array(z.unknown())
+    .default([])
+    .transform((items) =>
+      items.flatMap((item) => {
+        const parsed = connectionItemSchema.safeParse(item);
+        return parsed.success ? [parsed.data] : [];
       }),
-    )
-    .default([]),
+    ),
 });
 export type ConnectionCheck = z.infer<typeof connectionCheckSchema>;

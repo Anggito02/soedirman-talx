@@ -47,7 +47,7 @@ export default async function UndanganPage({ params }: { params: Promise<{ token
           <>
             <h1 className="text-3xl font-extrabold tracking-[-0.025em] text-nila-pekat">Undangan tidak berlaku</h1>
             <p className="leading-relaxed text-muted-foreground">
-              Tautan ini sudah dicabut, kedaluwarsa, atau tidak lengkap. Minta tautan baru ke pemilik brain.
+              Link ini sudah dicabut, kedaluwarsa, atau tidak lengkap. Minta link baru ke pemilik brain.
             </p>
             <Link href="/beranda" className="w-fit font-semibold text-nila underline-offset-4 hover:underline">
               Ke beranda
@@ -61,7 +61,7 @@ export default async function UndanganPage({ params }: { params: Promise<{ token
             </div>
             <div className="rounded-2xl border border-border bg-card px-5 py-4">
               <p className="font-bold text-nila-pekat">
-                Collective Brain, {invite.member ? "peran lewat tautan ini" : "peranmu"}: {ROLE_LABEL[invite.role]}
+                Collective Brain, {invite.member ? "peran lewat link ini" : "peranmu"}: {ROLE_LABEL[invite.role]}
               </p>
               <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{ROLE_NOTE[invite.role]}</p>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground">

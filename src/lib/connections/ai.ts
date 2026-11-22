@@ -26,7 +26,9 @@ export function workersAiSuggestDeps(ai: AiRunner, databaseUrl: string, userId: 
           throw cause;
         });
       if (!answer) return { saran: [] };
-      await logUsage(databaseUrl, userId, { recordingId, stage: "saran-koneksi", model: answer.model, usage: answer.usage });
+      await logUsage(databaseUrl, userId, { recordingId, stage: "saran-koneksi", model: answer.model, usage: answer.usage }).catch(
+        (cause: unknown) => console.error("catat pemakaian saran-koneksi gagal", { recordingId, error: cause instanceof Error ? cause.name : "unknown" }),
+      );
       return answer.data;
     },
   };

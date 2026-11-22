@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getSessionUser } from "@/lib/auth/server";
 import { Logo } from "@/components/brand/logo";
 import { Specimen } from "@/components/brand/specimen";
 import { LinkPending } from "@/components/nav/link-pending";
@@ -6,8 +8,8 @@ import { Button } from "@/components/ui/button";
 
 const steps = [
   {
-    title: "Rekam atau unggah",
-    text: "Rekam langsung dari HP atau laptop, atau unggah file rekaman yang sudah ada. Sesi berjam-jam tetap bisa.",
+    title: "Rekam atau upload",
+    text: "Rekam langsung dari HP atau laptop, atau upload file rekaman yang sudah ada. Sesi berjam-jam tetap bisa.",
   },
   {
     title: "Aplikasi menyusun hasilnya",
@@ -37,7 +39,9 @@ const brains = [
   },
 ];
 
-export default function Home() {
+/** Halaman depan untuk tamu. Pengguna yang sesinya masih berlaku langsung dibawa ke beranda. */
+export default async function Home() {
+  if (await getSessionUser()) redirect("/beranda");
   return (
     <div className="min-h-screen">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
@@ -73,7 +77,7 @@ export default function Home() {
               </Button>
             </div>
             <p className="mt-5 text-sm text-muted-foreground">
-              Fitur rekam dan unggah sedang dibangun. Akun yang dibuat sekarang langsung siap dipakai begitu rilis.
+              Fitur rekam dan upload sedang dibangun. Akun yang dibuat sekarang langsung siap dipakai begitu rilis.
             </p>
           </div>
           <Specimen />

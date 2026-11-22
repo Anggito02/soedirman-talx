@@ -214,8 +214,8 @@ export default async function RekamanPage({ params, searchParams }: Props) {
                   {recording.source === "recorded"
                     ? "Rekam langsung."
                     : recording.originalFilename
-                      ? `Diunggah dari ${recording.originalFilename}.`
-                      : "Diunggah."}
+                      ? `Di-upload dari ${recording.originalFilename}.`
+                      : "Di-upload."}
                 </p>
               </div>
               <div className="flex items-center gap-3">
@@ -237,7 +237,6 @@ export default async function RekamanPage({ params, searchParams }: Props) {
           {owner && (
             <Section title="Brain" id="brain">
               <RecordingBrains
-                key={memberOf.join("|")}
                 recordingId={recording.id}
                 brains={placeable}
                 memberOf={memberOf}

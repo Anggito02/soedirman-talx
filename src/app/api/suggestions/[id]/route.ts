@@ -1,7 +1,5 @@
-import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { readAsUser, withUser } from "@/lib/db/client";
-import { brainRecordings, linkSuggestions } from "@/lib/db/schema";
+import { readAsUser } from "@/lib/db/client";
 import { startBrainVersion } from "@/lib/brains/versions";
 import { decideSuggestion } from "@/lib/connections/store";
 import { databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
@@ -11,9 +9,20 @@ type Context = { params: Promise<{ id: string }> };
 const decisionSchema = z.object({ status: z.enum(["accepted", "rejected"]) });
 const targetRow = z.object({ type: z.enum(["main", "private", "collective"]), status: z.string() });
 
+/** Galat Row Level Security dari Postgres (kode 42501), juga bila dibungkus galat Drizzle. */
+function isAccessDenied(cause: unknown): boolean {
+  const chain = [cause, (cause as { cause?: unknown } | null)?.cause];
+  return chain.some(
+    (e) =>
+      e instanceof Error &&
+      ((e as Error & { code?: string }).code === "42501" || /row-level security/.test(e.message)),
+  );
+}
+
 /**
- * Menerima atau menolak saran koneksi. Menerima memasukkan rekaman ke brain yang disarankan (aturan 4 tetap dijaga
- * Row Level Security); untuk Collective Brain, versi timnya langsung disusun. Penolakan disimpan supaya tidak disarankan lagi.
+ * Menerima atau menolak saran koneksi. Menerima memasukkan rekaman ke brain yang disarankan dalam transaksi yang sama
+ * dengan perubahan status (aturan 4 tetap dijaga Row Level Security); untuk Collective Brain, versi timnya langsung
+ * disusun. Penolakan disimpan supaya tidak disarankan lagi.
  */
 export async function PATCH(request: Request, { params }: Context) {
   const user = await requireUser();
@@ -23,19 +32,18 @@ export async function PATCH(request: Request, { params }: Context) {
   const parsed = decisionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError(400, "Pilih terima atau tolak.");
   const db = databaseUrl();
-  const decided = await decideSuggestion(db, user.id, id, parsed.data.status);
+
+  let decided: { recordingId: string; brainId: string } | null;
+  try {
+    decided = await decideSuggestion(db, user.id, id, parsed.data.status);
+  } catch (cause) {
+    if (isAccessDenied(cause)) return jsonError(403, "Rekaman tidak bisa dimasukkan ke brain itu lagi.");
+    console.error("putusan saran gagal", { suggestionId: id, error: cause instanceof Error ? cause.name : "unknown" });
+    return jsonError(500, "Saran gagal diputuskan. Coba lagi.");
+  }
   if (!decided) return jsonError(404, "Saran tidak ditemukan atau sudah diputuskan.");
   if (parsed.data.status === "rejected") return Response.json({ status: "rejected" });
 
-  try {
-    await withUser(db, user.id, (tx) =>
-      tx.insert(brainRecordings).values({ brainId: decided.brainId, recordingId: decided.recordingId, addedBy: user.id }).onConflictDoNothing(),
-    );
-  } catch {
-    // Hak menyunting brain sudah dicabut sejak saran dibuat: saran dikembalikan supaya tidak hilang diam-diam.
-    await decideBack(db, user.id, id);
-    return jsonError(403, "Rekaman tidak bisa dimasukkan ke brain itu lagi.");
-  }
   const rows = await readAsUser(
     db,
     user.id,
@@ -46,8 +54,4 @@ export async function PATCH(request: Request, { params }: Context) {
     await startBrainVersion(db, user.id, decided.brainId, decided.recordingId);
   }
   return Response.json({ status: "accepted", brainId: decided.brainId });
-}
-
-async function decideBack(db: string, userId: string, suggestionId: string): Promise<void> {
-  await withUser(db, userId, (tx) => tx.update(linkSuggestions).set({ status: "pending", updatedAt: new Date() }).where(eq(linkSuggestions.id, suggestionId)));
 }

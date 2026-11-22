@@ -5,8 +5,12 @@ import { useState } from "react";
 import type { BrainItem } from "@/lib/brains/queries";
 
 /**
- * Brain mana saja yang memuat rekaman ini. Mencentang langsung berlaku di layar dan dikembalikan
- * bila server menolaknya. Main Brain selalu tercentang dan tidak bisa dilepas.
+ * Brain mana saja yang memuat rekaman ini. Mencentang langsung berlaku di layar dan dikembalikan bila server
+ * menolaknya. Main Brain selalu tercentang dan tidak bisa dilepas.
+ *
+ * Yang tampil adalah data server (`memberOf`), ditimpa pilihan pengguna yang belum tercermin di sana. Dengan begitu
+ * halaman bisa diperbarui (mis. setelah saran koneksi diterima) tanpa memasang ulang komponen dan tanpa menghapus
+ * status permintaan yang masih berjalan.
  */
 export function RecordingBrains({
   recordingId,
@@ -18,10 +22,14 @@ export function RecordingBrains({
   memberOf: string[];
 }) {
   const router = useRouter();
-  const [selected, setSelected] = useState(() => new Set(memberOf));
+  // Pilihan pengguna per brain yang mungkin belum sampai ke data server.
+  const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const [error, setError] = useState<string | null>(null);
   // Brain yang permintaannya masih berjalan: kotaknya dikunci supaya PUT dan DELETE tidak saling mendahului.
   const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
+  const server = new Set(memberOf);
+  const isChecked = (id: string) => chosen.get(id) ?? server.has(id);
+
   const setBusyFor = (id: string, on: boolean) =>
     setBusy((current) => {
       const next = new Set(current);
@@ -29,27 +37,25 @@ export function RecordingBrains({
       else next.delete(id);
       return next;
     });
+  const choose = (id: string, value: boolean | null) =>
+    setChosen((current) => {
+      const next = new Map(current);
+      if (value === null) next.delete(id);
+      else next.set(id, value);
+      return next;
+    });
 
   async function toggle(brain: BrainItem, checked: boolean) {
     setError(null);
     setBusyFor(brain.id, true);
-    setSelected((current) => {
-      const next = new Set(current);
-      if (checked) next.add(brain.id);
-      else next.delete(brain.id);
-      return next;
-    });
+    choose(brain.id, checked);
     const response = await fetch(`/api/brains/${brain.id}/recordings/${recordingId}`, {
       method: checked ? "PUT" : "DELETE",
     }).catch(() => null);
     setBusyFor(brain.id, false);
     if (!response?.ok) {
-      setSelected((current) => {
-        const next = new Set(current);
-        if (checked) next.delete(brain.id);
-        else next.add(brain.id);
-        return next;
-      });
+      // Kembali ke data server.
+      choose(brain.id, null);
       setError(`Brain "${brain.name}" gagal diubah. Coba lagi.`);
       return;
     }
@@ -65,7 +71,7 @@ export function RecordingBrains({
             <label className="inline-flex items-center gap-2 text-[15px]">
               <input
                 type="checkbox"
-                checked={selected.has(brain.id)}
+                checked={isChecked(brain.id)}
                 disabled={brain.type === "main" || busy.has(brain.id)}
                 onChange={(e) => void toggle(brain, e.target.checked)}
                 className="size-4 accent-[var(--nila)]"

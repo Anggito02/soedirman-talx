@@ -137,6 +137,24 @@ describe.skipIf(!url)("Saran koneksi", { timeout: 120_000 }, () => {
     expect(outsider).toEqual([]);
   });
 
+  it("embedding rekaman orang lain tidak bisa ditimpa, dan viewer tidak bisa menambahkannya", async () => {
+    // Eka (editor di Tani Bersama) tidak bisa menimpa embedding rekaman Gina yang sudah ada.
+    await withUser(url, eka.id, (tx) => tx.update(recordingEmbeddings).set({ model: "diretas" }).where(eq(recordingEmbeddings.recordingId, ginaRec)));
+    const [kept] = await withUser(url, gina.id, (tx) => tx.select().from(recordingEmbeddings).where(eq(recordingEmbeddings.recordingId, ginaRec)));
+    expect(kept.model).toBe("uji");
+    // Rekaman Gina di Kebun Tim (Eka hanya viewer): Eka tidak boleh menambahkan embedding-nya.
+    const viewerRec = await withUser(url, gina.id, async (tx) => {
+      const [r] = await tx.insert(recordings).values({ ownerId: gina.id, title: "Kebun", source: "uploaded", status: "done" }).returning({ id: recordings.id });
+      await tx.insert(brainRecordings).values({ brainId: viewerBrain, recordingId: r.id, addedBy: gina.id });
+      return r.id;
+    });
+    const denied = await withUser(url, eka.id, (tx) => tx.insert(recordingEmbeddings).values({ recordingId: viewerRec, embedding: LAIN, model: "uji" })).then(
+      () => "",
+      (e: unknown) => [e, (e as Error | null)?.cause].map((x) => (x instanceof Error ? x.message : "")).join(" | "),
+    );
+    expect(denied).toMatch(/row-level security/);
+  });
+
   it("saran hanya terlihat pemiliknya dan tidak bisa dibuat untuk rekaman orang lain", async () => {
     const seen = await withUser(url, fajar.id, (tx) => tx.select().from(linkSuggestions).where(eq(linkSuggestions.recordingId, rec)));
     expect(seen).toEqual([]);

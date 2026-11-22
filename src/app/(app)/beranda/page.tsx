@@ -37,7 +37,7 @@ export default async function BerandaPage() {
               </LinkPending>
             </Button>
             <Button variant="outline" className="h-11 bg-card px-5" render={<Link href="/unggah" />}>
-              <LinkPending>Unggah file</LinkPending>
+              <LinkPending>Upload file</LinkPending>
             </Button>
           </div>
         </div>
@@ -55,7 +55,7 @@ export default async function BerandaPage() {
               </div>
               <p className="mt-5 text-xl font-bold text-nila-pekat">Belum ada rekaman</p>
               <p className="mt-2 max-w-xl leading-relaxed text-muted-foreground">
-                Rekam sesi langsung dari perangkat ini, atau unggah file rekaman yang sudah ada. Beberapa menit setelah
+                Rekam sesi langsung dari perangkat ini, atau upload file rekaman yang sudah ada. Beberapa menit setelah
                 selesai, transkrip, ringkasan, dan peta pengetahuannya muncul di sini.
               </p>
             </div>

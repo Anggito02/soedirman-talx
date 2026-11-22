@@ -38,7 +38,7 @@ export async function POST(request: Request, { params }: Context) {
     return updated.length === 1 ? ("started" as const) : ("not-uploading" as const);
   });
 
-  if (outcome === "empty") return jsonError(409, "Belum ada audio yang terunggah.");
+  if (outcome === "empty") return jsonError(409, "Belum ada audio yang di-upload.");
   if (outcome === "not-uploading") return jsonError(409, "Rekaman ini sudah diproses atau tidak ditemukan.");
   await startPipeline(id, user.id);
   return Response.json({ status: "queued" }, { status: 202 });

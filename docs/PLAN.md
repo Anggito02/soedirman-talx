@@ -35,6 +35,7 @@ di bawah tunduk pada ukuran ini.
 | Penyedia AI | Cloudflare Workers AI sebagai pilihan utama (ada jatah gratis harian), dan bisa diganti tanpa merombak kode. |
 | Hosting | Cloudflare (Workers). Vercel tidak dipakai. |
 | Database | Neon (Postgres). |
+| Gaya bahasa antarmuka | Bahasa Indonesia sehari-hari, tidak terlalu baku. Istilah teknis yang sudah umum dipakai apa adanya: link (bukan tautan), upload/di-upload (bukan unggah), copy (bukan salin), password (bukan kata sandi), viewer. Diputuskan pemilik proyek 22 November 2026. Alamat halaman (mis. `/unggah`) tidak diubah. |
 | Bahasa | Indonesia sebagai bahasa utama. Betawi, Sunda, Jawa, Madura, dan bahasa daerah lain didukung sebisanya. Summary selalu dalam bahasa Indonesia. |
 | Sesi panjang | Diproses bertingkat (potong, ekstrak per bagian, gabung), tidak diringkas sekaligus. |
 | Contoh rekaman | Belum ada. Uji bahasa daerah dilakukan setelah alur bahasa Indonesia berjalan. |

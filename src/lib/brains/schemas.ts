@@ -20,7 +20,7 @@ export const createBrainSchema = z
 /** Peran yang bisa diberikan lewat undangan; `owner` hanya lewat pengubahan peran oleh pemilik. */
 export const inviteRoleSchema = z.object({ role: z.enum(["editor", "viewer"]) });
 export const memberRoleSchema = z.object({ role: z.enum(["owner", "editor", "viewer"]) });
-export const acceptInviteSchema = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, "Tautan undangan tidak valid.") });
+export const acceptInviteSchema = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, "Link undangan tidak valid.") });
 
 /** Hanya kolom yang dikirim yang diubah; mengirim teks kosong mengosongkan kolomnya. */
 export const updateBrainSchema = z

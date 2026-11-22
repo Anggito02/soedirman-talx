@@ -320,8 +320,8 @@ export function Recorder() {
     if (failedRef.current) {
       setError(
         lostRef.current
-          ? "Sebagian rekaman gagal terunggah dan tidak sempat tersimpan di perangkat ini, jadi bagian itu hilang. Periksa koneksi lalu rekam ulang."
-          : "Sebagian rekaman belum terunggah. Rekaman aman tersimpan di perangkat ini; unggah ulang di bawah.",
+          ? "Sebagian rekaman gagal di-upload dan tidak sempat tersimpan di perangkat ini, jadi bagian itu hilang. Periksa koneksi lalu rekam ulang."
+          : "Sebagian rekaman belum ter-upload. Rekaman aman tersimpan di perangkat ini; upload ulang di bawah.",
       );
       setLeftovers(await listPending());
       setPhase("error");
@@ -355,7 +355,7 @@ export function Recorder() {
       setLeftovers([]);
       if (lastId) router.push(`/rekaman/${lastId}`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unggah ulang gagal. Coba lagi.");
+      setError(cause instanceof Error ? cause.message : "Upload ulang gagal. Coba lagi.");
       setLeftovers(await listPending());
     } finally {
       setRecovering(false);
@@ -367,7 +367,7 @@ export function Recorder() {
       <p className="rounded-xl border border-border bg-card px-5 py-4 text-muted-foreground">
         Browser ini tidak bisa merekam. Rekam dengan aplikasi perekam bawaan HP, lalu{" "}
         <a href="/unggah" className="font-bold text-nila underline decoration-kunyit decoration-2 underline-offset-4">
-          unggah filenya
+          upload filenya
         </a>
         .
       </p>
@@ -381,11 +381,11 @@ export function Recorder() {
         <div className="flex flex-col gap-3 rounded-xl border border-kunyit/50 bg-accent px-5 py-4 text-accent-foreground sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm">
             Ada {leftovers.length} potongan rekaman{" "}
-            <span className="font-bold">{leftovers[0].title || "tanpa judul"}</span> yang belum terunggah di perangkat ini.
+            <span className="font-bold">{leftovers[0].title || "tanpa judul"}</span> yang belum ter-upload di perangkat ini.
           </p>
           <Button className="h-10 shrink-0 gap-2 px-4" onClick={recover} disabled={recovering}>
             {recovering && <Spinner />}
-            {recovering ? "Mengunggah…" : "Unggah dan proses"}
+            {recovering ? "Mengupload…" : "Upload dan proses"}
           </Button>
         </div>
       )}
@@ -412,7 +412,7 @@ export function Recorder() {
           {phase === "setup" && "Siap merekam. Biarkan layar tetap menyala selama merekam."}
           {phase === "starting" && "Meminta izin mikrofon…"}
           {recording &&
-            `Merekam. ${saved} bagian tersimpan di server${waiting > 0 ? `, ${waiting} sedang diunggah` : ""}.`}
+            `Merekam. ${saved} bagian tersimpan di server${waiting > 0 ? `, ${waiting} sedang di-upload` : ""}.`}
           {phase === "stopping" && "Menyimpan bagian terakhir…"}
           {phase === "error" && "Perekaman berhenti."}
         </p>

@@ -93,7 +93,7 @@ export async function uploadChunk(
     if (attempt > 0) await new Promise((r) => setTimeout(r, Math.min(30_000, 2_000 * 2 ** (attempt - 1))));
     const result = await putOnce(url, blob, onProgress);
     if (result.ok) return;
-    lastError = result.error ?? (result.status === 0 ? "Koneksi terputus." : `Unggah gagal (${result.status}).`);
+    lastError = result.error ?? (result.status === 0 ? "Koneksi terputus." : `Upload gagal (${result.status}).`);
     if (FINAL_STATUS.has(result.status)) throw new UploadError(lastError, result.status);
   }
   throw new UploadError(lastError, 0);

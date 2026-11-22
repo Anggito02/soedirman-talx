@@ -107,10 +107,10 @@ export function StatusPanel({
       {status === "uploading" && (
         <>
           <div>
-            <p className="font-bold text-nila-pekat">Unggahan belum ditandai selesai</p>
+            <p className="font-bold text-nila-pekat">Upload belum ditandai selesai</p>
             <p className="text-sm text-muted-foreground">
-              Bila semua bagian rekaman sudah terunggah, proses sekarang. Bila belum, buka halaman Rekam di perangkat yang
-              dipakai merekam untuk mengunggah sisanya.
+              Bila semua bagian rekaman sudah ter-upload, proses sekarang. Bila belum, buka halaman Rekam di perangkat yang
+              dipakai merekam untuk mengupload sisanya.
             </p>
           </div>
           <Button className="h-11 shrink-0 gap-2 px-5" onClick={() => act("finish")} disabled={busy}>

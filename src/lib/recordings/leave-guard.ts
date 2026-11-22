@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 
 export const LEAVE_MESSAGE =
-  "Perekaman sedang berjalan. Kalau Anda pindah halaman sekarang, rekaman berhenti. Bagian yang sudah terekam tetap tersimpan di perangkat ini dan bisa diunggah dari halaman Rekam. Tetap pindah?";
+  "Perekaman sedang berjalan. Kalau kamu pindah halaman sekarang, rekaman berhenti. Bagian yang sudah terekam tetap tersimpan di perangkat ini dan bisa di-upload dari halaman Rekam. Tetap pindah?";
 
 /** Tautan yang akan memuat halaman lain di situs ini (bukan tab baru, unduhan, atau lompat ke bagian yang sama). */
 function leavesPage(event: MouseEvent): boolean {

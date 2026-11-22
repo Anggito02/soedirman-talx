@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 const NAV = [
   { href: "/beranda", label: "Beranda" },
   { href: "/rekam", label: "Rekam" },
-  { href: "/unggah", label: "Unggah" },
+  { href: "/unggah", label: "Upload" },
 ] as const;
 
 /** Menu utama; halaman yang aktif dibaca dari alamat, jadi header bisa dipakai bersama semua halaman. */

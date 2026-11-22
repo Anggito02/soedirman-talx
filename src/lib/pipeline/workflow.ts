@@ -2,6 +2,7 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep, type Workflo
 import { NonRetryableError } from "cloudflare:workflows";
 import { DeepgramTranscriber } from "@/lib/ai/deepgram";
 import { workersAiSuggestDeps } from "@/lib/connections/ai";
+import { forgetOwnEmbedding } from "@/lib/connections/store";
 import { suggestConnections } from "@/lib/connections/suggest";
 import type { Transcriber } from "@/lib/ai/types";
 import {
@@ -345,6 +346,8 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
       // Saran koneksi (bagian 11) dihitung setelah rekaman selesai; kegagalannya tidak menggagalkan rekaman.
       try {
         await step.do("saran-koneksi", AI_STEP, async () => {
+          // Embedding lama (sebelum rekaman diproses ulang) dihapus supaya dihitung dari ekstraksi terbaru.
+          await forgetOwnEmbedding(db, ownerId, recordingId);
           const result = await suggestConnections(db, ownerId, recordingId, workersAiSuggestDeps(ai, db, ownerId, recordingId));
           return result;
         });

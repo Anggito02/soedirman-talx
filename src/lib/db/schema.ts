@@ -771,15 +771,17 @@ export const recordingEmbeddings = pgTable(
       for: "select",
       using: sql`${ownsRecording(t.recordingId)} or ${sharedWithMe(t.recordingId)}`,
     }),
+    // Rekaman orang lain hanya boleh ditambahkan (tidak ditimpa) oleh editor/owner Collective Brain yang memuatnya.
     pgPolicy("recording_embeddings_write", {
       for: "insert",
-      withCheck: sql`${ownsRecording(t.recordingId)} or ${sharedWithMe(t.recordingId)}`,
+      withCheck: sql`${ownsRecording(t.recordingId)} or can_enrich_recording(${t.recordingId})`,
     }),
     pgPolicy("recording_embeddings_update", {
       for: "update",
-      using: sql`${ownsRecording(t.recordingId)} or ${sharedWithMe(t.recordingId)}`,
-      withCheck: sql`${ownsRecording(t.recordingId)} or ${sharedWithMe(t.recordingId)}`,
+      using: ownsRecording(t.recordingId),
+      withCheck: ownsRecording(t.recordingId),
     }),
+    pgPolicy("recording_embeddings_delete", { for: "delete", using: ownsRecording(t.recordingId) }),
   ],
 ).enableRLS();
 

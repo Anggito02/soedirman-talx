@@ -11,7 +11,7 @@ export const TYPE_LABEL: Record<BrainItem["type"], string> = {
 export const ROLE_LABEL: Record<BrainRole, string> = {
   owner: "Pemilik",
   editor: "Editor",
-  viewer: "Pembaca",
+  viewer: "Viewer",
 };
 
 export const ROLE_NOTE: Record<BrainRole, string> = {

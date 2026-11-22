@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 
@@ -11,7 +11,8 @@ export function JoinBrainButton({ token }: { token: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function join() {
+  async function join(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     setError(null);
     setPending(true);
     const response = await fetch("/api/invites/accept", {
@@ -29,8 +30,10 @@ export function JoinBrainButton({ token }: { token: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <Button className="h-11 w-fit gap-2 px-5 text-base" onClick={() => void join()} disabled={pending}>
+    // Formulir biasa: bila ditekan sebelum JavaScript siap, server tetap menerima undangan lalu mengalihkan ke brain.
+    <form method="post" action="/api/invites/accept" onSubmit={(event) => void join(event)} className="flex flex-col gap-2">
+      <input type="hidden" name="token" value={token} />
+      <Button type="submit" className="h-11 w-fit gap-2 px-5 text-base" disabled={pending}>
         {pending && <Spinner />}
         Gabung ke brain ini
       </Button>
@@ -39,6 +42,6 @@ export function JoinBrainButton({ token }: { token: string }) {
           {error}
         </p>
       )}
-    </div>
+    </form>
   );
 }

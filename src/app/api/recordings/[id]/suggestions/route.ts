@@ -32,7 +32,8 @@ export async function POST(_request: Request, { params }: Context) {
   try {
     const result = await suggestConnections(db, user.id, id, workersAiSuggestDeps(env.AI as unknown as AiRunner, db, user.id, id));
     return Response.json({ ...result, suggestions: await listSuggestions(db, user.id, id) });
-  } catch {
+  } catch (cause) {
+    console.error("cari saran koneksi gagal", { recordingId: id, error: cause instanceof Error ? cause.name : "unknown" });
     return jsonError(502, "Saran koneksi gagal dicari. Coba lagi beberapa saat lagi.");
   }
 }

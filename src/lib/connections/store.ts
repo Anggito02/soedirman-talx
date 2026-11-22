@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { readAsUser, withUser } from "@/lib/db/client";
-import { linkSuggestions } from "@/lib/db/schema";
+import { brainRecordings, linkSuggestions, recordingEmbeddings } from "@/lib/db/schema";
 import { toVectorLiteral } from "@/lib/concepts/merge";
 import { extractionSchema, type Extraction } from "@/lib/pipeline/schemas";
 
@@ -78,8 +78,16 @@ export async function saveRecordingEmbeddings(
       insert into recording_embeddings (recording_id, embedding, model)
       select recording_id, embedding::vector, ${model}
       from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as x(recording_id uuid, embedding text)
-      on conflict (recording_id) do update set embedding = excluded.embedding, model = excluded.model, updated_at = now()`),
+      on conflict (recording_id) do nothing`),
   );
+}
+
+/**
+ * Menghapus embedding rekaman milik pengguna, supaya dihitung ulang dari ekstraksi terbaru (mis. setelah rekaman
+ * diproses ulang). Embedding rekaman orang lain tidak bisa ditimpa atau dihapus (Row Level Security).
+ */
+export async function forgetOwnEmbedding(databaseUrl: string, userId: string, recordingId: string): Promise<void> {
+  await withUser(databaseUrl, userId, (tx) => tx.delete(recordingEmbeddings).where(eq(recordingEmbeddings.recordingId, recordingId)));
 }
 
 export interface BrainCandidate {
@@ -216,19 +224,27 @@ export async function listSuggestions(databaseUrl: string, userId: string, recor
     .map((r) => ({ id: r.id, brainId: r.brain_id, brainName: r.brain_name, brainType: r.brain_type, topic: r.topic, reason: r.reason }));
 }
 
-/** Menandai saran diterima atau ditolak. `null` bila saran tidak ada atau sudah diputuskan. */
+/**
+ * Menandai saran diterima atau ditolak. Menerima juga memasukkan rekaman ke brain itu, dalam transaksi yang sama:
+ * bila memasukkan ditolak (mis. hak menyunting sudah dicabut), status saran ikut batal. `null` bila saran tidak ada
+ * atau sudah diputuskan.
+ */
 export async function decideSuggestion(
   databaseUrl: string,
   userId: string,
   suggestionId: string,
   status: "accepted" | "rejected",
 ): Promise<{ recordingId: string; brainId: string } | null> {
-  const [row] = await withUser(databaseUrl, userId, (tx) =>
-    tx
+  return withUser(databaseUrl, userId, async (tx) => {
+    const [row] = await tx
       .update(linkSuggestions)
       .set({ status, updatedAt: new Date() })
       .where(and(eq(linkSuggestions.id, suggestionId), eq(linkSuggestions.status, "pending")))
-      .returning({ recordingId: linkSuggestions.recordingId, brainId: linkSuggestions.brainId }),
-  );
-  return row ?? null;
+      .returning({ recordingId: linkSuggestions.recordingId, brainId: linkSuggestions.brainId });
+    if (!row) return null;
+    if (status === "accepted") {
+      await tx.insert(brainRecordings).values({ brainId: row.brainId, recordingId: row.recordingId, addedBy: userId }).onConflictDoNothing();
+    }
+    return row;
+  });
 }

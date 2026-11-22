@@ -40,6 +40,7 @@ export async function suggestConnections(
   for (let i = 0; i < toEmbed.length; i += EMBED_BATCH) {
     const batch = toEmbed.slice(i, i + EMBED_BATCH);
     const vectors = await deps.embed(batch.map((s) => recordingEmbeddingText(s.title, s.parts)));
+    if (vectors.length !== batch.length) throw new Error(`embedding: ${vectors.length} vektor untuk ${batch.length} rekaman`);
     await saveRecordingEmbeddings(
       databaseUrl,
       userId,

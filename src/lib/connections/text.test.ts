@@ -32,5 +32,13 @@ describe("bahan saran koneksi", () => {
     expect(connectionCheckSchema.parse({}).saran).toEqual([]);
     const empty = connectionCheckSchema.parse({ saran: [{ nomor: 1, terkait: false, topik: null, alasan: null }] });
     expect(empty.saran[0]).toEqual({ nomor: 1, terkait: false, topik: "", alasan: "" });
+    // Butir yang rusak dilewati tanpa membuang butir lain; 1/null dibaca; teks panjang dipotong.
+    const mixed = connectionCheckSchema.parse({
+      saran: [{ nomor: "x" }, { nomor: 2, terkait: 1, topik: "a".repeat(200), alasan: "b" }, { nomor: 3, terkait: null }],
+    });
+    expect(mixed.saran.map((s) => [s.nomor, s.terkait, s.topik.length])).toEqual([
+      [2, true, 80],
+      [3, false, 0],
+    ]);
   });
 });

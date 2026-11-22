@@ -245,6 +245,9 @@ describe.skipIf(!url)("Collective Brain", { timeout: 120_000 }, () => {
       await tx.insert(conceptRecordings).values({ conceptId: c.id, recordingId: ayuRec });
       await tx.insert(brainSummaries).values({ brainId: collective, status: "done", layers: { inti: "x" }, recordingIds: [ayuRec] });
     });
+    // Rekaman yang tidak ada di brain itu tidak bisa "dikeluarkan" (dan konsep brain itu tidak disentuh).
+    const notThere = await withUser(url, bima.id, async (tx) => (await tx.execute(sql`select remove_recording_from_brain(${bimaRec}, ${ayuPrivate}) as ok`)).rows[0]);
+    expect(notThere).toEqual({ ok: false });
     // Viewer tidak bisa mengeluarkan rekaman orang lain.
     const denied = await withUser(url, citra.id, async (tx) => (await tx.execute(sql`select remove_recording_from_brain(${ayuRec}, ${collective}) as ok`)).rows[0]);
     expect(denied).toEqual({ ok: false });

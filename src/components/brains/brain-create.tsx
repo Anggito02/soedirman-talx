@@ -10,7 +10,7 @@ import { Spinner } from "@/components/ui/spinner";
 
 const KINDS = [
   { value: "private", title: "Private Brain", note: "Hanya untukmu, per topik." },
-  { value: "collective", title: "Collective Brain", note: "Dipakai bersama tim lewat tautan undangan." },
+  { value: "collective", title: "Collective Brain", note: "Dipakai bersama tim lewat link undangan." },
 ] as const;
 
 /** Tombol dan isian untuk membuat Private Brain per topik atau Collective Brain bersama tim. */

@@ -32,8 +32,8 @@ export function MembersPanel({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [created, setCreated] = useState<{ url: string; role: "editor" | "viewer" } | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [created, setCreated] = useState<{ id: string; url: string; role: "editor" | "viewer" } | null>(null);
+  const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
   const owner = myRole === "owner";
 
   async function call(key: string, input: RequestInfo, init: RequestInit, failure: string): Promise<Response | null> {
@@ -54,12 +54,12 @@ export function MembersPanel({
       `invite-${role}`,
       `/api/brains/${brainId}/invites`,
       { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ role }) },
-      "Tautan undangan gagal dibuat. Coba lagi.",
+      "Link undangan gagal dibuat. Coba lagi.",
     );
     if (!response) return;
-    const body = (await response.json()) as { path: string };
-    setCopied(false);
-    setCreated({ url: new URL(body.path, window.location.origin).toString(), role });
+    const body = (await response.json()) as { id: string; path: string };
+    setCopied(null);
+    setCreated({ id: body.id, url: new URL(body.path, window.location.origin).toString(), role });
     router.refresh();
   }
 
@@ -69,10 +69,14 @@ export function MembersPanel({
       () => true,
       () => false,
     );
-    setCopied(Boolean(ok));
+    setCopied(ok ? "yes" : "failed");
   }
 
   async function changeRole(person: BrainPerson, role: BrainRole) {
+    if (person.userId === meId && role !== "owner" && !window.confirm("Turunkan peranmu sendiri? Kamu tidak bisa menaikkannya lagi tanpa pemilik lain.")) {
+      router.refresh();
+      return;
+    }
     const response = await call(
       `role-${person.userId}`,
       `/api/brains/${brainId}/members/${encodeURIComponent(person.userId)}`,
@@ -101,7 +105,10 @@ export function MembersPanel({
 
   async function revoke(item: BrainInvite) {
     const response = await call(`revoke-${item.id}`, `/api/brains/${brainId}/invites/${item.id}`, { method: "DELETE" }, "Undangan gagal dicabut. Coba lagi.");
-    if (response) router.refresh();
+    if (!response) return;
+    // Tautan yang baru dibuat dan kini dicabut tidak boleh tetap tampil untuk disalin.
+    if (created?.id === item.id) setCreated(null);
+    router.refresh();
   }
 
   return (
@@ -183,7 +190,7 @@ export function MembersPanel({
             <div>
               <p className="font-bold text-nila-pekat">Undang anggota</p>
               <p className="text-sm text-muted-foreground">
-                Buat tautan, lalu kirim lewat pesan. Siapa pun yang membuka tautan dan masuk akan bergabung dengan peran
+                Buat link, lalu kirim lewat pesan. Siapa pun yang membuka link dan masuk akan bergabung dengan peran
                 yang dipilih. Berlaku 7 hari.
               </p>
             </div>
@@ -191,28 +198,35 @@ export function MembersPanel({
               {(["editor", "viewer"] as const).map((role) => (
                 <Button key={role} variant="outline" className="h-10 gap-2 bg-card px-4" onClick={() => void invite(role)} disabled={busy !== null}>
                   {busy === `invite-${role}` ? <Spinner /> : <Link2 className="size-4" aria-hidden="true" />}
-                  Tautan untuk {ROLE_LABEL[role].toLowerCase()}
+                  Link untuk {ROLE_LABEL[role].toLowerCase()}
                 </Button>
               ))}
             </div>
             {created && (
               <div className="flex flex-col gap-2 rounded-xl border border-nila/30 bg-card p-3">
                 <p className="text-sm font-semibold text-nila-pekat">
-                  Tautan untuk {ROLE_LABEL[created.role].toLowerCase()}. Salin sekarang; tautan ini hanya ditampilkan sekali.
+                  Link untuk {ROLE_LABEL[created.role].toLowerCase()}. Copy sekarang; link ini hanya ditampilkan sekali.
                 </p>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <input
                     readOnly
                     value={created.url}
                     onFocus={(event) => event.currentTarget.select()}
-                    aria-label="Tautan undangan"
+                    aria-label="Link undangan"
                     className="h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 font-mono text-sm"
                   />
                   <Button className="h-10 gap-2 px-4" onClick={() => void copy()}>
-                    {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-                    {copied ? "Tersalin" : "Salin"}
+                    {copied === "yes" ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+                    {copied === "yes" ? "Sudah di-copy" : "Copy"}
                   </Button>
                 </div>
+                <p role="status" className="text-sm text-muted-foreground">
+                  {copied === "yes"
+                    ? "Link sudah di-copy."
+                    : copied === "failed"
+                      ? "Tidak bisa copy otomatis. Pilih link di atas lalu copy manual."
+                      : ""}
+                </p>
               </div>
             )}
             {invites.length > 0 && (
@@ -220,13 +234,14 @@ export function MembersPanel({
                 {invites.map((item) => (
                   <li key={item.id} className="flex items-center justify-between gap-3 text-sm">
                     <span className="text-muted-foreground">
-                      Tautan untuk {ROLE_LABEL[item.role].toLowerCase()}, berlaku sampai {dateFormat.format(new Date(item.expiresAt))}
+                      Link untuk {ROLE_LABEL[item.role].toLowerCase()}, berlaku sampai {dateFormat.format(new Date(item.expiresAt))}
                     </span>
                     <Button
                       variant="ghost"
                       className="h-8 px-2.5 text-sm text-muted-foreground hover:text-destructive"
                       onClick={() => void revoke(item)}
                       disabled={busy !== null}
+                      aria-label={`Cabut link untuk ${ROLE_LABEL[item.role].toLowerCase()}, berlaku sampai ${dateFormat.format(new Date(item.expiresAt))}`}
                     >
                       {busy === `revoke-${item.id}` ? <Spinner /> : "Cabut"}
                     </Button>

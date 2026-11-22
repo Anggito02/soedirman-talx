@@ -8,6 +8,12 @@ import { safeLocalPath } from "@/lib/auth/next-path";
  */
 export async function GET(request: Request) {
   const next = safeLocalPath(new URL(request.url).searchParams.get("next"));
-  const { data } = await getAuth().getSession();
-  redirect(data?.user ? next : "/masuk");
+  const { data } = await getAuth().getSession().catch(() => ({ data: null }));
+  // Penanda sekali pakai: bila halaman tujuan masih gagal memperbarui sesi, ia tidak mengalihkan ke sini lagi.
+  redirect(data?.user ? withRefreshMark(next) : "/masuk");
+}
+
+function withRefreshMark(path: string): string {
+  if (/[?&]segar=1(&|$)/.test(path)) return path;
+  return `${path}${path.includes("?") ? "&" : "?"}segar=1`;
 }

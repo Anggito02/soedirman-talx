@@ -235,7 +235,7 @@ function toRecap(row: z.infer<typeof recapRow>, summaryAt: Date | null): RecapIn
 }
 
 export const STATUS_LABEL: Record<RecordingStatus, string> = {
-  uploading: "Belum selesai diunggah",
+  uploading: "Belum selesai di-upload",
   queued: "Menunggu giliran",
   transcribing: "Mentranskripsi",
   summarizing: "Menyusun ringkasan",

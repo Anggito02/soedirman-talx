@@ -34,9 +34,9 @@ const copy = {
 /** Pesan galat Neon Auth berbahasa Inggris; yang umum diterjemahkan, sisanya ditampilkan apa adanya. */
 function explain(message: string | undefined): string {
   const text = message ?? "";
-  if (/invalid email or password/i.test(text)) return "Email atau kata sandi salah.";
+  if (/invalid email or password/i.test(text)) return "Email atau password salah.";
   if (/already exists/i.test(text)) return "Email ini sudah terdaftar. Coba masuk.";
-  if (/password.*(short|least)/i.test(text)) return "Kata sandi terlalu pendek. Pakai minimal 8 karakter.";
+  if (/password.*(short|least)/i.test(text)) return "Password terlalu pendek. Pakai minimal 8 karakter.";
   if (/not verified/i.test(text)) return "Email belum diverifikasi. Periksa kotak masuk email kamu.";
   return text || "Terjadi kesalahan. Coba lagi.";
 }
@@ -102,7 +102,7 @@ export function AuthForm({ mode, next = null }: { mode: "masuk" | "daftar"; next
           <Input id="email" name="email" type="email" autoComplete="email" required className={field} />
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="password">Kata sandi</Label>
+          <Label htmlFor="password">Password</Label>
           <Input
             id="password"
             name="password"

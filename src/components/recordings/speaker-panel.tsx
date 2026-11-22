@@ -235,7 +235,8 @@ export function SpeakerPanel({
       <p className="text-sm text-muted-foreground">
         Pembicara dikenali otomatis dari suaranya.
         {editable && " Beri nama supaya transkrip dan ringkasan memakai nama itu."}
-        {splitAcrossFiles &&
+        {editable &&
+          splitAcrossFiles &&
           " Rekaman ini terdiri dari beberapa potongan yang dikenali terpisah, jadi orang yang sama bisa muncul lebih dari sekali; beri nama yang sama untuk menyatukannya."}
       </p>
       <div className="grid gap-4 md:grid-cols-2">

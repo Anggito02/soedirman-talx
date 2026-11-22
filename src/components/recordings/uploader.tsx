@@ -38,7 +38,7 @@ function problemFor(file: File, durationMs: number | null): string | null {
   if (file.size > MAX_FILE_BYTES) return `Lebih dari ${formatBytes(MAX_FILE_BYTES)}.`;
   if (durationMs !== null && durationMs > MAX_DURATION_MS) return "Lebih dari 4 jam.";
   if (file.size > DIRECT_UPLOAD_MAX_BYTES && durationMs !== null && durationMs > BROWSER_SPLIT_MAX_DURATION_MS) {
-    return "File sebesar ini baru bisa diunggah sampai 2 jam. Potong dulu menjadi beberapa file.";
+    return "File sebesar ini baru bisa di-upload sampai 2 jam. Potong dulu menjadi beberapa file.";
   }
   return null;
 }
@@ -98,7 +98,7 @@ export function Uploader() {
     layout: RecordingLayout = "standalone",
   ): Promise<number> {
     if (item.file.size <= DIRECT_UPLOAD_MAX_BYTES) {
-      update(item.key, { label: "Mengunggah", progress: 0 });
+      update(item.key, { label: "Mengupload", progress: 0 });
       await uploadChunk(
         recordingId,
         seq,
@@ -111,7 +111,7 @@ export function Uploader() {
     const split = layout === "stream" ? splitToWavStream : splitToWavChunks;
     const chunks = await split(item.file, (label) => update(item.key, { label }));
     for (const [i, chunk] of chunks.entries()) {
-      update(item.key, { label: `Mengunggah bagian ${i + 1} dari ${chunks.length}`, progress: i / chunks.length });
+      update(item.key, { label: `Mengupload bagian ${i + 1} dari ${chunks.length}`, progress: i / chunks.length });
       await uploadChunk(
         recordingId,
         seq + i,
@@ -126,14 +126,14 @@ export function Uploader() {
   async function submit() {
     setError(null);
     const usable = items.filter((item) => !item.problem && item.state !== "done");
-    if (usable.length === 0) return setError("Pilih minimal satu file yang bisa diunggah.");
+    if (usable.length === 0) return setError("Pilih minimal satu file yang bisa di-upload.");
     if (mode === "join" && usable.length === 1 && !fields.title.trim()) return setError("Isi judul rekaman dulu.");
     if (mode === "join" && usable.length > 1) {
       if (usable.some((item) => item.file.size > DIRECT_UPLOAD_MAX_BYTES)) {
-        return setError(`Gabung hanya untuk file sampai ${formatBytes(DIRECT_UPLOAD_MAX_BYTES)}. Unggah file besar secara terpisah.`);
+        return setError(`Gabung hanya untuk file sampai ${formatBytes(DIRECT_UPLOAD_MAX_BYTES)}. Upload file besar secara terpisah.`);
       }
       if (usable.some((item) => item.durationMs === null)) {
-        return setError("Durasi salah satu file tidak terbaca, jadi tidak bisa digabung. Unggah secara terpisah.");
+        return setError("Durasi salah satu file tidak terbaca, jadi tidak bisa digabung. Upload secara terpisah.");
       }
       const total = usable.reduce((sum, item) => sum + (item.durationMs ?? 0), 0);
       if (total > MAX_DURATION_MS) return setError("Gabungan file lebih dari 4 jam.");
@@ -157,7 +157,7 @@ export function Uploader() {
           update(item.key, { state: "working", recordingId });
           seq = await sendFile(item, recordingId, seq, offset);
           offset += item.durationMs ?? 0;
-          update(item.key, { state: "done", label: "Terunggah", progress: 1 });
+          update(item.key, { state: "done", label: "Ter-upload", progress: 1 });
         }
         await finishRecording(recordingId, offset);
         created.push(recordingId);
@@ -178,19 +178,19 @@ export function Uploader() {
             update(item.key, { recordingId });
             await sendFile(item, recordingId, 0, 0, layout);
             await finishRecording(recordingId, item.durationMs);
-            update(item.key, { state: "done", label: "Terunggah, sedang diproses", progress: 1 });
+            update(item.key, { state: "done", label: "Ter-upload, sedang diproses", progress: 1 });
             created.push(recordingId);
           } catch (cause) {
             update(item.key, {
               state: "failed",
-              label: cause instanceof Error ? cause.message : "Gagal diunggah.",
+              label: cause instanceof Error ? cause.message : "Gagal di-upload.",
             });
           }
         }
       }
       if (created.length === 1 && usable.length === 1) router.push(`/rekaman/${created[0]}`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unggahan gagal. Coba lagi.");
+      setError(cause instanceof Error ? cause.message : "Upload gagal. Coba lagi.");
       setItems((list) => list.map((item) => (item.state === "working" ? { ...item, state: "failed" } : item)));
     } finally {
       setBusy(false);
@@ -315,9 +315,9 @@ export function Uploader() {
       <div className="flex flex-wrap items-center gap-3">
         <Button className="h-12 gap-2 px-6 text-base" onClick={submit} disabled={busy || ready.length === 0}>
           {busy && <Spinner className="size-5" />}
-          {busy ? "Mengunggah…" : ready.length > 1 && mode === "separate" ? `Unggah ${ready.length} rekaman` : "Unggah dan proses"}
+          {busy ? "Mengupload…" : ready.length > 1 && mode === "separate" ? `Upload ${ready.length} rekaman` : "Upload dan proses"}
         </Button>
-        {busy && <p className="text-sm text-muted-foreground">Jangan tutup halaman ini sampai unggahan selesai.</p>}
+        {busy && <p className="text-sm text-muted-foreground">Jangan tutup halaman ini sampai upload selesai.</p>}
       </div>
     </div>
   );
