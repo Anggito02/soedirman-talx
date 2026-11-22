@@ -558,6 +558,27 @@ bertopik sama. Ditemukan dan diperbaiki saat uji: halaman gagal (500) ketika Neo
 tengah render halaman (sekitar sekali sehari, juga di produksi); kini pengguna dialihkan sebentar ke
 `/api/sesi/segarkan` lalu kembali ke halaman yang sama.
 
+**Potongan ketiga: pencarian di dalam brain (22 November 2026).** Keputusan:
+
+1. Kotak pencarian di halaman brain mencari di tiga tempat, hanya untuk rekaman yang ada di brain itu: transkrip
+   (termasuk koreksi pemilik), judul rekaman, dan konsep gabungan brain (nama, arti, ejaan lain).
+2. Pencarian kata (full-text Postgres, konfigurasi `simple` karena belum ada kamus bahasa Indonesia bawaan), dengan
+   awalan kata: "angg" menemukan "anggaran". Setiap kata harus muncul. Indeks GIN pada teks transkrip supaya tetap cepat
+   untuk rekaman panjang. Pencarian makna (embedding) belum, bisa ditambah kelak.
+3. Semua kueri atas nama pengguna, jadi Row Level Security menentukan apa yang ditemukan: anggota Collective Brain
+   menemukan transkrip rekaman bersama di brain itu, tetapi tidak rekaman lain pemiliknya.
+4. Hasil transkrip menampilkan potongan kalimat dengan kata yang cocok disorot, judul rekaman, dan cap waktu. Mengklik
+   membuka halaman rekaman dengan transkrip terbuka dan bagian itu disorot; cap waktunya bisa diputar.
+5. Paling banyak 30 hasil transkrip, 10 konsep, dan 10 rekaman per pencarian.
+
+**Status potongan ketiga: selesai dibangun.** Migrasi `0022_transcript_search` (indeks GIN) sudah diterapkan. Tes
+`tests/db/search.test.ts` membuktikan awalan kata, teks yang sudah dikoreksi, batas satu brain, dan hak akses (anggota
+menemukan isi brain bersama; orang luar dan anggota tidak menemukan Private Brain pemilik). Dicoba di browser dengan
+data pemilik proyek.
+
+**Sisa untuk menutup Fase 3:** menilai relevansi saran koneksi pada set uji berisi rekaman yang benar bertopik sama
+(sekaligus kalibrasi ambang 0,55), lalu release-gate penutup.
+
 ### Fase 3b — Bahasa antarmuka dan mode terang/gelap (sekitar 1 minggu, setelah Fase 3 selesai)
 
 Rincian di bagian 22.

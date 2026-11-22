@@ -381,6 +381,8 @@ export const transcriptSegments = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.recordingId, t.seq] }),
+    // Pencarian di dalam brain (Fase 3 potongan ketiga); ekspresinya harus sama persis dengan kueri di src/lib/search.
+    index("transcript_segments_search_idx").using("gin", sql`to_tsvector('simple', coalesce(${t.editedText}, ${t.text}))`),
     pgPolicy("transcript_segments_owner", {
       for: "all",
       using: ownsRecording(t.recordingId),

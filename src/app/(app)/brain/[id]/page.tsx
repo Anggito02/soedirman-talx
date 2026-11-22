@@ -18,6 +18,7 @@ import { SESSION_LABEL } from "@/lib/recordings/queries";
 import { isUuid } from "@/lib/recordings/server";
 import { brainMeta, canEdit } from "@/lib/brains/labels";
 import { MembersPanel } from "@/components/brains/members-panel";
+import { BrainSearch } from "@/components/brains/brain-search";
 
 export const metadata = { title: "Brain — Soedirman-Talx" };
 
@@ -65,6 +66,8 @@ export default async function BrainPage({ params }: { params: Promise<{ id: stri
           />
         )}
       </header>
+
+      {brain.recordingCount > 0 && <BrainSearch brainId={brain.id} />}
 
       <BrainSummaryPanel brainId={brain.id} summary={summary} readyCount={readyCount} canEdit={canEdit(brain.role)} />
 

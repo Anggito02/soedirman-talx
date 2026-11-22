@@ -104,7 +104,8 @@ describe.skipIf(!url)("Collective Brain", { timeout: 120_000 }, () => {
       const [r] = await tx.insert(recordings).values({ ownerId: citra.id, title: "Rekaman Citra", source: "uploaded" }).returning({ id: recordings.id });
       return r.id;
     });
-  });
+    // Persiapan memakai banyak permintaan ke Neon; batas bawaan 30 detik terlalu ketat saat jaringan lambat.
+  }, 120_000);
 
   afterAll(async () => {
     const db = neon(url);

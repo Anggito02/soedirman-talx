@@ -110,7 +110,8 @@ describe.skipIf(!url)("Saran koneksi", { timeout: 120_000 }, () => {
       await tx.insert(recordingEmbeddings).values({ recordingId: r.id, embedding: PUPUK, model: "uji" });
       return b.id;
     });
-  });
+    // Persiapan memakai banyak permintaan ke Neon; batas bawaan 30 detik terlalu ketat saat jaringan lambat.
+  }, 120_000);
 
   afterAll(async () => {
     const db = neon(url);

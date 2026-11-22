@@ -1,0 +1,1 @@
+CREATE INDEX "transcript_segments_search_idx" ON "transcript_segments" USING gin (to_tsvector('simple', coalesce("edited_text", "text")));

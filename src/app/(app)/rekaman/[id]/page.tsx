@@ -24,11 +24,12 @@ import { isUuid } from "@/lib/recordings/server";
 import { canEdit } from "@/lib/brains/labels";
 import { listSuggestions } from "@/lib/connections/store";
 import { ConnectionSuggestions } from "@/components/recordings/connection-suggestions";
+import { ScrollToSegment } from "@/components/recordings/scroll-to-segment";
 import { nameLayers, namesOf, speakerColor, speakerName, withSpeakerNames, type SpeakerNames } from "@/lib/recordings/speakers";
 
 export const metadata = { title: "Rekaman — Soedirman-Talx" };
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ brain?: string | string[] }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ brain?: string | string[]; segmen?: string | string[] }> };
 
 function Section({ title, children, id }: { title: string; children: ReactNode; id: string }) {
   return (
@@ -163,7 +164,9 @@ function speakerCards(
 
 export default async function RekamanPage({ params, searchParams }: Props) {
   const { id } = await params;
-  const { brain: brainParam } = await searchParams;
+  const { brain: brainParam, segmen: segmenParam } = await searchParams;
+  // Dari hasil pencarian: transkrip dibuka dan bagian ini disorot.
+  const focusSeq = typeof segmenParam === "string" && /^\d{1,6}$/.test(segmenParam) ? Number(segmenParam) : null;
   if (!isUuid(id)) notFound();
   const { user, databaseUrl } = await requirePageUser();
   const [detail, brainList, memberOf, ownFeedback, suggestions] = await Promise.all([
@@ -318,14 +321,23 @@ export default async function RekamanPage({ params, searchParams }: Props) {
 
           {segments.length > 0 && (
             <Section title="Transkrip" id="transkrip">
-              <details className="group rounded-2xl border border-border bg-card">
+              {focusSeq !== null && <ScrollToSegment seq={focusSeq} />}
+              <details open={focusSeq !== null} className="group rounded-2xl border border-border bg-card">
                 <summary className="cursor-pointer list-none px-6 py-4 font-semibold text-nila-pekat [&::-webkit-details-marker]:hidden">
                   <span className="group-open:hidden">Tampilkan transkrip lengkap ({segments.length} bagian)</span>
                   <span className="hidden group-open:inline">Sembunyikan transkrip</span>
                 </summary>
                 <ol className="flex flex-col gap-2.5 border-t border-border px-6 py-5">
                   {segments.map((s, i) => (
-                    <li key={s.seq} className="flex flex-col gap-1 [contain-intrinsic-size:auto_3.5rem] [content-visibility:auto]">
+                    <li
+                      key={s.seq}
+                      id={`segmen-${s.seq}`}
+                      className={
+                        s.seq === focusSeq
+                          ? "-mx-3 flex scroll-mt-24 flex-col gap-1 rounded-lg bg-accent px-3 py-2 ring-2 ring-kunyit"
+                          : "flex scroll-mt-24 flex-col gap-1 [contain-intrinsic-size:auto_3.5rem] [content-visibility:auto]"
+                      }
+                    >
                       {s.speaker !== null && s.speaker !== segments[i - 1]?.speaker && (
                         <span
                           className="mt-3 flex items-center gap-2 text-sm font-bold first:mt-0"
