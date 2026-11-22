@@ -521,8 +521,41 @@ aturan 1 sampai 5 dan 7 dengan empat pengguna (pemilik, editor, viewer, orang lu
 aturan 8 tetap dijaga rute audio yang membaca lewat RLS. Tampilan: pilihan jenis brain saat membuat brain, panel
 anggota dan tautan undangan, halaman `/undangan/[token]` (tamu masuk dulu lalu kembali lewat `next` yang dibatasi
 ke tautan undangan), halaman brain dan rekaman yang menyesuaikan peran (anggota hanya membaca). Rekaman yang
-dimasukkan ke Collective Brain langsung disusun versi timnya; sudah dicoba dengan AI sungguhan. Belum dicoba di
-browser: tampilan dari akun anggota kedua.
+dimasukkan ke Collective Brain langsung disusun versi timnya; sudah dicoba dengan AI sungguhan. Uji dua akun
+(21 November 2026) lulus: akun kedua bergabung sebagai editor, melihat rekaman, audio, versi tim, dan ringkasan brain,
+sedangkan aksi pemilik ditolak dan data pribadi pemilik tidak terlihat.
+
+**Potongan kedua: saran koneksi (bagian 11).** Keputusan:
+
+1. Setiap rekaman punya satu embedding (`recording_embeddings`, `@cf/baai/bge-m3`) dari bahan netral: judul rekaman,
+   judul bagian, poin kunci, dan nama konsep hasil ekstraksi. Bukan dari summary, karena summary disesuaikan dengan
+   Main Brain pemiliknya. Karena bahannya netral dan hasilnya selalu sama, embedding boleh dihitung dan disimpan oleh
+   siapa pun yang boleh membaca rekaman itu, dan dibaca dengan aturan yang sama dengan rekamannya.
+2. Saran berbentuk "masukkan rekaman ini ke brain Y". Kandidat hanya brain yang boleh disunting pengguna (Private
+   Brain miliknya, Collective Brain tempat ia `editor`/`owner`), bukan Main Brain, belum memuat rekaman itu, dan belum
+   pernah diterima atau ditolak untuk rekaman itu. Kemiripan sebuah brain adalah kemiripan kosinus tertinggi antara
+   embedding rekaman dan konsep gabungan brain itu atau rekaman lain di dalamnya. Semua dihitung lewat kueri atas nama
+   pengguna, sehingga Row Level Security menjamin aturan 6: brain dan isi yang tidak boleh ia lihat tidak pernah
+   menjadi kandidat.
+3. Kandidat dengan kemiripan minimal 0,55, paling banyak tiga per rekaman, diperiksa AI dalam satu panggilan: benar
+   terkait atau hanya mirip kata. AI menulis topik bersama dan alasan satu kalimat (divalidasi Zod). Ambang ini
+   perkiraan awal dan perlu dikalibrasi dengan data nyata.
+4. Dijalankan otomatis di akhir pemrosesan rekaman (langkah yang tidak menggagalkan rekaman), dan lewat tombol
+   "Cari saran koneksi" di halaman rekaman. Rekaman di brain kandidat yang belum punya embedding dihitung saat itu,
+   paling banyak 40 per kali.
+5. Saran tampil sebagai kartu di halaman rekaman, hanya untuk pemilik rekaman: "Rekaman ini membahas X yang juga ada di
+   brain Y. Hubungkan?" Menerima memasukkan rekaman ke brain itu (untuk Collective Brain, versi timnya langsung
+   disusun). Penolakan disimpan, sehingga saran yang sama tidak muncul lagi.
+
+**Status potongan kedua (22 November 2026): selesai dibangun.** Migrasi `0020_connection_suggestions`
+(`recording_embeddings`, `link_suggestions`) sudah diterapkan ke Neon. Tes `tests/db/connections.test.ts` membuktikan
+aturan 6: brain orang lain dan Collective Brain tempat pengguna hanya `viewer` tidak pernah menjadi kandidat, saran
+hanya terlihat pemiliknya, dan saran yang diterima atau ditolak tidak muncul lagi. Dicoba dengan AI sungguhan pada lima
+rekaman pemilik proyek: kemiripan antar-rekaman yang topiknya berbeda 0,35 sampai 0,48, sehingga ambang 0,55 tidak
+menghasilkan saran keliru; pemeriksa AI menolak pasangan yang tidak terkait. Ambang belum diuji pada rekaman yang benar
+bertopik sama. Ditemukan dan diperbaiki saat uji: halaman gagal (500) ketika Neon Auth memperbarui sesi lewat cookie di
+tengah render halaman (sekitar sekali sehari, juga di produksi); kini pengguna dialihkan sebentar ke
+`/api/sesi/segarkan` lalu kembali ke halaman yang sama.
 
 ### Fase 4 — Mutu dan bahasa daerah (sekitar 1–2 minggu)
 

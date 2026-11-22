@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { safeNextPath } from "@/lib/auth/next-path";
+import { safeLocalPath, safeNextPath } from "@/lib/auth/next-path";
 import { hashInviteToken, newInviteToken } from "./invites";
 
 describe("token undangan Collective Brain", () => {
@@ -28,3 +28,14 @@ describe("tujuan setelah masuk", () => {
     expect(safeNextPath([`/undangan/${token}`])).toBe(`/undangan/${token}`);
   });
 });
+
+describe("kembali setelah sesi diperbarui", () => {
+  it("hanya ke jalur di situs ini", () => {
+    expect(safeLocalPath("/rekaman/abc?brain=x")).toBe("/rekaman/abc?brain=x");
+    expect(safeLocalPath("//contoh.com")).toBe("/beranda");
+    expect(safeLocalPath("/\\contoh.com")).toBe("/beranda");
+    expect(safeLocalPath("https://contoh.com")).toBe("/beranda");
+    expect(safeLocalPath(null)).toBe("/beranda");
+  });
+});
+

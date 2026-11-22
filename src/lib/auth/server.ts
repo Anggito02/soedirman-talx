@@ -1,5 +1,6 @@
 import { createNeonAuth, type NeonAuth } from "@neondatabase/auth/next/server";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { hasSessionCookie } from "./session-cookie";
 
 /**
@@ -37,8 +38,24 @@ export interface SessionUser {
 export async function getSessionUser(): Promise<SessionUser | null> {
   const store = await cookies();
   if (!hasSessionCookie(store.getAll().map((c) => c.name))) return null;
-  const { data: session } = await getAuth().getSession();
+  let session: { user?: { id: string; name: string; email: string } | null } | null;
+  try {
+    ({ data: session } = await getAuth().getSession());
+  } catch (cause) {
+    // Sesi perlu diperbarui lewat cookie, padahal halaman yang sedang dirender tidak boleh menulis cookie.
+    // Pembaruan dilakukan di rute khusus, lalu pengguna dikembalikan ke halaman yang sama.
+    if (!isReadonlyCookieError(cause)) throw cause;
+    const path = (await headers()).get("x-app-path") ?? "/beranda";
+    redirect(`/api/sesi/segarkan?next=${encodeURIComponent(path)}`);
+  }
   const user = session?.user;
   if (!user) return null;
   return { id: user.id, name: user.name || user.email, email: user.email };
+}
+
+function isReadonlyCookieError(cause: unknown): boolean {
+  return (
+    cause instanceof Error &&
+    (cause.constructor.name === "ReadonlyRequestCookiesError" || cause.message.startsWith("Cookies can only be modified"))
+  );
 }

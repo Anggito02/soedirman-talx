@@ -6,3 +6,11 @@ export function safeNextPath(value: string | string[] | undefined): string | nul
   const text = Array.isArray(value) ? value[0] : value;
   return text && /^\/undangan\/[A-Za-z0-9_-]{43}$/.test(text) ? text : null;
 }
+
+/**
+ * Jalur di situs ini untuk kembali setelah sesi diperbarui: harus diawali satu garis miring (bukan `//`, yang berarti
+ * situs lain) dan hanya memuat huruf alamat biasa. Selain itu kembali ke beranda.
+ */
+export function safeLocalPath(value: string | null | undefined): string {
+  return value && /^\/(?![/\\])[A-Za-z0-9\-._~/%?=&]*$/.test(value) ? value : "/beranda";
+}

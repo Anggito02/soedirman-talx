@@ -1,6 +1,8 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep, type WorkflowStepConfig } from "cloudflare:workers";
 import { NonRetryableError } from "cloudflare:workflows";
 import { DeepgramTranscriber } from "@/lib/ai/deepgram";
+import { workersAiSuggestDeps } from "@/lib/connections/ai";
+import { suggestConnections } from "@/lib/connections/suggest";
 import type { Transcriber } from "@/lib/ai/types";
 import {
   WorkersAiJsonGenerator,
@@ -339,6 +341,16 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
       await step.do("selesai", DB_STEP, () =>
         updateRecording(db, ownerId, recordingId, { status: "done", progress: null, error: null }),
       );
+
+      // Saran koneksi (bagian 11) dihitung setelah rekaman selesai; kegagalannya tidak menggagalkan rekaman.
+      try {
+        await step.do("saran-koneksi", AI_STEP, async () => {
+          const result = await suggestConnections(db, ownerId, recordingId, workersAiSuggestDeps(ai, db, ownerId, recordingId));
+          return result;
+        });
+      } catch (cause) {
+        console.error("saran-koneksi gagal", { recordingId, error: cause instanceof Error ? cause.name : "unknown" });
+      }
     } catch (cause) {
       const message =
         cause instanceof UserFacingError ? cause.message : "Pemrosesan gagal. Coba lagi beberapa saat lagi.";

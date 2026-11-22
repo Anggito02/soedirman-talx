@@ -141,6 +141,13 @@
       "when": 1795189564400,
       "tag": "0019_collective_access",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795328571411,
+      "tag": "0020_connection_suggestions",
+      "breakpoints": true
     }
   ]
 }

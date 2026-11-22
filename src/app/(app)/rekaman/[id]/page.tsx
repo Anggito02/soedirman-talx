@@ -22,6 +22,8 @@ import { BrainVersionPanel } from "@/components/brains/brain-version-panel";
 import { getBrainVersion, getRecordingDetail, SESSION_LABEL } from "@/lib/recordings/queries";
 import { isUuid } from "@/lib/recordings/server";
 import { canEdit } from "@/lib/brains/labels";
+import { listSuggestions } from "@/lib/connections/store";
+import { ConnectionSuggestions } from "@/components/recordings/connection-suggestions";
 import { nameLayers, namesOf, speakerColor, speakerName, withSpeakerNames, type SpeakerNames } from "@/lib/recordings/speakers";
 
 export const metadata = { title: "Rekaman — Soedirman-Talx" };
@@ -164,11 +166,12 @@ export default async function RekamanPage({ params, searchParams }: Props) {
   const { brain: brainParam } = await searchParams;
   if (!isUuid(id)) notFound();
   const { user, databaseUrl } = await requirePageUser();
-  const [detail, brainList, memberOf, ownFeedback] = await Promise.all([
+  const [detail, brainList, memberOf, ownFeedback, suggestions] = await Promise.all([
     getRecordingDetail(databaseUrl, user.id, id),
     listBrains(databaseUrl, user.id),
     brainIdsOfRecording(databaseUrl, user.id, id),
     getRecordingFeedback(databaseUrl, user.id, id),
+    listSuggestions(databaseUrl, user.id, id),
   ]);
   if (!detail) notFound();
   const { recording, chunks, segments, summary, speakers, recap } = detail;
@@ -233,8 +236,17 @@ export default async function RekamanPage({ params, searchParams }: Props) {
 
           {owner && (
             <Section title="Brain" id="brain">
-              <RecordingBrains recordingId={recording.id} brains={placeable} memberOf={memberOf} />
+              <RecordingBrains
+                key={memberOf.join("|")}
+                recordingId={recording.id}
+                brains={placeable}
+                memberOf={memberOf}
+              />
             </Section>
+          )}
+
+          {owner && recording.status === "done" && (
+            <ConnectionSuggestions recordingId={recording.id} initial={suggestions} />
           )}
 
           {owner && summary && recording.status === "done" && (

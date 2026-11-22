@@ -199,3 +199,20 @@ export const BRAIN_SUMMARY_EXAMPLE = {
 
 /** Balasan konfirmasi penyatuan konsep: nomor pasangan (mulai 1) yang dianggap sama. */
 export const conceptMatchSchema = z.object({ sama: z.array(z.coerce.number().int()).default([]) });
+
+/** Balasan pemeriksaan saran koneksi: satu butir per kandidat (nomor mulai 1); yang tidak terkait boleh dilewati. */
+export const connectionCheckSchema = z.object({
+  saran: z
+    .array(
+      z.object({
+        nomor: z.coerce.number().int(),
+        // z.coerce.boolean() mengubah "false" menjadi true, jadi teks dibaca secara eksplisit.
+        terkait: z.union([z.boolean(), z.enum(["true", "false"]).transform((v) => v === "true")]),
+        // Untuk kandidat yang tidak terkait, model kadang mengisi null.
+        topik: z.string().trim().max(80).nullish().transform((v) => v ?? ""),
+        alasan: z.string().trim().max(300).nullish().transform((v) => v ?? ""),
+      }),
+    )
+    .default([]),
+});
+export type ConnectionCheck = z.infer<typeof connectionCheckSchema>;

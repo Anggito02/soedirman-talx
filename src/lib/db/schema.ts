@@ -749,3 +749,74 @@ export const summaryJobs = pgTable(
     pgPolicy("summary_jobs_delete", { for: "delete", using: sql`${ownsRecording(t.recordingId)} or ${canEditBrain(t.brainId)}` }),
   ],
 ).enableRLS();
+
+// ─── Fase 3: saran koneksi (docs/PLAN.md bagian 11) ──────────────────────────
+
+/**
+ * Embedding satu rekaman dari bahan netral (judul, bagian, poin kunci, konsep ekstraksi). Bahannya netral dan hasilnya
+ * selalu sama, jadi siapa pun yang boleh membaca rekaman itu boleh menghitung dan menyimpannya.
+ */
+export const recordingEmbeddings = pgTable(
+  "recording_embeddings",
+  {
+    recordingId: uuid("recording_id")
+      .primaryKey()
+      .references(() => recordings.id, { onDelete: "cascade" }),
+    embedding: vector("embedding", { dimensions: EMBEDDING_DIMENSIONS }).notNull(),
+    model: text("model").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    pgPolicy("recording_embeddings_read", {
+      for: "select",
+      using: sql`${ownsRecording(t.recordingId)} or ${sharedWithMe(t.recordingId)}`,
+    }),
+    pgPolicy("recording_embeddings_write", {
+      for: "insert",
+      withCheck: sql`${ownsRecording(t.recordingId)} or ${sharedWithMe(t.recordingId)}`,
+    }),
+    pgPolicy("recording_embeddings_update", {
+      for: "update",
+      using: sql`${ownsRecording(t.recordingId)} or ${sharedWithMe(t.recordingId)}`,
+      withCheck: sql`${ownsRecording(t.recordingId)} or ${sharedWithMe(t.recordingId)}`,
+    }),
+  ],
+).enableRLS();
+
+export const suggestionStatus = pgEnum("suggestion_status", ["pending", "accepted", "rejected"]);
+
+/**
+ * Saran "masukkan rekaman ini ke brain itu" untuk pemilik rekaman. Hanya pemiliknya yang melihat; penolakan disimpan
+ * supaya saran yang sama tidak muncul lagi.
+ */
+export const linkSuggestions = pgTable(
+  "link_suggestions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    recordingId: uuid("recording_id")
+      .notNull()
+      .references(() => recordings.id, { onDelete: "cascade" }),
+    brainId: uuid("brain_id")
+      .notNull()
+      .references(() => brains.id, { onDelete: "cascade" }),
+    score: real("score").notNull(),
+    /** Topik bersama, ditulis AI. */
+    topic: text("topic").notNull(),
+    /** Alasan satu kalimat, ditulis AI. */
+    reason: text("reason").notNull(),
+    status: suggestionStatus("status").notNull().default("pending"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("link_suggestions_recording_brain_idx").on(t.recordingId, t.brainId),
+    index("link_suggestions_owner_idx").on(t.ownerId, t.status),
+    pgPolicy("link_suggestions_owner", {
+      for: "all",
+      using: sql`owner_id = ${currentUser}`,
+      withCheck: sql`owner_id = ${currentUser} and ${ownsRecording(t.recordingId)} and ${canEditBrain(t.brainId)}`,
+    }),
+  ],
+).enableRLS();
