@@ -558,6 +558,18 @@ bertopik sama. Ditemukan dan diperbaiki saat uji: halaman gagal (500) ketika Neo
 tengah render halaman (sekitar sekali sehari, juga di produksi); kini pengguna dialihkan sebentar ke
 `/api/sesi/segarkan` lalu kembali ke halaman yang sama.
 
+### Fase 3b — Bahasa antarmuka dan mode terang/gelap (sekitar 1 minggu, setelah Fase 3 selesai)
+
+Rincian di bagian 22.
+
+- Bahasa antarmuka Indonesia dan Inggris, awalnya mengikuti perangkat, bisa diubah dan tersimpan di akun.
+- Mode terang/gelap mengikuti perangkat, dengan pilihan manual yang tersimpan per perangkat.
+- Halaman Pengaturan dari menu akun, ditambah tombol cepat di header.
+
+**Selesai jika:** semua teks antarmuka tersedia dalam dua bahasa (tes memastikan tidak ada kunci teks yang hilang),
+pengguna baru mendapat bahasa perangkatnya, pilihan bahasa ikut ke perangkat lain setelah login, mode gelap terbaca
+baik di semua halaman termasuk peta pengetahuan, dan tidak ada kedipan tema saat halaman dimuat.
+
 ### Fase 4 — Mutu dan bahasa daerah (sekitar 1–2 minggu)
 
 - Uji bahasa daerah dan keputusan per bahasa (bagian 10).
@@ -758,3 +770,44 @@ Rekap 2 sampai 3 menit sekitar 2.000 sampai 3.000 karakter. Dengan ElevenLabs it
 
 - 15 November 2026: perekaman mikrofon di halaman Rekam sudah dicoba pemilik proyek dan berhasil.
 - Uji bahasa Jawa dan Sunda akan dilakukan pemilik proyek dengan rekaman asli.
+
+## 22. Fitur baru: bahasa antarmuka dan mode terang/gelap
+
+Disepakati dengan pemilik proyek lewat tanya jawab, 22 November 2026. Dikerjakan sebagai Fase 3b, setelah Fase 3.
+
+### Bahasa antarmuka
+
+1. **Bahasa yang tersedia:** Indonesia dan Inggris. Semua teks antarmuka dikumpulkan di satu tempat (berkas kamus per
+   bahasa), sehingga bahasa lain bisa ditambah kelak tanpa merombak kode.
+2. **Cakupan:** hanya antarmuka (menu, tombol, label, pesan galat, email bila ada). Summary, peta, transkrip, dan rekap
+   suara tetap bahasa Indonesia, sesuai keputusan terkunci di bagian 2.
+3. **Bahasa awal:** mengikuti bahasa perangkat (header `Accept-Language` browser). Bila bukan Indonesia atau Inggris,
+   dipakai bahasa Indonesia.
+4. **Penyimpanan:** pilihan bahasa disimpan di akun (`profiles.locale`), jadi ikut ke semua perangkat begitu login.
+   Sebelum login, dipakai bahasa perangkat atau pilihan terakhir di perangkat itu (cookie).
+5. **Gaya:** bahasa Indonesia tetap santai seperti di bagian 2 (link, upload, copy, password, viewer). Bahasa Inggris
+   memakai istilah yang sama dengan produk sejenis (Record, Upload, Brain, Invite link).
+6. **Halaman sebelum login** (depan, masuk, daftar, undangan) ikut bahasa perangkat, dengan pilihan bahasa kecil di
+   halaman masuk dan daftar.
+7. **Tanggal dan angka** diformat sesuai bahasa (`Intl` dengan `id-ID` atau `en-US`).
+8. **Pesan dari server** (rute API) juga diterjemahkan, berdasarkan bahasa akun atau perangkat pengirim permintaan.
+
+### Mode terang dan gelap
+
+1. **Pilihan:** "Ikuti perangkat" (bawaan), "Terang", dan "Gelap". Dengan "Ikuti perangkat", tema berubah otomatis
+   saat HP atau laptop berpindah mode, tanpa memuat ulang halaman.
+2. **Penyimpanan:** per perangkat (cookie), sehingga HP dan laptop bisa berbeda. Tidak disimpan di akun.
+3. **Tanpa kedipan:** tema ditentukan sebelum halaman digambar (dari cookie dan `prefers-color-scheme`), sehingga tidak
+   ada kilatan terang saat membuka halaman dalam mode gelap.
+4. **Cakupan:** semua halaman, termasuk sebelum login, peta pengetahuan (SVG), pemutar audio, kartu, dan formulir.
+   Warna merek (nila dan kunyit) diberi pasangan gelap dengan kontras minimal WCAG AA.
+
+### Letak pengaturan
+
+- **Halaman Pengaturan** (`/pengaturan`) dari menu akun di header: bahasa dan tema, dan kelak pengaturan lain.
+- **Tombol cepat di header:** ikon tema (berputar Ikuti perangkat → Terang → Gelap) dan pilihan bahasa singkat (ID/EN).
+
+### Di luar cakupan
+
+- Summary atau peta dalam bahasa Inggris (butuh uji mutu ulang; bisa diputuskan terpisah).
+- Bahasa daerah untuk antarmuka.
