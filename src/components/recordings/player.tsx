@@ -165,7 +165,7 @@ export function PlayerProvider({
               type="button"
               onClick={toggle}
               aria-label={playing ? "Jeda" : "Putar rekaman"}
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-nila text-white hover:bg-nila-pekat"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-nila-latar text-white hover:bg-nila-pekat"
             >
               {playing ? <Pause className="size-5" aria-hidden="true" /> : <Play className="size-5 translate-x-px" aria-hidden="true" />}
             </button>
@@ -234,7 +234,7 @@ export function TimeButton({ ms, className }: { ms: number; className?: string }
       onClick={() => player.seek(ms)}
       aria-label={`Dengar dari menit ${label}`}
       className={cn(
-        "rounded-md bg-accent px-1.5 py-0.5 text-xs font-bold tabular-nums text-accent-foreground hover:bg-kunyit hover:text-nila-pekat",
+        "rounded-md bg-accent px-1.5 py-0.5 text-xs font-bold tabular-nums text-accent-foreground hover:bg-kunyit hover:text-kunyit-foreground",
         className,
       )}
     >

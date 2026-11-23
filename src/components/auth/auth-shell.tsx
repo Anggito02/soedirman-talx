@@ -13,7 +13,7 @@ function barHeight(i: number): number {
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-nila p-10 text-white lg:flex xl:p-14">
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-nila-latar p-10 text-white lg:flex xl:p-14">
         <Link href="/" aria-label="Soedirman-Talx, halaman depan" className="w-fit">
           <Logo inverted />
         </Link>

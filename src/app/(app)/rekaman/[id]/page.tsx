@@ -51,7 +51,7 @@ function Summary({ layers, timeOf }: { layers: SummaryLayers; timeOf: (sumber: n
   };
   return (
     <div className="flex flex-col gap-12">
-      <section aria-labelledby="inti" className="rounded-2xl bg-nila px-6 py-6 text-white sm:px-8 sm:py-7">
+      <section aria-labelledby="inti" className="rounded-2xl bg-nila-latar px-6 py-6 text-white sm:px-8 sm:py-7">
         <h2 id="inti" className="text-sm font-bold text-kunyit">
           Inti
         </h2>
@@ -268,7 +268,7 @@ export default async function RekamanPage({ params, searchParams }: Props) {
                     scroll={false}
                     className={
                       active
-                        ? "rounded-full bg-nila px-3 py-1 font-semibold text-white"
+                        ? "rounded-full bg-nila-latar px-3 py-1 font-semibold text-white"
                         : "rounded-full border border-border px-3 py-1 font-semibold text-nila-pekat hover:bg-secondary"
                     }
                   >

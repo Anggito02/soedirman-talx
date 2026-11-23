@@ -581,7 +581,9 @@ data pemilik proyek.
 
 ### Fase 3b — Bahasa antarmuka dan mode terang/gelap (sekitar 1 minggu, setelah Fase 3 selesai)
 
-Rincian di bagian 22.
+Rincian di bagian 22. **Dimulai 23 November 2026 atas permintaan pemilik proyek**, sebelum Fase 3 resmi ditutup (uji
+relevansi saran koneksi masih menunggu rekaman bertopik sama). Potongan pertama: mode terang/gelap; potongan kedua:
+bahasa antarmuka.
 
 - Bahasa antarmuka Indonesia dan Inggris, awalnya mengikuti perangkat, bisa diubah dan tersimpan di akun.
 - Mode terang/gelap mengikuti perangkat, dengan pilihan manual yang tersimpan per perangkat.

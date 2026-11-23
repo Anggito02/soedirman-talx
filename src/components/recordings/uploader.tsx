@@ -273,7 +273,7 @@ export function Uploader() {
               )}
               {item.state === "working" && (
                 <div className="h-1.5 overflow-hidden rounded-full bg-secondary" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(item.progress * 100)}>
-                  <div className="h-full rounded-full bg-nila transition-[width]" style={{ width: `${Math.round(item.progress * 100)}%` }} />
+                  <div className="h-full rounded-full bg-nila-latar transition-[width]" style={{ width: `${Math.round(item.progress * 100)}%` }} />
                 </div>
               )}
             </li>

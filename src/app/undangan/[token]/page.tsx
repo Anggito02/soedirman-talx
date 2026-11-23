@@ -72,7 +72,7 @@ export default async function UndanganPage({ params }: { params: Promise<{ token
             {invite.member ? (
               <Link
                 href={`/brain/${invite.brain_id}`}
-                className="inline-flex h-11 w-fit items-center rounded-lg bg-nila px-5 font-semibold text-white hover:bg-nila-pekat"
+                className="inline-flex h-11 w-fit items-center rounded-lg bg-nila-latar px-5 font-semibold text-white hover:bg-nila-pekat"
               >
                 Kamu sudah anggota. Buka brain
               </Link>

@@ -2,12 +2,32 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/*
+ * Mode gelap (docs/PLAN.md bagian 22): kelas `dark` di <html> bila dipilih manual, atau kelas `tema-perangkat`
+ * (bawaan) yang mengikuti pengaturan perangkat lewat media query, tanpa JavaScript, jadi tidak ada kedipan.
+ */
+@custom-variant dark {
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(.tema-perangkat, .tema-perangkat *) {
+      @slot;
+    }
+  }
+}
 
 :root {
-  /* Aplikasi hanya punya tema terang. Palet: nila (tinta), kertas, kunyit (penanda waktu), daun (selesai). */
+  /*
+   * Palet: nila (tinta), kertas, kunyit (penanda waktu), daun (selesai). `--nila` dipakai sebagai warna teks dan aksen;
+   * `--nila-latar` sebagai latar merek bertulisan putih (blok Inti, tombol putar). Di mode terang keduanya sama, di mode
+   * gelap berbeda: teks nila menjadi terang, latar merek tetap pekat.
+   */
   color-scheme: light;
   --nila: #1e2a5e;
+  --nila-latar: #1e2a5e;
+  /* Teks di atas kunyit selalu gelap, di kedua mode. */
+  --kunyit-foreground: #141b3d;
   --nila-pekat: #141b3d;
   --kunyit: #e8a917;
   --daun: #1f8a70;
@@ -46,8 +66,96 @@
   --sidebar-ring: #1e2a5e;
 }
 
+/* Mode gelap: dipilih manual, atau mengikuti perangkat (bawaan). Kedua blok harus sama isinya. */
+:root.dark {
+  color-scheme: dark;
+  --nila: #aab7ff;
+  --nila-latar: #2b3884;
+  --nila-pekat: #e8ebfa;
+  --kunyit: #f0b429;
+  --kunyit-foreground: #141b3d;
+  --daun: #4cc9a4;
+  --background: #0d1222;
+  --foreground: #e3e7f6;
+  --card: #161c33;
+  --card-foreground: #e3e7f6;
+  --popover: #161c33;
+  --popover-foreground: #e3e7f6;
+  --primary: #aab7ff;
+  --primary-foreground: #0d1222;
+  --secondary: #222a4a;
+  --secondary-foreground: #c9d1ff;
+  --muted: #1d2440;
+  --muted-foreground: #9aa3c7;
+  --accent: #3a2f0b;
+  --accent-foreground: #f5d77a;
+  --destructive: #ff8a80;
+  --border: #2a3256;
+  /* Tepi kolom isian minimal 3:1 terhadap latar kartu (WCAG 1.4.11). */
+  --input: #6b76a0;
+  --ring: #aab7ff;
+  --chart-1: #aab7ff;
+  --chart-2: #f0b429;
+  --chart-3: #4cc9a4;
+  --chart-4: #9aa3c7;
+  --chart-5: #3a4470;
+  --sidebar: #161c33;
+  --sidebar-foreground: #e3e7f6;
+  --sidebar-primary: #aab7ff;
+  --sidebar-primary-foreground: #0d1222;
+  --sidebar-accent: #222a4a;
+  --sidebar-accent-foreground: #c9d1ff;
+  --sidebar-border: #2a3256;
+  --sidebar-ring: #aab7ff;
+}
+@media (prefers-color-scheme: dark) {
+  :root.tema-perangkat {
+    color-scheme: dark;
+    --nila: #aab7ff;
+    --nila-latar: #2b3884;
+    --nila-pekat: #e8ebfa;
+    --kunyit: #f0b429;
+    --kunyit-foreground: #141b3d;
+    --daun: #4cc9a4;
+    --background: #0d1222;
+    --foreground: #e3e7f6;
+    --card: #161c33;
+    --card-foreground: #e3e7f6;
+    --popover: #161c33;
+    --popover-foreground: #e3e7f6;
+    --primary: #aab7ff;
+    --primary-foreground: #0d1222;
+    --secondary: #222a4a;
+    --secondary-foreground: #c9d1ff;
+    --muted: #1d2440;
+    --muted-foreground: #9aa3c7;
+    --accent: #3a2f0b;
+    --accent-foreground: #f5d77a;
+    --destructive: #ff8a80;
+    --border: #2a3256;
+    /* Tepi kolom isian minimal 3:1 terhadap latar kartu (WCAG 1.4.11). */
+    --input: #6b76a0;
+    --ring: #aab7ff;
+    --chart-1: #aab7ff;
+    --chart-2: #f0b429;
+    --chart-3: #4cc9a4;
+    --chart-4: #9aa3c7;
+    --chart-5: #3a4470;
+    --sidebar: #161c33;
+    --sidebar-foreground: #e3e7f6;
+    --sidebar-primary: #aab7ff;
+    --sidebar-primary-foreground: #0d1222;
+    --sidebar-accent: #222a4a;
+    --sidebar-accent-foreground: #c9d1ff;
+    --sidebar-border: #2a3256;
+    --sidebar-ring: #aab7ff;
+  }
+}
+
 @theme inline {
   --color-nila: var(--nila);
+  --color-nila-latar: var(--nila-latar);
+  --color-kunyit-foreground: var(--kunyit-foreground);
   --color-nila-pekat: var(--nila-pekat);
   --color-kunyit: var(--kunyit);
   --color-daun: var(--daun);

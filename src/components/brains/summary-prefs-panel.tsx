@@ -90,7 +90,7 @@ export function SummaryPrefsPanel({ brainId, prefs }: { brainId: string; prefs: 
                   <input type="radio" name="detail" value={level} defaultChecked={prefs.detail === level} className="sr-only" />
                   <span className="flex items-center justify-between gap-2 font-bold text-nila-pekat">
                     {title}
-                    <span className="inline-flex size-5 items-center justify-center rounded-full border border-input bg-card group-has-[:checked]:border-nila group-has-[:checked]:bg-nila">
+                    <span className="inline-flex size-5 items-center justify-center rounded-full border border-input bg-card group-has-[:checked]:border-nila group-has-[:checked]:bg-nila-latar">
                       <Check className="size-3 text-white opacity-0 group-has-[:checked]:opacity-100" aria-hidden="true" />
                     </span>
                   </span>

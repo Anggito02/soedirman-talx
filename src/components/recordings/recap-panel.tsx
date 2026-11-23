@@ -62,7 +62,7 @@ export function RecapPanel({ recordingId, recap }: { recordingId: string; recap:
       className="flex flex-col gap-4 rounded-2xl border border-border bg-card px-5 py-5 sm:flex-row sm:items-center sm:gap-6 sm:px-6"
     >
       <div className="flex items-center gap-4 sm:w-64 sm:shrink-0">
-        <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-kunyit text-nila-pekat">
+        <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-kunyit text-kunyit-foreground">
           <Headphones className="size-5" aria-hidden="true" />
         </span>
         <div>
@@ -127,7 +127,7 @@ export function RecapPanel({ recordingId, recap }: { recordingId: string; recap:
                     }}
                     className={
                       speed === s
-                        ? "rounded-md bg-nila px-2 py-0.5 font-semibold text-white"
+                        ? "rounded-md bg-nila-latar px-2 py-0.5 font-semibold text-white"
                         : "rounded-md px-2 py-0.5 font-semibold text-muted-foreground hover:bg-secondary hover:text-nila-pekat"
                     }
                   >

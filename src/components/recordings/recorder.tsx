@@ -401,7 +401,7 @@ export function Recorder() {
             <span
               key={i}
               style={{ height: `${Math.round(level * 100)}%` }}
-              className={recording ? "w-full rounded-full bg-nila transition-[height] duration-100" : "w-full rounded-full bg-input"}
+              className={recording ? "w-full rounded-full bg-nila-latar transition-[height] duration-100" : "w-full rounded-full bg-input"}
             />
           ))}
         </div>

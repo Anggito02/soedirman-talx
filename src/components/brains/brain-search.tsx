@@ -14,7 +14,7 @@ function Snippet({ text }: { text: string }) {
     <>
       {splitHighlights(text).map((part, i) =>
         part.hit ? (
-          <mark key={i} className="rounded bg-kunyit/35 px-0.5 text-nila-pekat">
+          <mark key={i} className="rounded bg-kunyit/35 px-0.5 text-foreground">
             {part.text}
           </mark>
         ) : (

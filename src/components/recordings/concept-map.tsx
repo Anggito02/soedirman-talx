@@ -194,8 +194,8 @@ function Group({
                 width={n.w}
                 height={NODE_HEIGHT}
                 rx={NODE_HEIGHT / 2}
-                fill={isSelected ? "var(--kunyit)" : isRoot ? "var(--nila)" : "var(--card)"}
-                stroke={isSelected ? "var(--nila-pekat)" : "var(--nila)"}
+                fill={isSelected ? "var(--kunyit)" : isRoot ? "var(--nila-latar)" : "var(--card)"}
+                stroke={isSelected ? "var(--kunyit-foreground)" : "var(--nila)"}
                 strokeWidth={isRoot || isSelected ? 2 : 1.5}
               />
               <text
@@ -203,7 +203,7 @@ function Group({
                 dy={5}
                 fontSize={14}
                 fontWeight={700}
-                fill={isSelected ? "var(--nila-pekat)" : isRoot ? "#fff" : "var(--nila)"}
+                fill={isSelected ? "var(--kunyit-foreground)" : isRoot ? "#fff" : "var(--nila)"}
               >
                 {n.shown}
               </text>

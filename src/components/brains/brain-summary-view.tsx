@@ -16,7 +16,7 @@ function Sources({ refs, recordings }: { refs: number[]; recordings: Array<{ id:
             key={n}
             href={`/rekaman/${rec.id}`}
             title={rec.title}
-            className="rounded-md bg-accent px-1.5 py-0.5 text-xs font-bold text-accent-foreground hover:bg-kunyit hover:text-nila-pekat"
+            className="rounded-md bg-accent px-1.5 py-0.5 text-xs font-bold text-accent-foreground hover:bg-kunyit hover:text-kunyit-foreground"
           >
             Rekaman {n}
           </Link>
@@ -52,7 +52,7 @@ export function BrainSummaryView({
   const kinds = (["keputusan", "tugas", "pertanyaan"] as const).filter((k) => layers.tindakLanjut.some((t) => t.jenis === k));
   return (
     <div className="flex flex-col gap-10">
-      <section aria-labelledby="inti-brain" className="rounded-2xl bg-nila px-6 py-6 text-white sm:px-8 sm:py-7">
+      <section aria-labelledby="inti-brain" className="rounded-2xl bg-nila-latar px-6 py-6 text-white sm:px-8 sm:py-7">
         <h2 id="inti-brain" className="text-sm font-bold text-kunyit">
           Inti
         </h2>
