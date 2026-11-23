@@ -80,6 +80,12 @@ describe("extractJson", () => {
     expect(extractJson('Berikut hasilnya:\n[{"a":3}]')).toEqual([{ a: 3 }]);
   });
 
+  it("mengabaikan teks sesudah objek lengkap; kurung di dalam string tidak dihitung", () => {
+    const reply = String.raw`{"a":"x } \" ]","b":[1,{"c":2}]} Catatan tambahan: {"lain":true}`;
+    expect(extractJson(reply)).toEqual({ a: 'x } " ]', b: [1, { c: 2 }] });
+    expect(() => extractJson('{"a":1')).toThrow();
+  });
+
   it("menolak balasan tanpa JSON", () => {
     expect(() => extractJson("maaf, saya tidak bisa")).toThrow(/tidak berisi JSON/);
   });

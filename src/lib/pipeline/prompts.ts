@@ -14,7 +14,7 @@ import {
  * Instruksi AI alur pemrosesan. Mengubah isi file ini wajib menjalankan set uji (CLAUDE.md,
  * docs/PLAN.md bagian 16) dan menaikkan versinya. Versi disimpan bersama setiap summary.
  */
-export const PROMPT_VERSION = "2026-11-23.1";
+export const PROMPT_VERSION = "2026-11-23.2";
 
 export type SessionType = "learning" | "interview" | "meeting" | "other";
 
@@ -43,6 +43,12 @@ const WRITING_RULES = `Aturan penulisan:
 - Nama orang dan penanggung jawab ditulis persis seperti di transkrip. Jangan menukar siapa mengerjakan apa.
 - Kata daerah dan istilah teknis dijelaskan singkat dalam kurung saat pertama muncul.
 - Bagian yang ditandai "(ragu)" di transkrip mungkin salah dengar. Jangan mengandalkannya; bila perlu, sebut ragu.
+- Kata atau nama yang tidak bermakna di kalimatnya (mis. "developtive email") kemungkinan salah dengar. Jangan
+  menyalinnya mentah; tulis maksud kalimatnya secara umum, atau sebut bahwa bagian itu kurang jelas.
+- Jangan menggeneralisasi dari satu contoh. Bila transkrip menyebut satu orang atau satu kejadian, tulis sebagai
+  contoh itu ("seorang teman mencoba 6 kali"), bukan "banyak orang" atau "beberapa orang".
+- Jangan menambah hubungan sebab-akibat ("karena", "sehingga") atau penilaian ("sukses", "terbaik") yang tidak
+  diucapkan di transkrip.
 - Setiap butir wajib punya "sumber": daftar angka nomor segmen transkrip yang mendukungnya, sebagai kolom
   tersendiri. Jangan menulis nomor sumber di dalam teks.
 - Jenis tindak lanjut: "keputusan" hanya untuk hal yang sudah disepakati; "tugas" untuk pekerjaan yang diberikan
@@ -183,7 +189,8 @@ Susun lima lapis:
   - "dari" dan "ke" harus persis nama konsep di daftar.
 - tindakLanjut: keputusan, tugas (sebut penanggung jawabnya), dan pertanyaan yang belum terjawab. Semua tindak lanjut
   dari bahan wajib masuk, kecuali yang sama persis; jangan memilih-milih.
-Pastikan setiap bagian bahan terwakili, dan angka penting (jumlah uang, panjang, tanggal) tidak hilang.
+Pastikan setiap bagian bahan terwakili, dan angka penting (jumlah uang, panjang, tanggal) tidak hilang. Nama orang,
+lembaga, dan program yang dibahas sebagai contoh di bahan juga masuk ke rincian topik.
 Balas hanya dengan satu objek JSON, tanpa teks lain, dengan bentuk persis seperti contoh ini (isinya hanya contoh):
 ${JSON.stringify(SUMMARY_EXAMPLE)}`,
     prompt: `${prefsBlock(input.prefs)}${brainFocusBlock(input.brainFocus)}${contextBlock(input.context)}Judul rekaman: ${input.title}

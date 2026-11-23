@@ -931,3 +931,20 @@ Catatan dari jalan pertama:
 - **Hasil satu kali jalan berubah-ubah.** Rekaman yang sama mendapat 70 lalu 100 pada dua jalan berbeda. Perbandingan
   perlu beberapa kali jalan yang dirata-rata sebelum dipakai memutuskan perubahan instruksi.
 - **Syarat selesai Fase 4 belum terpenuhi:** skor belum naik.
+
+Lanjutan 23 November 2026:
+- Skrip mendapat `--ulang N` (rata-rata beberapa kali jalan, dengan rentang), `--judul`, rincian masalah per butir,
+  dan jumlah jalan yang gagal. Skrip berhenti sendiri bila jatah Workers AI habis.
+- "MK 1" tiga kali jalan: skor tersimpan 45–70, skor baru 40–70. Satu dari tiga summary baru gagal karena model
+  menambah teks sesudah JSON yang lengkap. `extractJson` kini mengambil nilai JSON lengkap yang pertama.
+- Pola masalah yang ditemukan pemeriksa:
+  - generalisasi dari satu contoh ("beberapa orang mencoba berkali-kali");
+  - sebab-akibat atau penilaian yang tidak diucapkan;
+  - kata salah dengar yang disalin mentah ("developtive email");
+  - nama dan program yang dibahas sebagai contoh hilang.
+
+  Aturan untuk keempatnya ditambahkan ke instruksi (`2026-11-23.2`), tetapi **belum teruji**.
+- **Jatah gratis harian Workers AI (10.000 neuron) habis** di tengah set uji tiga kali jalan. Jatah ini dipakai
+  bersama oleh aplikasi produksi, jadi rekaman baru gagal di tahap summary sampai jatah direset (00.00 UTC). Satu
+  set uji tiga kali jalan butuh sekitar 90 panggilan AI, lebih dari jatah gratis. Ini butir "aktifkan paket Workers
+  Paid" di Fase 4 dan menunggu keputusan pemilik proyek.

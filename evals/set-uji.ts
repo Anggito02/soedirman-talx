@@ -20,6 +20,8 @@ import { summarizeWithCheck } from "@/lib/pipeline/summarize";
  *   npm run eval              jalankan set uji
  *   npm run eval -- --buat    buat ulang daftar set uji dari rekaman yang selesai (minimal 1 menit)
  *   npm run eval -- --hanya 3 hanya 3 rekaman pertama (untuk mencoba)
+ *   npm run eval -- --ulang 3 tiap rekaman dijalankan 3 kali (maks 5) lalu dirata-rata; hasil AI berubah-ubah
+ *   npm run eval -- --judul mk hanya rekaman yang judulnya memuat "mk"
  */
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -62,17 +64,45 @@ async function buildSet(databaseUrl: string): Promise<TestSet> {
   return set;
 }
 
+interface Judged {
+  score: RubricScore;
+  /** Masalah dari pemeriksa AI dan celah kelengkapan pasti, untuk menelusuri penyebab skor rendah. */
+  masalah: Array<{ jenis: string; butir: string; alasan: string }>;
+}
+
 interface Row {
   id: string;
   judul: string;
   jenis: string;
+  durasiMs: number;
   versiLama: string | null;
-  lama: RubricScore | null;
-  baru: RubricScore | null;
-  ditulisUlang: boolean | null;
+  /** Rata-rata skor dari semua jalan; `null` bila tidak ada. */
+  lama: number | null;
+  baru: number | null;
+  runsLama: Judged[];
+  runsBaru: Array<Judged & { ditulisUlang: boolean }>;
   nilaiManusia: number | null;
   galat: string | null;
+  /** Jalan summary baru yang gagal (mis. keluaran model tidak sesuai bentuk), dengan penyebabnya. */
+  gagalBaru: string[];
 }
+
+/** Jatah Workers AI habis (mis. jatah gratis harian): jalan berikutnya pasti gagal juga, jadi skrip berhenti. */
+const QUOTA_EXHAUSTED = /\b429\b.*(daily free allocation|neurons)/i;
+
+/** Pesan galat beserta penyebabnya (galat Zod atau penyedia), dipotong supaya laporan tetap terbaca. */
+function describe(cause: unknown): string {
+  const parts: string[] = [];
+  for (let current: unknown = cause; current instanceof Error && parts.length < 3; current = current.cause) parts.push(current.message);
+  return (parts.length ? parts.join(" ← ") : String(cause)).replace(/\s+/g, " ").slice(0, 400);
+}
+
+function option(args: string[], name: string): string | null {
+  const index = args.indexOf(name);
+  return index >= 0 ? (args[index + 1] ?? null) : null;
+}
+
+const range = (values: number[]) => (values.length > 1 ? ` (${Math.min(...values)}–${Math.max(...values)})` : "");
 
 async function main() {
   const args = process.argv.slice(2);
@@ -80,19 +110,44 @@ async function main() {
   let set = fs.existsSync(SET_FILE) && !args.includes("--buat") ? setSchema.parse(JSON.parse(fs.readFileSync(SET_FILE, "utf8"))) : null;
   set ??= await buildSet(databaseUrl);
   if (args.includes("--buat")) return;
-  const limitIndex = args.indexOf("--hanya");
-  const items = limitIndex >= 0 ? set.rekaman.slice(0, Number(args[limitIndex + 1]) || 1) : set.rekaman;
+  const title = option(args, "--judul")?.toLowerCase();
+  let items = title ? set.rekaman.filter((r) => r.judul.toLowerCase().includes(title)) : set.rekaman;
+  const limit = Number(option(args, "--hanya"));
+  if (limit > 0) items = items.slice(0, limit);
+  const repeats = Math.min(Math.max(Number(option(args, "--ulang")) || 1, 1), 5);
+  if (items.length === 0) {
+    console.error("Tidak ada rekaman yang cocok di set uji.");
+    process.exit(1);
+  }
 
   const generator = new WorkersAiJsonGenerator(new RestAiRunner(env("CLOUDFLARE_ACCOUNT_ID"), env("CLOUDFLARE_API_TOKEN")));
-  const judge = async (layers: SummaryLayers, extracted: Array<{ partSeq: number; startMs: number; data: Extraction }>, transcript: Map<number, string>) => {
+  const judge = async (
+    layers: SummaryLayers,
+    extracted: Array<{ partSeq: number; startMs: number; data: Extraction }>,
+    transcript: Map<number, string>,
+  ): Promise<Judged> => {
     const check = await generator.generate({ ...qualityPrompt({ parts: extracted, summary: layers, transcript }), schema: qualitySchema, maxTokens: 2000 });
-    return scoreRubric(layers, check.data, coverageGaps(extracted, layers));
+    const gaps = coverageGaps(extracted, layers);
+    return { score: scoreRubric(layers, check.data, gaps), masalah: [...check.data.masalah, ...gaps] };
   };
 
   const rows: Row[] = [];
   for (const [index, item] of items.entries()) {
-    console.log(`[${index + 1}/${items.length}] ${item.judul}`);
-    const row: Row = { id: item.id, judul: item.judul, jenis: item.jenis, versiLama: null, lama: null, baru: null, ditulisUlang: null, nilaiManusia: null, galat: null };
+    console.log(`[${index + 1}/${items.length}] ${item.judul}${repeats > 1 ? ` (${repeats} kali)` : ""}`);
+    const row: Row = {
+      id: item.id,
+      judul: item.judul,
+      jenis: item.jenis,
+      durasiMs: item.durasiMs,
+      versiLama: null,
+      lama: null,
+      baru: null,
+      runsLama: [],
+      runsBaru: [],
+      nilaiManusia: null,
+      galat: null,
+      gagalBaru: [],
+    };
     try {
       const [job, extracted, segments] = await Promise.all([
         loadJob(databaseUrl, item.ownerId, item.id),
@@ -107,62 +162,86 @@ async function main() {
         .array(z.object({ rating: z.number() }))
         .parse(await readAsUser(databaseUrl, item.ownerId, (sql) => sql`select rating from feedback where recording_id = ${item.id} order by updated_at desc limit 1`));
       row.nilaiManusia = rating?.rating ?? null;
-
       const storedLayers = stored ? summarySchema.safeParse(stored.layers) : null;
       if (storedLayers?.success) {
         row.versiLama = z.object({ promptVersion: z.string() }).safeParse(stored?.quality).data?.promptVersion ?? "tidak tercatat";
-        row.lama = await judge(storedLayers.data, extracted, transcript);
       }
-      const fresh = await summarizeWithCheck(generator, {
-        base: {
-          sessionType: job.sessionType,
-          title: job.title,
-          durationText: formatTime(segments[segments.length - 1]?.endMs ?? 0),
-          context: { summary: job.brainSummary },
-          parts: extracted,
-          prefs: job.prefs,
-        },
-        extracted,
-        transcript,
-        validSeqs: seqSet(segments),
-      });
-      row.ditulisUlang = fresh.rewritten;
-      // Dinilai ulang dengan pemeriksa yang sama seperti summary tersimpan, supaya perbandingannya adil.
-      row.baru = await judge(fresh.layers, extracted, transcript);
+
+      for (let run = 0; run < repeats; run++) {
+        // Summary tersimpan tetap sama; yang diulang hanya pemeriksaannya, karena pemeriksa AI juga berubah-ubah.
+        if (storedLayers?.success) row.runsLama.push(await judge(storedLayers.data, extracted, transcript));
+        const fresh = await summarizeWithCheck(generator, {
+          base: {
+            sessionType: job.sessionType,
+            title: job.title,
+            durationText: formatTime(segments[segments.length - 1]?.endMs ?? 0),
+            context: { summary: job.brainSummary },
+            parts: extracted,
+            prefs: job.prefs,
+          },
+          extracted,
+          transcript,
+          validSeqs: seqSet(segments),
+        }).catch((cause: unknown) => {
+          row.gagalBaru.push(describe(cause));
+          console.error(`  jalan ${run + 1} gagal: ${describe(cause)}`);
+          return null;
+        });
+        if (!fresh) {
+          if (QUOTA_EXHAUSTED.test(row.gagalBaru.at(-1) ?? "")) throw new Error(row.gagalBaru.at(-1));
+          continue;
+        }
+        // Dinilai ulang dengan pemeriksa yang sama seperti summary tersimpan, supaya perbandingannya adil.
+        row.runsBaru.push({ ...(await judge(fresh.layers, extracted, transcript)), ditulisUlang: fresh.rewritten });
+      }
     } catch (cause) {
-      row.galat = cause instanceof Error ? cause.message : String(cause);
+      row.galat = describe(cause);
       console.error(`  gagal: ${row.galat}`);
+      if (QUOTA_EXHAUSTED.test(row.galat)) {
+        console.error("Jatah Workers AI habis; set uji dihentikan. Coba lagi setelah jatah direset atau dengan paket Workers Paid.");
+        row.lama = average(row.runsLama.map((r) => r.score.skor));
+        row.baru = average(row.runsBaru.map((r) => r.score.skor));
+        rows.push(row);
+        break;
+      }
     }
+    row.lama = average(row.runsLama.map((r) => r.score.skor));
+    row.baru = average(row.runsBaru.map((r) => r.score.skor));
     rows.push(row);
   }
 
-  const lama = average(rows.flatMap((r) => (r.lama ? [r.lama.skor] : [])));
-  const baru = average(rows.flatMap((r) => (r.baru ? [r.baru.skor] : [])));
+  const lama = average(rows.flatMap((r) => (r.lama === null ? [] : [r.lama])));
+  const baru = average(rows.flatMap((r) => (r.baru === null ? [] : [r.baru])));
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const report = [
     `# Hasil set uji ${new Date().toISOString().slice(0, 16).replace("T", " ")}`,
     "",
-    `Instruksi sekarang: \`${PROMPT_VERSION}\`. Skor rubrik 0–100 (docs/PLAN.md bagian 24).`,
+    `Instruksi sekarang: \`${PROMPT_VERSION}\`. Skor rubrik 0–100 (docs/PLAN.md bagian 24), ${repeats} kali jalan per rekaman` +
+      " (rata-rata; rentang dalam kurung).",
     "",
     `**Rata-rata: summary tersimpan ${lama ?? "–"}, summary baru ${baru ?? "–"}.**`,
     "",
-    "| Rekaman | Jenis | Versi lama | Skor lama | Skor baru | Tulis ulang | Nilai manusia |",
-    "|---|---|---|---|---|---|---|",
-    ...rows.map((r) =>
-      [
-        r.judul.replace(/\|/g, "/"),
-        r.jenis,
-        r.versiLama ?? "–",
-        r.lama?.skor ?? "–",
-        r.galat ? `galat: ${r.galat.slice(0, 60)}` : (r.baru?.skor ?? "–"),
-        r.ditulisUlang === null ? "–" : r.ditulisUlang ? "ya" : "tidak",
-        r.nilaiManusia === null ? "–" : r.nilaiManusia > 0 ? "Berguna" : "Kurang",
-      ].join(" | "),
-    ).map((line) => `| ${line} |`),
+    "| Rekaman | Jenis | Durasi | Versi lama | Skor lama | Skor baru | Tulis ulang | Gagal | Nilai manusia |",
+    "|---|---|---|---|---|---|---|---|---|",
+    ...rows
+      .map((r) =>
+        [
+          r.judul.replace(/\|/g, "/"),
+          r.jenis,
+          formatTime(r.durasiMs),
+          r.versiLama ?? "–",
+          r.lama === null ? "–" : `${r.lama}${range(r.runsLama.map((x) => x.score.skor))}`,
+          r.galat ? `galat: ${r.galat.slice(0, 60)}` : r.baru === null ? "–" : `${r.baru}${range(r.runsBaru.map((x) => x.score.skor))}`,
+          r.runsBaru.length ? `${r.runsBaru.filter((x) => x.ditulisUlang).length}/${r.runsBaru.length}` : "–",
+          r.gagalBaru.length ? `${r.gagalBaru.length}/${repeats}` : "0",
+          r.nilaiManusia === null ? "–" : r.nilaiManusia > 0 ? "Berguna" : "Kurang",
+        ].join(" | "),
+      )
+      .map((line) => `| ${line} |`),
     "",
   ].join("\n");
   fs.mkdirSync(RESULT_DIR, { recursive: true });
-  fs.writeFileSync(path.join(RESULT_DIR, `${stamp}.json`), `${JSON.stringify({ promptVersion: PROMPT_VERSION, rataLama: lama, rataBaru: baru, rows }, null, 2)}\n`);
+  fs.writeFileSync(path.join(RESULT_DIR, `${stamp}.json`), `${JSON.stringify({ promptVersion: PROMPT_VERSION, repeats, rataLama: lama, rataBaru: baru, rows }, null, 2)}\n`);
   fs.writeFileSync(path.join(RESULT_DIR, `${stamp}.md`), report);
   console.log(`\n${report}\nHasil: ${path.relative(ROOT, path.join(RESULT_DIR, `${stamp}.md`))}`);
 }

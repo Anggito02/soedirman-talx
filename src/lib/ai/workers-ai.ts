@@ -145,13 +145,45 @@ export function mapUsage(output: unknown): AiUsage {
   };
 }
 
-/** Mengambil JSON dari balasan model, termasuk bila model membungkusnya dengan pagar ```json. */
+/**
+ * Mengambil JSON dari balasan model, termasuk bila model membungkusnya dengan pagar ```json atau menambah teks
+ * sesudahnya. Set uji 23 Nov 2026: gemma menulis satu objek lengkap lalu melanjutkan dengan teks lain, sehingga
+ * seluruh balasan ditolak dan langkahnya harus diulang. Bentuknya tetap divalidasi Zod oleh pemanggil.
+ */
 export function extractJson(text: string): unknown {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
   const body = (fenced ? fenced[1] : text).trim();
   const start = body.search(/[[{]/);
   if (start < 0) throw new Error("balasan tidak berisi JSON");
-  return JSON.parse(body.slice(start));
+  const candidate = body.slice(start);
+  try {
+    return JSON.parse(candidate);
+  } catch (cause) {
+    const end = firstValueEnd(candidate);
+    if (end === null || end === candidate.length) throw cause;
+    return JSON.parse(candidate.slice(0, end));
+  }
+}
+
+/** Posisi akhir objek atau larik JSON pertama (kurung seimbang, isi string diabaikan); `null` bila tidak tertutup. */
+function firstValueEnd(text: string): number | null {
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') inString = true;
+    else if (ch === "{" || ch === "[") depth++;
+    else if (ch === "}" || ch === "]") {
+      depth--;
+      if (depth === 0) return i + 1;
+    }
+  }
+  return null;
 }
 
 /** Skema JSON untuk `response_format`, diturunkan dari skema Zod yang sama dengan validasinya. */
