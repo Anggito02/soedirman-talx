@@ -884,6 +884,7 @@ Menambah susunan dari bagian 9 ("Format per jenis sesi") di atas lima lapis summ
 - Di bagian Peta pengetahuan ada pilihan tampilan **Peta konsep** dan **Mind map**. Cabang bisa dibuka dan ditutup,
   dan tiap cabang punya cap waktu ke rekaman.
 
-**Status 23 November 2026:** selesai di branch `fase-1`, belum di-merge ke `main` (menunggu release-gate).
+**Status 23 November 2026:** selesai, release-gate GO dengan catatan (3 MEDIUM sudah diperbaiki), di-merge ke `main`
+dan live di produksi (commit `64aa21b`). Temuan LOW tercatat di `docs/RELEASE_REPORT.md`.
 Diuji di browser pada rekaman nyata: uji pemahaman (pembelajaran, 5 pertanyaan), tema dan kutipan (interview), rapat
 tanpa tugas (tabel tidak tampil), dan mind map. Teks progres pemrosesan kini juga diterjemahkan.
