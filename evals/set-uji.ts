@@ -24,7 +24,7 @@ import { summarizeWithCheck } from "@/lib/pipeline/summarize";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const SET_FILE = path.join(ROOT, "evals", "set-uji.json");
-const RESULT_DIR = path.join(ROOT, "evals", "hasil");
+const RESULT_DIR = path.join(ROOT, "evals", "hasil-set-uji");
 const MIN_DURATION_MS = 60_000;
 
 const setSchema = z.object({

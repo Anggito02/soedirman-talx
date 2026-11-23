@@ -29,4 +29,4 @@ public/tmp-*
 
 # Set uji (docs/PLAN.md bagian 24): berisi judul dan isi summary rekaman pengguna
 evals/set-uji.json
-evals/hasil/
+evals/hasil-set-uji/

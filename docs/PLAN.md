@@ -900,7 +900,7 @@ Disepakati dengan pemilik proyek 23 November 2026.
 - **Set uji:** semua rekaman berstatus selesai yang berdurasi minimal 1 menit, dicatat di `evals/set-uji.json`
   (id rekaman dan judul). Rekaman baru bisa ditambahkan ke daftar itu.
 - **Hanya membaca:** skrip menyusun ulang summary dari hasil ekstraksi yang tersimpan (tanpa memproses ulang audio),
-  tetapi tidak menyimpan apa pun ke database. Hasil disimpan sebagai berkas di `evals/hasil/`.
+  tetapi tidak menyimpan apa pun ke database. Hasil disimpan sebagai berkas di `evals/hasil-set-uji/` (tidak di-commit).
 - **Pembanding:** summary yang tersimpan (dibuat versi instruksi lama) dan summary baru (versi instruksi sekarang)
   dinilai dengan pemeriksa yang sama, dalam satu kali jalan.
 - **Skor rubrik per summary (0 sampai 100):** rata-rata empat kriteria bagian 9:
@@ -916,6 +916,18 @@ Disepakati dengan pemilik proyek 23 November 2026.
 - Langkah summary + pemeriksaan mutu + tulis ulang dipindah ke `src/lib/pipeline/summarize.ts` dan dipakai bersama oleh
   alur pemrosesan dan skrip set uji. Pemakaian AI tetap dicatat segera setelah tiap panggilan.
 
-**Status 23 November 2026:** skrip, skor rubrik, dan adaptor REST selesai di branch `fase-1`. Daftar set uji berisi
-6 rekaman. Menunggu pemilik proyek menambahkan `CLOUDFLARE_ACCOUNT_ID` dan `CLOUDFLARE_API_TOKEN` ke `.env.local`
-untuk jalan pertama.
+**Status 23 November 2026:** skrip, skor rubrik, dan adaptor REST selesai di branch `fase-1`. Jalan pertama
+(token REST sudah diisi pemilik proyek), 6 rekaman, instruksi `2026-11-23.1`:
+
+| Hasil | Summary tersimpan | Summary baru |
+|---|---|---|
+| Rata-rata skor | 90,8 | 90 |
+| Rekaman dengan skor 100 | 5 dari 6 | 5 dari 6 |
+| "MK 1" (15 menit, terpanjang; dinilai "Berguna") | 45 | 40 |
+
+Catatan dari jalan pertama:
+- **Rubrik jenuh pada rekaman pendek.** Hanya rekaman terpanjang yang membedakan. Set uji perlu rekaman yang lebih
+  panjang dan beragam.
+- **Hasil satu kali jalan berubah-ubah.** Rekaman yang sama mendapat 70 lalu 100 pada dua jalan berbeda. Perbandingan
+  perlu beberapa kali jalan yang dirata-rata sebelum dipakai memutuskan perubahan instruksi.
+- **Syarat selesai Fase 4 belum terpenuhi:** skor belum naik.
