@@ -22,9 +22,10 @@ import {
   type Part,
 } from "./parts";
 import { buildKhusus, hasFormat, saveKhusus } from "./format";
-import { cleanExtraction, cleanSpeakerSummary, cleanSummary, coverageGaps } from "./postprocess";
-import { extractionPrompt, PROMPT_VERSION, qualityPrompt, speakerPrompt, summaryPrompt } from "./prompts";
-import { extractionSchema, qualitySchema, speakerSummarySchema, summarySchema } from "./schemas";
+import { cleanExtraction, cleanSpeakerSummary } from "./postprocess";
+import { summarizeWithCheck } from "./summarize";
+import { extractionPrompt, PROMPT_VERSION, speakerPrompt } from "./prompts";
+import { extractionSchema, speakerSummarySchema } from "./schemas";
 import {
   loadExtractions,
   loadJob,
@@ -244,9 +245,6 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
           loadExtractions(db, ownerId, recordingId),
           loadSegments(db, ownerId, recordingId),
         ]);
-        const valid = seqSet(segments);
-        const transcript = new Map(segments.map((s) => [s.seq, s.text]));
-        const generator = new WorkersAiJsonGenerator(ai);
         const base = {
           sessionType: job.sessionType,
           title: job.title,
@@ -255,48 +253,21 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
           parts: extracted,
           prefs: job.prefs,
         };
-        const first = await generator.generate({ ...summaryPrompt(base), schema: summarySchema, maxTokens: 6000 });
-        await logUsage(db, ownerId, { recordingId, stage: "summary", model: first.model, usage: first.usage });
-        let cleaned = cleanSummary(first.data, valid);
-
-        const check = await generator.generate({
-          ...qualityPrompt({ parts: extracted, summary: cleaned.layers, transcript }),
-          schema: qualitySchema,
-          maxTokens: 2000,
+        const result = await summarizeWithCheck(new WorkersAiJsonGenerator(ai), {
+          base,
+          extracted,
+          transcript: new Map(segments.map((s) => [s.seq, s.text])),
+          validSeqs: seqSet(segments),
+          onUsage: (entry) => logUsage(db, ownerId, { recordingId, stage: entry.stage, model: entry.model, usage: entry.usage }),
         });
-        await logUsage(db, ownerId, { recordingId, stage: "periksa-mutu", model: check.model, usage: check.usage });
-        let quality = check.data;
-        // Masalah dari pemeriksa AI ditambah celah kelengkapan yang dihitung pasti.
-        const serious = [
-          ...quality.masalah.filter((m) => m.jenis !== "sulit_dipahami" || quality.skorMudahDipahami < 4),
-          ...coverageGaps(extracted, cleaned.layers),
-        ];
-        let rewritten = false;
-        if (serious.length > 0) {
-          const second = await generator.generate({
-            ...summaryPrompt({ ...base, feedback: serious }),
-            schema: summarySchema,
-            maxTokens: 6000,
-          });
-          await logUsage(db, ownerId, { recordingId, stage: "tulis-ulang", model: second.model, usage: second.usage });
-          cleaned = cleanSummary(second.data, valid);
-          rewritten = true;
-          const recheck = await generator.generate({
-            ...qualityPrompt({ parts: extracted, summary: cleaned.layers, transcript }),
-            schema: qualitySchema,
-            maxTokens: 2000,
-          });
-          await logUsage(db, ownerId, { recordingId, stage: "periksa-mutu", model: recheck.model, usage: recheck.usage });
-          quality = { ...recheck.data, masalah: [...recheck.data.masalah, ...coverageGaps(extracted, cleaned.layers)] };
-        }
         await saveSummary(db, ownerId, {
           recordingId,
           brainId: job.mainBrainId,
-          layers: cleaned.layers,
-          quality: { ...quality, dropped: cleaned.dropped, rewritten, promptVersion: PROMPT_VERSION },
-          model: first.model,
+          layers: result.layers,
+          quality: { ...result.quality, dropped: result.dropped, rewritten: result.rewritten, promptVersion: PROMPT_VERSION },
+          model: result.model,
         });
-        return cleaned.layers;
+        return result.layers;
       });
 
       // Tahap 6b: bagian khusus per jenis sesi (docs/PLAN.md bagian 23). Kegagalannya tidak menggagalkan rekaman;

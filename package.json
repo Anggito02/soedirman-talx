@@ -57,7 +57,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "test:e2e": "playwright test",
-    "test:db": "node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/db"
+    "test:db": "node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/db",
+    "eval": "node --env-file=.env.local node_modules/tsx/dist/cli.mjs evals/set-uji.ts"
   },
   "overrides": {
     "better-auth": "^1.7.23",

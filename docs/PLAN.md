@@ -888,3 +888,34 @@ Menambah susunan dari bagian 9 ("Format per jenis sesi") di atas lima lapis summ
 dan live di produksi (commit `64aa21b`). Temuan LOW tercatat di `docs/RELEASE_REPORT.md`.
 Diuji di browser pada rekaman nyata: uji pemahaman (pembelajaran, 5 pertanyaan), tema dan kutipan (interview), rapat
 tanpa tugas (tabel tidak tampil), dan mind map. Teks progres pemrosesan kini juga diterjemahkan.
+
+## 24. Fase 4: set uji dan skor rubrik
+
+Disepakati dengan pemilik proyek 23 November 2026.
+
+- **Cara jalan:** skrip `evals/set-uji.ts` dijalankan dari laptop (`npm run eval`). Skrip memanggil Workers AI lewat
+  REST API Cloudflare dengan token khusus Workers AI milik pemilik proyek, yang ia taruh sendiri di `.env.local`
+  (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`). Panggilan tetap lewat `src/lib/ai/` (adaptor REST untuk
+  `AiRunner`), dan tidak ada yang ditambahkan ke aplikasi produksi.
+- **Set uji:** semua rekaman berstatus selesai yang berdurasi minimal 1 menit, dicatat di `evals/set-uji.json`
+  (id rekaman dan judul). Rekaman baru bisa ditambahkan ke daftar itu.
+- **Hanya membaca:** skrip menyusun ulang summary dari hasil ekstraksi yang tersimpan (tanpa memproses ulang audio),
+  tetapi tidak menyimpan apa pun ke database. Hasil disimpan sebagai berkas di `evals/hasil/`.
+- **Pembanding:** summary yang tersimpan (dibuat versi instruksi lama) dan summary baru (versi instruksi sekarang)
+  dinilai dengan pemeriksa yang sama, dalam satu kali jalan.
+- **Skor rubrik per summary (0 sampai 100):** rata-rata empat kriteria bagian 9:
+  - sesuai sumber: lulus bila pemeriksa AI tidak menemukan butir yang tidak didukung transkrip;
+  - lengkap: lulus bila tidak ada topik atau tindak lanjut dari ekstraksi yang hilang (pemeriksa AI ditambah
+    hitungan pasti `coverageGaps`);
+  - mudah dipahami: skor pemeriksa AI 1 sampai 5, dihitung sebagai nilai/5;
+  - ringkas: lulus bila lapis inti maksimal 5 kalimat.
+- **Nilai manusia:** penilaian Berguna/Kurang yang sudah ada di aplikasi ikut dicantumkan per rekaman sebagai pegangan.
+  Pemilik proyek atau tim diminta menilai summary di set uji lewat tombol itu.
+- **Syarat selesai Fase 4** ("skor rubrik rata-rata naik dibanding Fase 1") dibaca sebagai: rata-rata skor summary
+  baru lebih tinggi dari rata-rata skor summary tersimpan pada set uji yang sama.
+- Langkah summary + pemeriksaan mutu + tulis ulang dipindah ke `src/lib/pipeline/summarize.ts` dan dipakai bersama oleh
+  alur pemrosesan dan skrip set uji. Pemakaian AI tetap dicatat segera setelah tiap panggilan.
+
+**Status 23 November 2026:** skrip, skor rubrik, dan adaptor REST selesai di branch `fase-1`. Daftar set uji berisi
+6 rekaman. Menunggu pemilik proyek menambahkan `CLOUDFLARE_ACCOUNT_ID` dan `CLOUDFLARE_API_TOKEN` ke `.env.local`
+untuk jalan pertama.
