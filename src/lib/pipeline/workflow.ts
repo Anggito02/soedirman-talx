@@ -29,6 +29,7 @@ import {
   loadExtractions,
   loadJob,
   loadSegments,
+  loadSegmentSeqs,
   loadSpeakers,
   logUsage,
   pruneExtractions,
@@ -305,16 +306,16 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
         try {
           await step.do("format-jenis", AI_STEP, async () => {
             await updateRecording(db, ownerId, recordingId, { progress: "Menyusun bagian khusus" });
-            const [extracted, segments] = await Promise.all([
+            const [extracted, validSeqs] = await Promise.all([
               loadExtractions(db, ownerId, recordingId),
-              loadSegments(db, ownerId, recordingId),
+              loadSegmentSeqs(db, ownerId, recordingId),
             ]);
             const built = await buildKhusus(new WorkersAiJsonGenerator(ai), {
               sessionType,
               title: job.title,
               parts: extracted,
               summary: summaryLayers,
-              validSeqs: seqSet(segments),
+              validSeqs,
             });
             await logUsage(db, ownerId, { recordingId, stage: "format-jenis", model: built.model, usage: built.usage });
             await saveKhusus(db, ownerId, { recordingId, brainId: job.mainBrainId }, built.khusus);

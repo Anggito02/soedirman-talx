@@ -87,18 +87,69 @@ export async function buildKhusus(
   }
 }
 
-/** Menyimpan bagian khusus ke summary rekaman versi brain tersebut, tanpa menyentuh lapis lain. */
+interface Target {
+  recordingId: string;
+  brainId: string;
+}
+
+/**
+ * Penanda "sedang disusun" di `layers`, berisi waktu klaim. Mencegah dua permintaan serentak memanggil AI untuk
+ * rekaman yang sama. Klaim yang lebih tua dari `CLAIM_TTL` dianggap macet dan boleh diambil alih.
+ */
+const CLAIM_KEY = "khususKlaim";
+const CLAIM_TTL = sql.raw("interval '5 minutes'");
+
+const sameSummary = (target: Target) =>
+  and(eq(summaries.recordingId, target.recordingId), eq(summaries.brainId, target.brainId));
+const hasNoKhusus = sql`not (${summaries.layers} ? 'khusus')`;
+
+/** Mengklaim penyusunan bagian khusus secara atomik. `false` bila sudah ada, sedang disusun, atau bukan haknya. */
+export async function claimKhusus(databaseUrl: string, userId: string, target: Target): Promise<boolean> {
+  const claimed = await withUser(databaseUrl, userId, (tx) =>
+    tx
+      .update(summaries)
+      .set({ layers: sql`${summaries.layers} || jsonb_build_object(${CLAIM_KEY}::text, now())` })
+      .where(
+        and(
+          sameSummary(target),
+          hasNoKhusus,
+          sql`(not (${summaries.layers} ? ${CLAIM_KEY}::text)
+               or (${summaries.layers} ->> ${CLAIM_KEY}::text)::timestamptz < now() - ${CLAIM_TTL})`,
+        ),
+      )
+      .returning({ id: summaries.id }),
+  );
+  return claimed.length > 0;
+}
+
+/** Melepas klaim bila penyusunan gagal, supaya pemilik bisa langsung mencoba lagi. */
+export async function releaseKhusus(databaseUrl: string, userId: string, target: Target): Promise<void> {
+  await withUser(databaseUrl, userId, (tx) =>
+    tx
+      .update(summaries)
+      .set({ layers: sql`${summaries.layers} - ${CLAIM_KEY}::text` })
+      .where(sameSummary(target)),
+  );
+}
+
+/**
+ * Menyimpan bagian khusus ke summary rekaman versi brain tersebut, tanpa menyentuh lapis lain, dan melepas klaim.
+ * `onlyIfMissing`: hanya bila belum ada (rute untuk rekaman lama). `false` bila tidak ada baris yang berubah.
+ */
 export async function saveKhusus(
   databaseUrl: string,
   userId: string,
-  target: { recordingId: string; brainId: string },
+  target: Target,
   khusus: Khusus,
+  { onlyIfMissing = false }: { onlyIfMissing?: boolean } = {},
 ): Promise<boolean> {
   const updated = await withUser(databaseUrl, userId, (tx) =>
     tx
       .update(summaries)
-      .set({ layers: sql`jsonb_set(${summaries.layers}, '{khusus}', ${JSON.stringify(khusus)}::jsonb)` })
-      .where(and(eq(summaries.recordingId, target.recordingId), eq(summaries.brainId, target.brainId)))
+      .set({
+        layers: sql`(${summaries.layers} - ${CLAIM_KEY}::text) || jsonb_build_object('khusus', ${JSON.stringify(khusus)}::jsonb)`,
+      })
+      .where(onlyIfMissing ? and(sameSummary(target), hasNoKhusus) : sameSummary(target))
       .returning({ id: summaries.id }),
   );
   return updated.length > 0;

@@ -3,7 +3,7 @@
 - **Tanggal:** 23 November 2026
 - **Commit yang diperiksa:** `398a08a` di branch `fase-1`. Perubahan dibandingkan `main` (`ad32628`): 21 berkas,
   +1.061 / −23 baris.
-- **Vonis: GO dengan catatan.** Tidak ada temuan CRITICAL atau HIGH. Ada 3 MEDIUM (setelah temuan yang sama dari
+- **Vonis: GO dengan catatan.** Tidak ada temuan CRITICAL atau HIGH. Ketiga MEDIUM sudah diperbaiki (lihat "Perbaikan sesudah gate"). Semula ada 3 MEDIUM (setelah temuan yang sama dari
   beberapa reviewer disatukan) dan beberapa LOW.
 
 Cakupan: bagian khusus per jenis sesi (uji pemahaman, tema dan kutipan, pembagian tugas), rute
@@ -92,9 +92,36 @@ Cakupan: bagian khusus per jenis sesi (uji pemahaman, tema dan kutipan, pembagia
 - Batas server/client benar. Peta konsep tetap berfungsi di dalam tab yang disembunyikan.
 - Semua teks baru sudah diterjemahkan.
 
+## Perbaikan sesudah gate (disetujui pemilik proyek)
+
+1. **Panggilan AI ganda di rute `/format`:**
+   - Sebelum memanggil AI, rute mengklaim penyusunan secara atomik lewat penanda `khususKlaim` (waktu klaim) di
+     `layers`. Klaim hanya berhasil bila bagian khusus belum ada dan tidak ada klaim lain yang berumur di bawah
+     5 menit. Permintaan kedua dibalas 409.
+   - Penyimpanan bersyarat (`onlyIfMissing`) menghapus penanda klaim. Bila tidak ada baris yang berubah, rute membalas
+     409, tidak lagi "selesai".
+   - Bila penyusunan gagal, klaim dilepas supaya bisa dicoba lagi.
+   - Seluruh isi rute kini di dalam `try`, jadi gangguan database juga menghasilkan pesan yang jelas. Klien hanya
+     memakai `error` bila nilainya teks.
+2. **Transkrip lengkap untuk nomor segmen:** fungsi baru `loadSegmentSeqs` hanya mengambil nomor segmen. Dipakai di
+   rute `/format` dan di langkah `format-jenis` alur utama.
+3. **Tes hak akses:** tes baru di `tests/db/collective.test.ts` memeriksa beberapa hal:
+   - editor dan viewer Collective Brain, juga orang luar, tidak bisa mengklaim atau menulis summary pribadi pemilik;
+   - klaim kedua ditolak, dan klaim yang dilepas bisa diambil lagi;
+   - simpan mengisi `khusus` tanpa menyentuh lapis lain dan menghapus penanda klaim;
+   - simpan bersyarat ditolak bila sudah ada.
+
+   Masa berlaku undangan uji di berkas itu diperpanjang dari 60 detik ke 10 menit, karena tes tambahan membuat tes
+   undangan berjalan lewat dari 60 detik.
+
+Sesudah perbaikan:
+- `npm run check` (123 tes), build, Playwright (10 tes), dan `test:db` (92 tes) lulus.
+- Uji langsung di browser pada rekaman "Pembahasan Buku": dua POST serentak menghasilkan satu 200 dan satu 409
+  ("sedang disusun"), jadi AI hanya dipanggil sekali.
+- POST berikutnya dibalas 409 ("sudah ada"), dan uji pemahaman tampil di halaman.
+
 ## Langkah berikutnya
 
-1. Perbaiki 3 MEDIUM bila pemilik proyek setuju. Yang paling penting: kunci rute `/format` supaya AI tidak dipanggil
-   ganda.
-2. Merge `fase-1` ke `main`. Merge ke `main` sama dengan deploy produksi dan butuh persetujuan.
+1. Merge `fase-1` ke `main`. Merge ke `main` sama dengan deploy produksi dan butuh persetujuan.
+2. LOW bisa dikerjakan bersamaan atau ditunda.
 3. Lanjut Fase 4: set uji dan skor rubrik, uji bahasa daerah, dan kebijakan data penyedia AI.

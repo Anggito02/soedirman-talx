@@ -267,6 +267,19 @@ export async function logUsage(
 }
 
 /** Rentang nomor segmen yang sah untuk satu rekaman, untuk memeriksa rujukan sumber. */
+/**
+ * Hanya nomor segmen transkrip, untuk memeriksa rujukan sumber. Jauh lebih ringan dari `loadSegments` pada rekaman
+ * berjam-jam (ribuan segmen) karena teksnya tidak ikut diambil.
+ */
+export async function loadSegmentSeqs(databaseUrl: string, ownerId: string, recordingId: string): Promise<Set<number>> {
+  const rows = await readAsUser(
+    databaseUrl,
+    ownerId,
+    (sql) => sql`select seq from transcript_segments where recording_id = ${recordingId}`,
+  );
+  return new Set(z.array(z.object({ seq: z.number().int() })).parse(rows).map((r) => r.seq));
+}
+
 export function seqSet(segments: Array<{ seq: number }>): Set<number> {
   return new Set(segments.map((s) => s.seq));
 }

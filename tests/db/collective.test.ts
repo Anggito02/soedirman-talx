@@ -21,6 +21,7 @@ import {
   transcriptSegments,
 } from "@/lib/db/schema";
 import { loadBrainSource } from "@/lib/pipeline/brain-store";
+import { claimKhusus, releaseKhusus, saveKhusus } from "@/lib/pipeline/format";
 
 /**
  * Hak akses Collective Brain (docs/PLAN.md bagian 6, aturan 1 sampai 5 dan 7; Fase 3 potongan pertama) terhadap
@@ -89,8 +90,8 @@ describe.skipIf(!url)("Collective Brain", { timeout: 120_000 }, () => {
         { recordingId: r.id, brainId: c.id, layers: layers("versi tim"), model: "uji" },
       ]);
       await tx.insert(brainInvites).values([
-        { brainId: c.id, tokenHash: await hashInviteToken(editorToken), role: "editor", createdBy: ayu.id, expiresAt: new Date(Date.now() + 60_000) },
-        { brainId: c.id, tokenHash: await hashInviteToken(viewerToken), role: "viewer", createdBy: ayu.id, expiresAt: new Date(Date.now() + 60_000) },
+        { brainId: c.id, tokenHash: await hashInviteToken(editorToken), role: "editor", createdBy: ayu.id, expiresAt: new Date(Date.now() + 10 * 60_000) },
+        { brainId: c.id, tokenHash: await hashInviteToken(viewerToken), role: "viewer", createdBy: ayu.id, expiresAt: new Date(Date.now() + 10 * 60_000) },
       ]);
       return { collective: c.id, ayuPrivate: p.id, ayuRec: r.id, ayuSecret: s.id };
     }));
@@ -110,6 +111,36 @@ describe.skipIf(!url)("Collective Brain", { timeout: 120_000 }, () => {
   afterAll(async () => {
     const db = neon(url);
     await db`delete from profiles where id in (${ayu.id}, ${bima.id}, ${citra.id}, ${dodi.id})`;
+  });
+
+  it("bagian khusus: klaim sekali, simpan hanya oleh pemilik, lapis lain tetap utuh (docs/PLAN.md bagian 23)", async () => {
+    const target = { recordingId: ayuRec, brainId: ayuMain };
+    const khusus = { jenis: "meeting" as const, tugas: [{ apa: "Siapkan usulan", siapa: "Ayu", tenggat: "", sumber: [0] }] };
+    const readLayers = async () =>
+      (await withUser(url, ayu.id, (tx) => tx.select({ layers: summaries.layers }).from(summaries).where(and(eq(summaries.recordingId, ayuRec), eq(summaries.brainId, ayuMain)))))[0]
+        .layers as Record<string, unknown>;
+
+    // Orang lain tidak bisa mengklaim atau menulis summary pribadi Ayu: editor dan viewer Collective Brain, dan orang luar.
+    for (const other of [bima, citra, dodi]) {
+      expect(await claimKhusus(url, other.id, target)).toBe(false);
+      expect(await saveKhusus(url, other.id, target, khusus)).toBe(false);
+    }
+    // Klaim hanya berhasil sekali; permintaan serentak kedua ditolak.
+    expect(await claimKhusus(url, ayu.id, target)).toBe(true);
+    expect(await claimKhusus(url, ayu.id, target)).toBe(false);
+    // Bila gagal, klaim dilepas dan bisa diambil lagi.
+    await releaseKhusus(url, ayu.id, target);
+    expect(await claimKhusus(url, ayu.id, target)).toBe(true);
+    // Simpan menghapus klaim, mengisi khusus, dan tidak menyentuh lapis lain.
+    expect(await saveKhusus(url, ayu.id, target, khusus, { onlyIfMissing: true })).toBe(true);
+    const saved = await readLayers();
+    expect(saved.khusus).toEqual(khusus);
+    expect(saved.inti).toBe("versi pribadi Ayu");
+    expect(saved).not.toHaveProperty("khususKlaim");
+    // Sudah ada: simpan bersyarat dan klaim baru ditolak.
+    expect(await saveKhusus(url, ayu.id, target, { ...khusus, tugas: [] }, { onlyIfMissing: true })).toBe(false);
+    expect(await claimKhusus(url, ayu.id, target)).toBe(false);
+    expect((await readLayers()).khusus).toEqual(khusus);
   });
 
   it("undangan memberi peran yang benar; anggota yang sudah ada tidak berubah peran; pembuat tetap pemilik", async () => {
@@ -134,7 +165,7 @@ describe.skipIf(!url)("Collective Brain", { timeout: 120_000 }, () => {
     const expired = newInviteToken();
     await withUser(url, ayu.id, async (tx) => {
       await tx.insert(brainInvites).values([
-        { brainId: collective, tokenHash: await hashInviteToken(revoked), role: "editor", createdBy: ayu.id, expiresAt: new Date(Date.now() + 60_000), revokedAt: new Date() },
+        { brainId: collective, tokenHash: await hashInviteToken(revoked), role: "editor", createdBy: ayu.id, expiresAt: new Date(Date.now() + 10 * 60_000), revokedAt: new Date() },
         { brainId: collective, tokenHash: await hashInviteToken(expired), role: "editor", createdBy: ayu.id, expiresAt: new Date(Date.now() - 1000) },
       ]);
     });
@@ -184,7 +215,7 @@ describe.skipIf(!url)("Collective Brain", { timeout: 120_000 }, () => {
     expect(
       await failure(
         withUser(url, bima.id, async (tx) =>
-          tx.insert(brainInvites).values({ brainId: collective, tokenHash: await hashInviteToken(newInviteToken()), role: "editor", createdBy: bima.id, expiresAt: new Date(Date.now() + 60_000) }),
+          tx.insert(brainInvites).values({ brainId: collective, tokenHash: await hashInviteToken(newInviteToken()), role: "editor", createdBy: bima.id, expiresAt: new Date(Date.now() + 10 * 60_000) }),
         ),
       ),
     ).toMatch(/row-level security/);

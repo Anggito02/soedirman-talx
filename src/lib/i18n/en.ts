@@ -199,6 +199,8 @@ export const EN: Record<string, string> = {
     "This session type has no extra section.",
   "Bagian khusus rekaman ini sudah ada.":
     "This recording already has its extra section.",
+  "Bagian khusus sedang disusun. Muat ulang halaman sebentar lagi.":
+    "The extra section is being built. Reload the page in a moment.",
   "Model menyusun bagian khusus dalam bentuk yang tidak dikenali. Coba lagi.":
     "The model returned the extra section in an unrecognized format. Try again.",
   "Bagian khusus gagal disusun. Coba lagi beberapa saat lagi.":

@@ -32,8 +32,9 @@ export function KhususAdd({ recordingId, sessionType }: { recordingId: string; s
       router.refresh();
       return;
     }
-    const body = (await response?.json().catch(() => null)) as { error?: string } | null;
-    setError(t(body?.error ?? "Bagian khusus gagal disusun. Coba lagi beberapa saat lagi."));
+    const body = (await response?.json().catch(() => null)) as { error?: unknown } | null;
+    const message = typeof body?.error === "string" ? body.error : "Bagian khusus gagal disusun. Coba lagi beberapa saat lagi.";
+    setError(t(message));
     setBusy(false);
   }
 
