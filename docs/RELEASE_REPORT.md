@@ -1,101 +1,100 @@
-# Release Report: Fase 3b (mode terang/gelap dan bahasa antarmuka)
+# Release Report: Fase 4 bagian 1 (format per jenis sesi dan mind map)
 
 - **Tanggal:** 23 November 2026
-- **Commit yang diperiksa:** `8e5fd33` di branch `fase-1`. Perubahan dibandingkan `main` (`380f07c`): 72 berkas,
-  +6.242 / −1.067 baris.
-- **Vonis: GO dengan catatan.** Tidak ada temuan CRITICAL atau HIGH. Ada 2 MEDIUM dan beberapa LOW.
+- **Commit yang diperiksa:** `398a08a` di branch `fase-1`. Perubahan dibandingkan `main` (`ad32628`): 21 berkas,
+  +1.061 / −23 baris.
+- **Vonis: GO dengan catatan.** Tidak ada temuan CRITICAL atau HIGH. Ada 3 MEDIUM (setelah temuan yang sama dari
+  beberapa reviewer disatukan) dan beberapa LOW.
 
-**Pembaruan sesudah gate (disetujui pemilik proyek):** kedua MEDIUM sudah diperbaiki, lihat bagian "Perbaikan".
-
-Sesudah pemeriksaan, satu perubahan kecil atas permintaan pemilik proyek ikut di-commit bersama laporan ini:
-tombol bahasa dikeluarkan dari header aplikasi, sehingga bahasa hanya diatur di Pengaturan. Halaman sebelum login
-tetap punya tombol bahasa.
+Cakupan: bagian khusus per jenis sesi (uji pemahaman, tema dan kutipan, pembagian tugas), rute
+`POST /api/recordings/[id]/format` untuk rekaman lama, mind map, dan terjemahan teks progres pemrosesan
+(docs/PLAN.md bagian 23).
 
 ## Tahap 1: kesehatan build
 
 | Pemeriksaan | Hasil |
 |---|---|
-| `npm run check` (tipe, lint, unit) | Lulus: 20 berkas tes, 115 tes (91 tes DB dilewati di sini) |
+| `npm run check` (tipe, lint, unit) | Lulus: 123 tes (91 tes DB dilewati di sini) |
 | `npm run build` | Lulus |
 | `npm run test:db` (hak akses di Neon) | Lulus: 11 berkas, 91 tes |
-| `npx playwright test` | Lulus: 10 tes, termasuk 2 tes baru bahasa Inggris |
-| `npm audit --omit=dev` | 13 moderate, tidak ada high/critical |
+| `npx playwright test` | Lulus: 10 tes |
+| `npm audit --omit=dev` | Tetap 13 moderate, tidak ada high/critical |
 | File rahasia di git | Tidak ada (hanya `.env.example`) |
+| Uji di browser | Bagian khusus pada rekaman pembelajaran, interview, dan rapat; mind map |
 
 ## Tahap 2: review
 
 | Reviewer | Vonis |
 |---|---|
-| code-reviewer | Ada temuan (1 MEDIUM, 1 LOW) |
-| security-reviewer | Aman (2 LOW) |
-| performance-optimizer | Ada temuan (1 MEDIUM, 3 LOW) |
-| typescript-reviewer | Aman (LOW saja) |
-| react-reviewer | Ada temuan (1 MEDIUM, sama dengan code-reviewer; 2 LOW) |
-| database-reviewer | Aman (2 LOW) |
+| code-reviewer | Aman (2 LOW) |
+| security-reviewer | Ada temuan (1 MEDIUM, 1 LOW) |
+| performance-optimizer | Ada temuan (2 MEDIUM, 2 LOW) |
+| typescript-reviewer | Ada temuan (2 MEDIUM, 3 LOW) |
+| react-reviewer | Ada temuan (LOW saja) |
+| database-reviewer | Ada temuan (1 MEDIUM, 2 LOW) |
 
 ### MEDIUM
 
-1. **Status perekam memuat teks Indonesia yang tidak diterjemahkan.** `src/components/recordings/recorder.tsx:416`
-   (dilaporkan code-reviewer dan react-reviewer; sudah dicek di kode).
-   - Dampak: dalam bahasa Inggris tampil "Recording. 3 parts saved to the server, 2 sedang di-upload." Teks ini juga
-     dibacakan pembaca layar.
-   - Penyebab: potongan `, {n} sedang di-upload` dibuat di luar `t()` lalu dikirim sebagai nilai variabel.
-   - Saran: pakai dua kunci utuh, satu dengan dan satu tanpa bagian yang sedang di-upload. Kalimat "Ada … potongan
-     rekaman … yang belum ter-upload" di `recorder.tsx:385` sebaiknya juga dijadikan satu kunci.
-2. **Kamus Inggris ikut diunduh oleh pengguna bahasa Indonesia.** `src/lib/i18n/locales.ts:1`,
-   `src/lib/i18n/client.tsx`.
-   - Dampak: setiap halaman dengan komponen klien membawa kamus Inggris, sekitar 10–13 KB gzip (perkiraan, belum
-     diukur), termasuk untuk pengguna yang tidak memakainya. Terasa di HP dengan jaringan lambat.
-   - Saran: server mengirim kamus lewat `I18nProvider` hanya untuk bahasa `en`, dan `translator` menerima kamus
-     sebagai argumen.
+1. **Rute `/format` bisa memanggil AI berkali-kali untuk rekaman yang sama.**
+   `src/app/api/recordings/[id]/format/route.ts:38-58`, `src/lib/pipeline/format.ts:97`. Dilaporkan security-,
+   typescript-, dan performance-reviewer.
+   - Penyebab: pemeriksaan "bagian khusus belum ada" dan penyimpanannya tidak atomik, dan hasil `saveKhusus` (jumlah
+     baris yang berubah) diabaikan.
+   - Dampak:
+     - Dua klik dari dua tab, atau beberapa permintaan serentak, masing-masing memanggil Workers AI. Hasil yang
+       terakhir menimpa yang sebelumnya.
+     - Bila summary berubah di tengah jalan, rute tetap membalas "selesai" tanpa ada yang tersimpan.
+     - Panggilan AI berjalan langsung di dalam permintaan. Bila koneksi HP putus, biaya AI tetap terpakai.
+   - Saran:
+     - Simpan dengan syarat `WHERE NOT (layers ? 'khusus')` dan balas 409 bila tidak ada baris yang berubah.
+     - Untuk mencegah panggilan AI ganda, klaim tugas lebih dulu (penanda "sedang disusun") sebelum memanggil AI.
+2. **Rute `/format` memuat seluruh teks transkrip hanya untuk daftar nomor segmen.**
+   `route.ts:46`; pola yang sama di `workflow.ts` (langkah format-jenis) dan `brain.ts`.
+   - Dampak: rekaman 3–4 jam punya ribuan segmen. Teksnya ditarik dari Neon lalu dibuang, sehingga rute yang sudah
+     menunggu AI makin lambat.
+   - Saran: kueri ringan `select seq from transcript_segments where recording_id = …`.
+3. **Belum ada tes hak akses untuk jalur tulis baru** (UPDATE `summaries.layers` lewat `jsonb_set`). `tests/db/`.
+   - RLS `summaries_update` saat ini sudah benar: pengguna lain dan anggota yang hanya boleh membaca mendapat 0 baris.
+     Tapi belum ada tes yang menjaganya bila kebijakan itu berubah.
+   - Saran: tes untuk tiga kasus: pemilik berhasil dan lapis lain tetap utuh; pengguna lain mendapat 0 baris; anggota
+     Collective Brain yang hanya boleh membaca juga mendapat 0 baris.
 
 ### LOW
 
-- **Atribut cookie bahasa berbeda.** Server menulisnya dengan `Secure` (`src/app/api/pengaturan/bahasa/route.ts:14`),
-  sedangkan klien sebelum login dan cookie tema tanpa `Secure`. Dampak praktisnya nihil. Samakan atau biarkan.
-- **Tidak ada tes DB untuk `profiles.locale`.** RLS `profiles` yang ada sudah membatasi perubahan ke baris sendiri dan
-  CHECK menolak nilai selain `id`/`en`, tetapi belum ada tes yang membuktikannya.
-- **Rute bahasa melakukan SELECT lalu UPDATE terpisah** (`route.ts:34-37`). Dua perangkat yang menyimpan bersamaan
-  bisa saling menimpa. Dampaknya hanya preferensi tampilan.
-- **Anggota satu brain bisa membaca kolom `locale` sesama anggota** lewat kebijakan `profiles_brain_peers`. Tidak
-  sensitif.
-- **Komponen kecil menjadi client component hanya untuk terjemahan**: `skeleton.tsx` (`Skeleton` ikut terbawa) dan
-  `follow-up-heading.tsx`. Sedikit JS tambahan.
-- **Drag peta konsep merender ulang semua simpul di setiap gerakan pointer** (`concept-map.tsx:61`). Baru terasa di
-  HP lemah dengan puluhan konsep.
-- **`"typescript": "latest"` di devDependencies**, padahal tes i18n memakai compiler API TypeScript. Sebaiknya
-  di-pin.
-- **Pilihan tema di Pengaturan bisa tampil basi** bila halaman dibuka dari cache router setelah tema diganti lewat
-  header. Tema yang tampil tetap benar. Belum dibuktikan di vinext.
-- **Fallback galat "Permintaan gagal."** dilaporkan belum diterjemahkan di `status-panel.tsx:68`. Saat dicek, baris
-  70 sudah memakai `t(...)`. Perlu dicek apakah ada cabang lain yang belum dibungkus.
-- **Cast kecil tanpa validasi**: `CustomEvent` tema di `src/lib/theme/client.ts` dan `includes(value as Locale)`.
-  Aman secara perilaku.
+- **Bagian khusus versi brain bisa hilang.** Saat summary versi brain disusun ulang dan penyusunan bagian khususnya
+  gagal, bagian khusus yang lama ikut hilang (`brain.ts:164-183`). Catatan: rute `/format` hanya menyusun untuk summary
+  Main Brain, jadi untuk versi brain caranya menyusun ulang versinya.
+- **Komentar `sentences()` di mind map tidak sesuai perilaku**: singkatan seperti "Dr. Budi" tetap memotong kalimat
+  (`mindmap.ts:27`).
+- **Galat di rute `/format`:** kueri sebelum panggilan AI berada di luar `try`, sehingga gangguan Neon menghasilkan 500
+  tanpa pesan. Klien tetap menampilkan pesan cadangan.
+- **`khusus` yang rusak diabaikan diam-diam** oleh `.catch(undefined)`. Tombol "Tambahkan …" muncul lagi tanpa ada
+  catatan di log.
+- **Respons galat di klien:** `khusus-add.tsx` membaca `body.error` tanpa memeriksa bahwa nilainya teks.
+- **Biaya AI:** `formatPrompt` mengirim seluruh ekstraksi, termasuk bagian yang tidak dipakai jenis sesi itu.
+  Langkah ini juga dicoba ulang 2 kali, dan biayanya belum dicatat di PLAN bagian 13.
+- **Tab Peta konsep/Mind map:** belum mendukung tombol Home/End, dan panelnya tanpa `tabIndex`.
+- **Mind map:** belum ada tombol "Tutup semua" untuk peta yang besar di HP.
+- **Kunci daftar:** memakai indeks (`key={i}`) pada daftar statis.
+- **Penulisan bagian khusus mengandalkan RLS:** `saveKhusus` tidak memeriksa sendiri bahwa target adalah Main Brain
+  pemilik. Saat ini tidak bisa dieksploitasi.
 
 ### Terverifikasi aman
 
-- Rute bahasa menolak tamu (401), memvalidasi input dengan Zod, dan hanya mengubah profil sendiri lewat `withUser`.
-- Nilai cookie `bahasa` dan `tema` disaring daftar nilai yang diizinkan sebelum masuk ke `<html lang class>`, jadi
-  tidak ada celah injeksi.
-- `t(body.error)` tidak mengisi variabel dari data server. React meng-escape hasilnya.
-- Migrasi 0023, snapshot, dan journal konsisten. GRANT tingkat tabel mencakup kolom baru.
-- Tidak ada kedipan tema atau peringatan hydration. `t` stabil, sehingga polling tidak dimulai ulang.
-- Pembersihan perekam (MediaRecorder, Wake Lock, IndexedDB) tidak berubah dan tetap benar.
-- Tidak ada perubahan di `src/lib/ai/`. Keluaran AI tetap divalidasi Zod.
-
-## Perbaikan sesudah gate
-
-1. **Status perekam:** kalimat dijadikan kunci utuh, satu dengan bagian yang sedang di-upload dan satu tanpa. Kalimat
-   potongan yang belum ter-upload juga dijadikan satu kunci dengan `{n}` dan `{judul}`.
-2. **Kamus Inggris:** `locales.ts` tidak lagi mengimpor kamus. Kamus hanya dibaca server (`messagesFor` di
-   `src/lib/i18n/server.ts`) lalu dikirim lewat `I18nProvider` khusus untuk bahasa `en`. Sudah dicek di hasil build:
-   teks kamus hanya ada di bundle server, tidak ada di chunk browser mana pun.
-
-Sesudah perbaikan: `npm run check`, build, dan Playwright lulus. Tampilan Inggris (termasuk komponen klien) sudah
-dicek di browser. `test:db` tidak dijalankan ulang karena perbaikan tidak menyentuh database.
+- Pengulangan langkah Workflows aman. Bila langkah summary diulang, langkah bagian khusus selalu berjalan sesudahnya.
+- Kegagalan AI tidak menggagalkan rekaman, di alur utama, versi brain, maupun rute.
+- Semua panggilan AI lewat `src/lib/ai/`. Keluarannya divalidasi Zod, dan butir tanpa sumber dibuang.
+- Rute `/format` hanya untuk pemilik (404 untuk yang lain). `jsonb_set` memakai parameter terikat, jadi tidak ada
+  injeksi SQL.
+- Tidak ada kebocoran isi Main Brain ke versi Collective Brain. Instruksi AI sudah menyatakan isi transkrip adalah data,
+  bukan perintah.
+- Kutipan dan nama pembicara ditampilkan sebagai teks biasa, jadi tidak ada celah XSS.
+- Batas server/client benar. Peta konsep tetap berfungsi di dalam tab yang disembunyikan.
+- Semua teks baru sudah diterjemahkan.
 
 ## Langkah berikutnya
 
-1. Merge `fase-1` ke `main`. Merge ke `main` sama dengan deploy produksi dan butuh persetujuan.
-2. LOW bisa dikerjakan bersamaan atau ditunda. Yang paling murah: tes DB `profiles.locale` dan pin versi TypeScript.
-3. Fase 3 masih menunggu uji relevansi saran koneksi dengan rekaman bertopik sama, lalu release-gate penutup.
+1. Perbaiki 3 MEDIUM bila pemilik proyek setuju. Yang paling penting: kunci rute `/format` supaya AI tidak dipanggil
+   ganda.
+2. Merge `fase-1` ke `main`. Merge ke `main` sama dengan deploy produksi dan butuh persetujuan.
+3. Lanjut Fase 4: set uji dan skor rubrik, uji bahasa daerah, dan kebijakan data penyedia AI.
