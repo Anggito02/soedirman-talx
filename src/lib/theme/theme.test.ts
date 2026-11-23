@@ -1,20 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { nextTheme, readTheme, themeClass } from "./theme";
+import { effectiveTheme, otherTheme, readTheme, themeClass } from "./theme";
 
 describe("tema", () => {
-  it("nilai cookie yang tidak dikenal kembali ke ikuti perangkat", () => {
-    expect(readTheme(undefined)).toBe("perangkat");
-    expect(readTheme("ungu")).toBe("perangkat");
+  it("hanya terang dan gelap yang tersimpan; selain itu berarti belum memilih", () => {
+    expect(readTheme(undefined)).toBeNull();
+    expect(readTheme("perangkat")).toBeNull();
     expect(readTheme("gelap")).toBe("gelap");
+    expect(readTheme("terang")).toBe("terang");
   });
 
-  it("kelas <html> sesuai pilihan", () => {
+  it("kelas <html> sesuai pilihan; belum memilih mengikuti perangkat", () => {
     expect(themeClass("gelap")).toBe("dark");
     expect(themeClass("terang")).toBe("");
-    expect(themeClass("perangkat")).toBe("tema-perangkat");
+    expect(themeClass(null)).toBe("tema-perangkat");
   });
 
-  it("tombol cepat berputar perangkat, terang, gelap", () => {
-    expect([nextTheme("perangkat"), nextTheme("terang"), nextTheme("gelap")]).toEqual(["terang", "gelap", "perangkat"]);
+  it("tema yang tampil: pilihan pengguna, atau mode perangkat bila belum memilih", () => {
+    expect(effectiveTheme("terang", true)).toBe("terang");
+    expect(effectiveTheme(null, true)).toBe("gelap");
+    expect(effectiveTheme(null, false)).toBe("terang");
+    expect(otherTheme("gelap")).toBe("terang");
   });
 });

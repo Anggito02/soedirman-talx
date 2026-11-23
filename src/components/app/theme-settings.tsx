@@ -1,24 +1,18 @@
 "use client";
 
-import { Check, Monitor, Moon, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
-import { applyTheme, THEME_EVENT } from "@/lib/theme/client";
-import { THEME_LABEL, THEME_NOTE, THEMES, type Theme } from "@/lib/theme/theme";
+import { Check, Moon, Sun } from "lucide-react";
+import { applyTheme, useTheme } from "@/lib/theme/client";
+import { THEME_LABEL, THEME_NOTE, THEMES, type StoredTheme } from "@/lib/theme/theme";
 
-const ICON = { perangkat: Monitor, terang: Sun, gelap: Moon } as const;
+const ICON = { terang: Sun, gelap: Moon } as const;
 
-/** Pilihan tema di halaman Pengaturan. Berlaku langsung dan hanya untuk perangkat ini. */
-export function ThemeSettings({ initial }: { initial: Theme }) {
-  const [theme, setTheme] = useState(initial);
-  useEffect(() => {
-    const sync = (event: Event) => setTheme((event as CustomEvent<Theme>).detail);
-    window.addEventListener(THEME_EVENT, sync);
-    return () => window.removeEventListener(THEME_EVENT, sync);
-  }, []);
+/** Pilihan tema di halaman Pengaturan: Terang atau Gelap. Berlaku langsung dan hanya untuk perangkat ini. */
+export function ThemeSettings({ initial }: { initial: StoredTheme }) {
+  const theme = useTheme(initial);
   return (
     <fieldset className="flex flex-col gap-3">
       <legend className="sr-only">Tema</legend>
-      <div className="grid gap-2.5 sm:grid-cols-3">
+      <div className="grid gap-2.5 sm:grid-cols-2">
         {THEMES.map((t) => {
           const Icon = ICON[t];
           return (
@@ -31,10 +25,7 @@ export function ThemeSettings({ initial }: { initial: Theme }) {
                 name="tema"
                 value={t}
                 checked={theme === t}
-                onChange={() => {
-                  applyTheme(t);
-                  setTheme(t);
-                }}
+                onChange={() => applyTheme(t)}
                 className="sr-only"
               />
               <span className="flex items-center justify-between gap-2 font-bold text-nila-pekat">
@@ -49,7 +40,9 @@ export function ThemeSettings({ initial }: { initial: Theme }) {
           );
         })}
       </div>
-      <p className="text-sm text-muted-foreground">Disimpan di perangkat ini saja, jadi HP dan laptop bisa berbeda.</p>
+      <p className="text-sm text-muted-foreground">
+        Disimpan di perangkat ini saja, jadi HP dan laptop bisa berbeda. Sebelum memilih, tampilan mengikuti mode perangkat.
+      </p>
     </fieldset>
   );
 }

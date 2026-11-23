@@ -2,12 +2,12 @@ import { Settings } from "lucide-react";
 import Link from "next/link";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { Logo } from "@/components/brand/logo";
-import type { Theme } from "@/lib/theme/theme";
+import type { StoredTheme } from "@/lib/theme/theme";
 import { AppNav } from "./app-nav";
 import { ThemeToggle } from "./theme-toggle";
 
 /** Bilah atas halaman yang membutuhkan login. Dipasang sekali di layout `(app)`. */
-export function AppHeader({ name, email, theme }: { name: string; email: string; theme: Theme }) {
+export function AppHeader({ name, email, theme }: { name: string; email: string; theme: StoredTheme }) {
   return (
     <header className="border-b border-border bg-card">
       <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-5 py-3 sm:px-8">

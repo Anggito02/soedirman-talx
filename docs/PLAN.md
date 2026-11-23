@@ -586,7 +586,7 @@ relevansi saran koneksi masih menunggu rekaman bertopik sama). Potongan pertama:
 bahasa antarmuka.
 
 - Bahasa antarmuka Indonesia dan Inggris, awalnya mengikuti perangkat, bisa diubah dan tersimpan di akun.
-- Mode terang/gelap mengikuti perangkat, dengan pilihan manual yang tersimpan per perangkat.
+- Mode terang/gelap: pilihan Terang atau Gelap yang tersimpan per perangkat; sebelum memilih, mengikuti perangkat.
 - Halaman Pengaturan dari menu akun, ditambah tombol cepat di header.
 
 **Selesai jika:** semua teks antarmuka tersedia dalam dua bahasa (tes memastikan tidak ada kunci teks yang hilang),
@@ -817,8 +817,8 @@ Disepakati dengan pemilik proyek lewat tanya jawab, 22 November 2026. Dikerjakan
 
 ### Mode terang dan gelap
 
-1. **Pilihan:** "Ikuti perangkat" (bawaan), "Terang", dan "Gelap". Dengan "Ikuti perangkat", tema berubah otomatis
-   saat HP atau laptop berpindah mode, tanpa memuat ulang halaman.
+1. **Pilihan:** hanya "Terang" dan "Gelap" (diubah pemilik proyek 23 November 2026; opsi "Ikuti perangkat" dihapus).
+   Mengikuti mode perangkat hanya berlaku saat pertama kali membuka web, sebelum pengguna memilih apa pun.
 2. **Penyimpanan:** per perangkat (cookie), sehingga HP dan laptop bisa berbeda. Tidak disimpan di akun.
 3. **Tanpa kedipan:** tema ditentukan sebelum halaman digambar (dari cookie dan `prefers-color-scheme`), sehingga tidak
    ada kilatan terang saat membuka halaman dalam mode gelap.
@@ -828,7 +828,7 @@ Disepakati dengan pemilik proyek lewat tanya jawab, 22 November 2026. Dikerjakan
 ### Letak pengaturan
 
 - **Halaman Pengaturan** (`/pengaturan`) dari menu akun di header: bahasa dan tema, dan kelak pengaturan lain.
-- **Tombol cepat di header:** ikon tema (berputar Ikuti perangkat → Terang → Gelap) dan pilihan bahasa singkat (ID/EN).
+- **Tombol cepat di header:** ikon tema (berganti Terang ↔ Gelap) dan pilihan bahasa singkat (ID/EN).
 
 ### Di luar cakupan
 

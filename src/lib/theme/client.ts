@@ -1,6 +1,9 @@
 "use client";
 
-import { THEME_COOKIE, THEME_MAX_AGE, themeClass, type Theme } from "./theme";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { effectiveTheme, THEME_COOKIE, THEME_MAX_AGE, themeClass, type StoredTheme, type Theme } from "./theme";
+
+export const THEME_EVENT = "tema-berubah";
 
 /** Menyimpan pilihan tema di perangkat ini dan langsung menerapkannya tanpa memuat ulang halaman. */
 export function applyTheme(theme: Theme): void {
@@ -13,4 +16,29 @@ export function applyTheme(theme: Theme): void {
   window.dispatchEvent(new CustomEvent<Theme>(THEME_EVENT, { detail: theme }));
 }
 
-export const THEME_EVENT = "tema-berubah";
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+function subscribeDevice(onChange: () => void): () => void {
+  const media = window.matchMedia(DARK_QUERY);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+/**
+ * Tema yang sedang tampil: pilihan pengguna, atau mode perangkat bila belum memilih. Saat dirender di server, mode
+ * perangkat belum diketahui dan dianggap terang; tampilan halaman sendiri sudah benar lewat CSS.
+ */
+export function useTheme(stored: StoredTheme): Theme {
+  const deviceDark = useSyncExternalStore(
+    subscribeDevice,
+    () => window.matchMedia(DARK_QUERY).matches,
+    () => false,
+  );
+  const [chosen, setChosen] = useState<StoredTheme>(stored);
+  useEffect(() => {
+    const sync = (event: Event) => setChosen((event as CustomEvent<Theme>).detail);
+    window.addEventListener(THEME_EVENT, sync);
+    return () => window.removeEventListener(THEME_EVENT, sync);
+  }, []);
+  return effectiveTheme(chosen, deviceDark);
+}
