@@ -596,7 +596,7 @@ release-gate dan persetujuan pemilik proyek).
 
 - Bahasa antarmuka Indonesia dan Inggris, awalnya mengikuti perangkat, bisa diubah dan tersimpan di akun.
 - Mode terang/gelap: pilihan Terang atau Gelap yang tersimpan per perangkat; sebelum memilih, mengikuti perangkat.
-- Halaman Pengaturan dari menu akun, ditambah tombol cepat di header.
+- Halaman Pengaturan dari menu akun, ditambah tombol cepat tema di header (bahasa hanya di Pengaturan).
 
 **Selesai jika:** semua teks antarmuka tersedia dalam dua bahasa (tes memastikan tidak ada kunci teks yang hilang),
 pengguna baru mendapat bahasa perangkatnya, pilihan bahasa ikut ke perangkat lain setelah login, mode gelap terbaca
@@ -838,7 +838,9 @@ Disepakati dengan pemilik proyek lewat tanya jawab, 22 November 2026. Dikerjakan
 ### Letak pengaturan
 
 - **Halaman Pengaturan** (`/pengaturan`) dari menu akun di header: bahasa dan tema, dan kelak pengaturan lain.
-- **Tombol cepat di header:** ikon tema (berganti Terang ↔ Gelap) dan pilihan bahasa singkat (ID/EN).
+- **Tombol cepat di header:** hanya ikon tema (berganti Terang ↔ Gelap). Bahasa diatur di halaman Pengaturan saja
+  (diubah pemilik proyek 23 November 2026). Halaman sebelum login tetap punya pilihan bahasa kecil (poin 6), karena
+  Pengaturan baru bisa dibuka setelah login.
 
 ### Di luar cakupan
 

@@ -4,7 +4,6 @@ import { SignOutButton } from "@/components/auth/sign-out-button";
 import { Logo } from "@/components/brand/logo";
 import type { StoredTheme } from "@/lib/theme/theme";
 import { AppNav } from "./app-nav";
-import { LanguageToggle } from "./language-switch";
 import { ThemeToggle } from "./theme-toggle";
 import { getT } from "@/lib/i18n/server";
 
@@ -33,7 +32,6 @@ export async function AppHeader({ name, email, theme }: { name: string; email: s
           >
             <Settings className="size-4" aria-hidden="true" />
           </Link>
-          <LanguageToggle signedIn />
           <ThemeToggle initial={theme} />
           <SignOutButton />
         </div>
