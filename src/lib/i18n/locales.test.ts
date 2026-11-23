@@ -25,3 +25,15 @@ describe("bentuk jamak", () => {
     expect(translate(null, "{n} hubungan", { n: 1 })).toBe("1 hubungan");
   });
 });
+
+describe("teks progres pemrosesan", () => {
+  it("menerjemahkan teks tetap dan teks berangka", async () => {
+    const { progressText } = await import("@/lib/recordings/progress");
+    const { translator } = await import("./locales");
+    const en = translator("en", EN);
+    expect(progressText("Menyusun ringkasan", en)).toBe("Summarizing");
+    expect(progressText("Mentranskripsi bagian 2 dari 5", en)).toBe("Transcribing part 2 of 5");
+    expect(progressText("Merangkum Pembicara 3", en)).toBe("Summarizing Speaker 3");
+    expect(progressText("Mentranskripsi bagian 2 dari 5", translator("id", null))).toBe("Mentranskripsi bagian 2 dari 5");
+  });
+});

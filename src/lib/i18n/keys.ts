@@ -24,6 +24,7 @@ const LABEL_CONSTANTS = new Set([
   "GROUPS",
   "LABEL",
   "VIEW_LABEL",
+  "PROGRESS_LABEL",
 ]);
 const MESSAGE_CALLS = new Set(["jsonError", "UserFacingError"]);
 /** Komponen yang menerjemahkan prop `label`-nya sendiri. */

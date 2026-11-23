@@ -977,14 +977,26 @@ export const EN: Record<string, string> = {
     "{h} hr",
   "{h} jam {m} menit":
     "{h} hr {m} min",
-  "Belum selesai di-upload":
-    "Upload unfinished",
   "Menunggu giliran":
     "Queued",
   "Mentranskripsi":
     "Transcribing",
+  "Mentranskripsi dan mengenali pembicara":
+    "Transcribing and recognizing speakers",
   "Menyusun ringkasan":
     "Summarizing",
+  "Menyusun bagian khusus":
+    "Building the extra section",
+  "Mentranskripsi bagian {n} dari {total}":
+    "Transcribing part {n} of {total}",
+  "Menyusun ringkasan: bagian {n} dari {total}":
+    "Summarizing: part {n} of {total}",
+  "Merangkum {nama}":
+    "Summarizing {nama}",
+  "Pembicara {n}":
+    "Speaker {n}",
+  "Belum selesai di-upload":
+    "Upload unfinished",
   "Selesai":
     "Done",
   "Gagal":
@@ -999,8 +1011,6 @@ export const EN: Record<string, string> = {
     "Other",
   "Silakan masuk dulu.":
     "Please sign in first.",
-  "Pembicara {n}":
-    "Speaker {n}",
   "Terang":
     "Light",
   "Gelap":

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { RecordingStatus } from "@/lib/recordings/queries";
 import { useT } from "@/lib/i18n/client";
+import { progressText } from "@/lib/recordings/progress";
 
 
 const WORKING: RecordingStatus[] = ["queued", "transcribing", "summarizing"];
@@ -88,7 +89,7 @@ export function StatusPanel({
         <div className="flex items-center gap-4">
           <Spinner className="size-6 text-nila" />
           <div>
-            <p className="font-bold text-nila-pekat">{progress ?? t("Sedang diproses")}</p>
+            <p className="font-bold text-nila-pekat">{progress ? progressText(progress, t) : t("Sedang diproses")}</p>
             <p className="text-sm text-muted-foreground">
               {t("Biasanya beberapa menit untuk rekaman satu jam. Halaman ini diperbarui sendiri; boleh ditinggal.")}</p>
           </div>
