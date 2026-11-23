@@ -4,6 +4,7 @@ import { AiProviderError, WorkersAiEmbedder, WorkersAiJsonGenerator, type AiRunn
 import { mergeBrainConcepts } from "@/lib/concepts/store";
 import { DEFAULT_PREFS } from "@/lib/prefs/schemas";
 import { loadBrainSource, saveBrainSummary, updateBrainSummary } from "./brain-store";
+import { buildKhusus, hasFormat } from "./format";
 import { formatTime } from "./parts";
 import { cleanBrainSummary, cleanSummary } from "./postprocess";
 import { loadBrainFocus, updateSummaryJob } from "./brain-recording";
@@ -160,7 +161,26 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
           });
         await logUsage(db, ownerId, { recordingId, stage: "summary-brain", model: result.model, usage: result.usage });
         const cleaned = cleanSummary(result.data, seqSet(segments));
-        await saveSummary(db, ownerId, { recordingId, brainId, layers: cleaned.layers, quality: null, model: result.model });
+        // Tahap 6b (docs/PLAN.md bagian 23): bagian khusus ikut disusun untuk versi ini. Bila gagal, summary
+        // versi brain tetap disimpan tanpa bagian khusus.
+        let layers = cleaned.layers;
+        if (hasFormat(job.sessionType)) {
+          const built = await buildKhusus(new WorkersAiJsonGenerator(ai), {
+            sessionType: job.sessionType,
+            title: job.title,
+            parts: extracted,
+            summary: cleaned.layers,
+            validSeqs: seqSet(segments),
+          }).catch((cause: unknown) => {
+            console.error("bagian khusus versi brain gagal disusun", recordingId, cause);
+            return null;
+          });
+          if (built) {
+            await logUsage(db, ownerId, { recordingId, stage: "format-jenis", model: built.model, usage: built.usage });
+            layers = { ...layers, khusus: built.khusus };
+          }
+        }
+        await saveSummary(db, ownerId, { recordingId, brainId, layers, quality: null, model: result.model });
         await updateSummaryJob(db, ownerId, recordingId, brainId, { status: "done" });
       });
     } catch (cause) {

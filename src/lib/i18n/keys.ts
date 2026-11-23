@@ -22,6 +22,8 @@ const LABEL_CONSTANTS = new Set([
   "brains",
   "copy",
   "GROUPS",
+  "LABEL",
+  "VIEW_LABEL",
 ]);
 const MESSAGE_CALLS = new Set(["jsonError", "UserFacingError"]);
 /** Komponen yang menerjemahkan prop `label`-nya sendiri. */

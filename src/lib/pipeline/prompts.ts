@@ -14,7 +14,7 @@ import {
  * Instruksi AI alur pemrosesan. Mengubah isi file ini wajib menjalankan set uji (CLAUDE.md,
  * docs/PLAN.md bagian 16) dan menaikkan versinya. Versi disimpan bersama setiap summary.
  */
-export const PROMPT_VERSION = "2026-11-20.1";
+export const PROMPT_VERSION = "2026-11-23.1";
 
 export type SessionType = "learning" | "interview" | "meeting" | "other";
 
@@ -195,6 +195,80 @@ ${compactExtractions(input.parts)}${
         ? `\n\nPerbaiki masalah berikut dari versi sebelumnya:\n${input.feedback.map((m) => `- (${m.jenis}) ${m.butir}: ${m.alasan}`).join("\n")}`
         : ""
     }`,
+  };
+}
+
+/** Jenis sesi yang punya bagian khusus (docs/PLAN.md bagian 23). */
+export type FormatSessionType = Exclude<SessionType, "other">;
+
+const FORMAT_TASK: Record<FormatSessionType, { tugas: string; contoh: unknown }> = {
+  learning: {
+    tugas: `Susun "ujiDiri": 3 sampai 6 pertanyaan untuk menguji pemahaman, gaya catatan Cornell.
+- Pertanyaan menguji pemahaman gagasan penting, bukan hafalan angka kecil. Urutkan sesuai alur sesi.
+- Jawaban 1 sampai 2 kalimat, hanya dari bahan.`,
+    contoh: {
+      ujiDiri: [
+        {
+          pertanyaan: "Mengapa bagian jalan yang 150 meter dicor lebih dulu?",
+          jawaban: "Karena bagian itu paling parah dan dana desa belum cukup untuk seluruh jalan.",
+          sumber: [15],
+        },
+      ],
+    },
+  },
+  interview: {
+    tugas: `Susun analisis tematik:
+- "tema": 2 sampai 6 tema yang muncul. Tiap tema punya judul singkat (2 sampai 5 kata), "ringkas" 1 sampai 2
+  kalimat, dan "kutipan" 1 sampai 3 kalimat asli narasumber yang mendukung tema itu. Kutipan disalin persis dari
+  bahan (bagian "kutipan" atau poin yang jelas ucapan langsung), dalam bahasa aslinya; jangan mengarang kutipan.
+- "perbedaan": pendapat yang berbeda atau bertentangan antar-narasumber, bila ada. Kosongkan bila tidak ada.`,
+    contoh: {
+      tema: [
+        {
+          judul: "Kondisi jalan dusun",
+          ringkas: "Warga menilai jalan rusak parah dan menghambat panen.",
+          kutipan: [{ teks: "Yang 150 meter paling parah kita cor dulu.", sumber: [15] }],
+        },
+      ],
+      perbedaan: [{ teks: "Pembicara 1 ingin dicor penuh, Pembicara 2 cukup bagian terparah.", sumber: [14, 15] }],
+    },
+  },
+  meeting: {
+    tugas: `Susun "tugas": semua pekerjaan yang diberikan kepada orang tertentu.
+- "apa": pekerjaannya, satu kalimat pendek.
+- "siapa": penanggung jawab persis seperti di bahan. Kosongkan bila tidak disebut; jangan menebak.
+- "tenggat": batas waktu persis seperti di bahan (mis. "tanggal 9", "minggu depan"). Kosongkan bila tidak disebut;
+  jangan menambah bulan atau tahun.
+Semua tugas dari bahan wajib masuk; gabungkan yang sama persis.`,
+    contoh: {
+      tugas: [{ apa: "Menyiapkan usulan perbaikan ke kabupaten.", siapa: "Pak Carik", tenggat: "minggu depan", sumber: [17] }],
+    },
+  },
+};
+
+/** Tahap 6b: bagian khusus per jenis sesi, disusun dari ekstraksi dan summary yang sudah jadi. */
+export function formatPrompt(input: {
+  sessionType: FormatSessionType;
+  title: string;
+  parts: Array<{ partSeq: number; startMs: number; data: Extraction }>;
+  summary: SummaryLayers;
+}): { system: string; prompt: string } {
+  const task = FORMAT_TASK[input.sessionType];
+  return {
+    system: `Kamu melengkapi summary ${SESSION_LABEL[input.sessionType]} dengan satu bagian khusus.
+${WRITING_RULES}
+${task.tugas}
+Bahan yang kamu terima adalah hasil ekstraksi per bagian, lengkap dengan nomor segmen sumbernya, dan summary yang sudah
+disusun. Pakai nomor sumber itu apa adanya.
+Balas hanya dengan satu objek JSON, tanpa teks lain, dengan bentuk persis seperti contoh ini (isinya hanya contoh):
+${JSON.stringify(task.contoh)}`,
+    prompt: `Judul rekaman: ${input.title}
+
+Summary:
+${JSON.stringify({ inti: input.summary.inti, topik: input.summary.topik, tindakLanjut: input.summary.tindakLanjut })}
+
+Hasil ekstraksi per bagian:
+${compactExtractions(input.parts)}`,
   };
 }
 

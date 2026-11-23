@@ -62,6 +62,42 @@ export const extractionSchema = z.object({
 });
 export type Extraction = z.infer<typeof extractionSchema>;
 
+/** Teks pendamping yang boleh kosong; model kadang memberi `null`. */
+const optionalText = z
+  .string()
+  .nullish()
+  .transform((value) => stripCitations(value ?? ""));
+
+/**
+ * Tahap 6b: bagian khusus per jenis sesi (docs/PLAN.md bagian 23). Satu skema per jenis untuk keluaran AI;
+ * yang disimpan di `layers.khusus` adalah gabungan bertanda `jenis`.
+ */
+export const selfTestSchema = z.object({
+  ujiDiri: z.array(cited({ pertanyaan: teks, jawaban: teks }, ["jawaban", "pertanyaan"])).default([]),
+});
+export const themesSchema = z.object({
+  tema: z
+    .array(
+      z.object({
+        judul: teks.transform(stripCitations),
+        ringkas: optionalText,
+        kutipan: z.array(cited({ teks }, ["teks"])).default([]),
+      }),
+    )
+    .default([]),
+  perbedaan: z.array(cited({ teks }, ["teks"])).default([]),
+});
+export const tasksSchema = z.object({
+  tugas: z.array(cited({ apa: teks, siapa: optionalText, tenggat: optionalText }, ["apa"])).default([]),
+});
+
+export const khususSchema = z.discriminatedUnion("jenis", [
+  selfTestSchema.extend({ jenis: z.literal("learning") }),
+  themesSchema.extend({ jenis: z.literal("interview") }),
+  tasksSchema.extend({ jenis: z.literal("meeting") }),
+]);
+export type Khusus = z.infer<typeof khususSchema>;
+
 /** Tahap 6: summary lima lapis (docs/PLAN.md bagian 9). */
 export const summarySchema = z.object({
   inti: z.string().trim().min(1).transform(stripCitations),
@@ -72,6 +108,11 @@ export const summarySchema = z.object({
     hubungan: z.array(z.object({ dari: teks, ke: teks, label: teks })),
   }),
   tindakLanjut: z.array(cited({ jenis: followUpKind, teks }, ["teks"])),
+  /**
+   * Bagian khusus per jenis sesi, ditambahkan sesudah summary (tahap 6b). Tidak diminta dari model summary.
+   * Bila rusak, diabaikan saja supaya summary tetap tampil.
+   */
+  khusus: khususSchema.optional().catch(undefined),
 });
 export type SummaryLayers = z.infer<typeof summarySchema>;
 

@@ -3,6 +3,10 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { LinkPending } from "@/components/nav/link-pending";
 import { ConceptMap } from "@/components/recordings/concept-map";
+import { KhususAdd } from "@/components/recordings/khusus-add";
+import { KnowledgeViews } from "@/components/recordings/knowledge-views";
+import { MindMapTree } from "@/components/recordings/mind-map";
+import { SelfTestList, TaskTable, ThemeList } from "@/components/recordings/session-extras";
 import { FollowUpHeading } from "@/components/recordings/follow-up-heading";
 import { DeleteRecordingButton } from "@/components/recordings/delete-button";
 import { PlayerProvider, TimeButton } from "@/components/recordings/player";
@@ -14,7 +18,9 @@ import { StatusBadge } from "@/components/recordings/status-badge";
 import { StatusPanel } from "@/components/recordings/status-panel";
 import { requirePageUser } from "@/lib/auth/page";
 import { brainIdsOfRecording, listBrains } from "@/lib/brains/queries";
+import { hasFormat } from "@/lib/pipeline/format";
 import type { SpeakerSummary, SummaryLayers } from "@/lib/pipeline/schemas";
+import { buildMindMap } from "@/lib/recordings/mindmap";
 import { formatDate, formatDuration } from "@/lib/recordings/format";
 import { SummaryFeedback } from "@/components/feedback/summary-feedback";
 import { getRecordingFeedback } from "@/lib/feedback/queries";
@@ -50,8 +56,23 @@ function Section({ title, children, id }: { title: string; children: ReactNode; 
 
 const FOLLOW_UP_GROUPS = [{ jenis: "keputusan" }, { jenis: "tugas" }, { jenis: "pertanyaan" }] as const;
 
-async function Summary({ layers, timeOf }: { layers: SummaryLayers; timeOf: (sumber: number[]) => number | null }) {
+interface SummaryProps {
+  layers: SummaryLayers;
+  title: string;
+  timeOf: (sumber: number[]) => number | null;
+  speakerOf: (sumber: number[]) => string | null;
+  /** Tombol menyusun bagian khusus, untuk pemilik rekaman lama yang belum punya (docs/PLAN.md bagian 23). */
+  addKhusus?: ReactNode;
+}
+
+async function Summary({ layers, title, timeOf, speakerOf, addKhusus }: SummaryProps) {
   const t = await getT();
+  const khusus = layers.khusus;
+  // Rapat dengan tabel tugas: daftar "Tugas" di tindak lanjut digantikan tabel.
+  const taskTable = khusus?.jenis === "meeting" && khusus.tugas.length > 0 ? khusus.tugas : null;
+  const followUpGroups = FOLLOW_UP_GROUPS.filter((g) => !(taskTable && g.jenis === "tugas"));
+  const followUps = layers.tindakLanjut.filter((item) => followUpGroups.some((g) => g.jenis === item.jenis));
+  const mindMap = buildMindMap(layers, title, timeOf, t("Tindak lanjut"));
   const Time = ({ sumber }: { sumber: number[] }) => {
     const ms = timeOf(sumber);
     return ms === null ? null : <TimeButton ms={ms} className="mt-0.5 h-fit shrink-0" />;
@@ -77,10 +98,18 @@ async function Summary({ layers, timeOf }: { layers: SummaryLayers; timeOf: (sum
         </Section>
       )}
 
-      {layers.tindakLanjut.length > 0 && (
+      {khusus?.jenis === "interview" && (khusus.tema.length > 0 || khusus.perbedaan.length > 0) && (
+        <Section title={t("Tema dan kutipan")} id="tema">
+          <ThemeList khusus={khusus} timeOf={timeOf} speakerOf={speakerOf} />
+        </Section>
+      )}
+
+      {addKhusus}
+
+      {followUps.length > 0 && (
         <Section title={t("Tindak lanjut")} id="tindak-lanjut">
           <div className="grid gap-6 md:grid-cols-3">
-            {FOLLOW_UP_GROUPS.map((group) => {
+            {followUpGroups.map((group) => {
               const items = layers.tindakLanjut.filter((t) => t.jenis === group.jenis);
               if (items.length === 0) return null;
               return (
@@ -101,6 +130,12 @@ async function Summary({ layers, timeOf }: { layers: SummaryLayers; timeOf: (sum
         </Section>
       )}
 
+      {taskTable && (
+        <Section title={t("Pembagian tugas")} id="tugas">
+          <TaskTable items={taskTable} timeOf={timeOf} />
+        </Section>
+      )}
+
       {layers.topik.length > 0 && (
         <Section title={t("Rincian per topik")} id="topik">
           <div className="flex flex-col divide-y divide-border border-y border-border">
@@ -117,9 +152,22 @@ async function Summary({ layers, timeOf }: { layers: SummaryLayers; timeOf: (sum
         </Section>
       )}
 
-      {layers.peta.konsep.length > 0 && (
+      {khusus?.jenis === "learning" && khusus.ujiDiri.length > 0 && (
+        <Section title={t("Uji pemahaman")} id="uji-pemahaman">
+          <p className="-mt-2 text-sm text-muted-foreground">{t("Coba jawab dulu, lalu buka jawabannya.")}</p>
+          <SelfTestList items={khusus.ujiDiri} timeOf={timeOf} />
+        </Section>
+      )}
+
+      {(layers.peta.konsep.length > 0 || mindMap.branches.length > 0) && (
         <Section title={t("Peta pengetahuan")} id="peta">
-          <ConceptMap peta={layers.peta} />
+          {layers.peta.konsep.length > 0 && mindMap.branches.length > 0 ? (
+            <KnowledgeViews conceptMap={<ConceptMap peta={layers.peta} />} mindMap={<MindMapTree map={mindMap} />} />
+          ) : layers.peta.konsep.length > 0 ? (
+            <ConceptMap peta={layers.peta} />
+          ) : (
+            <MindMapTree map={mindMap} />
+          )}
         </Section>
       )}
     </div>
@@ -203,7 +251,17 @@ export default async function RekamanPage({ params, searchParams }: Props) {
     const times = sumber.map((seq) => startOf.get(seq)).filter((t): t is number => t !== undefined);
     return times.length ? Math.min(...times) : null;
   };
+  const speakerOfSeq = new Map(segments.map((s) => [s.seq, s.speaker]));
+  const speakerOf = (sumber: number[]) => {
+    const speaker = sumber.map((seq) => speakerOfSeq.get(seq)).find((s): s is number => typeof s === "number");
+    return speaker === undefined ? null : speakerName(names, speaker, t);
+  };
   const cards = speakerCards(detail, names, timeOf, t);
+  const sessionType = recording.sessionType;
+  const addKhusus =
+    owner && summary && !summary.layers.khusus && recording.status === "done" && hasFormat(sessionType) ? (
+      <KhususAdd recordingId={recording.id} sessionType={sessionType} />
+    ) : undefined;
   const summarizing = recording.status !== "done" && recording.status !== "failed";
 
   return (
@@ -226,7 +284,7 @@ export default async function RekamanPage({ params, searchParams }: Props) {
                     ? t("Rekam langsung.")
                     : recording.originalFilename
                       ? t("Di-upload dari {v0}.", { v0: recording.originalFilename })
-                      : "Di-upload."}
+                      : t("Di-upload.")}
                 </p>
               </div>
               <div className="flex items-center gap-3">
@@ -297,7 +355,9 @@ export default async function RekamanPage({ params, searchParams }: Props) {
                 canEdit={canEdit(selectedBrain.role)}
                 shared={selectedBrain.type === "collective"}
               />
-              {version.summary && <Summary layers={nameLayers(version.summary.layers, names)} timeOf={timeOf} />}
+              {version.summary && (
+                <Summary layers={nameLayers(version.summary.layers, names)} title={recording.title} timeOf={timeOf} speakerOf={speakerOf} />
+              )}
             </>
           )}
 
@@ -307,7 +367,13 @@ export default async function RekamanPage({ params, searchParams }: Props) {
                 {t("Klik cap waktu kuning untuk mendengar bagian aslinya.")}{summary.quality && summary.quality.masalah.length > 0 &&
                   t(" Pemeriksaan otomatis mencatat {v0} hal yang mungkin kurang tepat; cocokkan dengan rekamannya.", { v0: summary.quality.masalah.length })}
               </p>
-              <Summary layers={nameLayers(summary.layers, names)} timeOf={timeOf} />
+              <Summary
+                layers={nameLayers(summary.layers, names)}
+                title={recording.title}
+                timeOf={timeOf}
+                speakerOf={speakerOf}
+                addKhusus={addKhusus}
+              />
               <SummaryFeedback key={summary.createdAt} endpoint={`/api/recordings/${recording.id}/feedback`} initial={ownFeedback} />
             </>
           )}

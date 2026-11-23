@@ -21,6 +21,7 @@ import {
   splitIntoParts,
   type Part,
 } from "./parts";
+import { buildKhusus, hasFormat, saveKhusus } from "./format";
 import { cleanExtraction, cleanSpeakerSummary, cleanSummary, coverageGaps } from "./postprocess";
 import { extractionPrompt, PROMPT_VERSION, qualityPrompt, speakerPrompt, summaryPrompt } from "./prompts";
 import { extractionSchema, qualitySchema, speakerSummarySchema, summarySchema } from "./schemas";
@@ -237,7 +238,7 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
       }
 
       // Tahap 6 dan 7: summary, pemeriksaan mutu, dan satu kali tulis ulang bila perlu.
-      await step.do("summary", AI_STEP, async () => {
+      const summaryLayers = await step.do("summary", AI_STEP, async () => {
         const [extracted, segments] = await Promise.all([
           loadExtractions(db, ownerId, recordingId),
           loadSegments(db, ownerId, recordingId),
@@ -294,7 +295,34 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
           quality: { ...quality, dropped: cleaned.dropped, rewritten, promptVersion: PROMPT_VERSION },
           model: first.model,
         });
+        return cleaned.layers;
       });
+
+      // Tahap 6b: bagian khusus per jenis sesi (docs/PLAN.md bagian 23). Kegagalannya tidak menggagalkan rekaman;
+      // pemilik bisa menyusunnya lagi dari halaman rekaman.
+      const sessionType = job.sessionType;
+      if (hasFormat(sessionType)) {
+        try {
+          await step.do("format-jenis", AI_STEP, async () => {
+            await updateRecording(db, ownerId, recordingId, { progress: "Menyusun bagian khusus" });
+            const [extracted, segments] = await Promise.all([
+              loadExtractions(db, ownerId, recordingId),
+              loadSegments(db, ownerId, recordingId),
+            ]);
+            const built = await buildKhusus(new WorkersAiJsonGenerator(ai), {
+              sessionType,
+              title: job.title,
+              parts: extracted,
+              summary: summaryLayers,
+              validSeqs: seqSet(segments),
+            });
+            await logUsage(db, ownerId, { recordingId, stage: "format-jenis", model: built.model, usage: built.usage });
+            await saveKhusus(db, ownerId, { recordingId, brainId: job.mainBrainId }, built.khusus);
+          });
+        } catch (cause) {
+          console.error("bagian khusus gagal disusun", recordingId, cause);
+        }
+      }
 
       // Ringkasan per pembicara (docs/PLAN.md bagian 19).
       // Hanya pembicara yang cukup banyak bicara, dan paling banyak MAX_SUMMARIZED_SPEAKERS: pada rekaman

@@ -61,14 +61,22 @@ export const EN: Record<string, string> = {
     "The recording is saved every 5 minutes and uploaded right away, so long sessions stay safe even if the connection drops. On iPhone, keep the screen on while recording.",
   "Memuat rekaman":
     "Loading recording",
+  "Tindak lanjut":
+    "Follow-ups",
   "Inti":
     "Gist",
   "Poin kunci":
     "Key points",
-  "Tindak lanjut":
-    "Follow-ups",
+  "Tema dan kutipan":
+    "Themes and quotes",
+  "Pembagian tugas":
+    "Task assignments",
   "Rincian per topik":
     "Details by topic",
+  "Uji pemahaman":
+    "Check your understanding",
+  "Coba jawab dulu, lalu buka jawabannya.":
+    "Try answering first, then reveal the answer.",
   "Peta pengetahuan":
     "Knowledge map",
   "← Semua rekaman":
@@ -77,6 +85,8 @@ export const EN: Record<string, string> = {
     "Recorded live.",
   "Di-upload dari {v0}.":
     "Uploaded from {v0}.",
+  "Di-upload.":
+    "Uploaded.",
   "Rekaman milik anggota lain, dibagikan lewat Collective Brain. Kamu bisa membaca dan mendengarnya; hanya pemiliknya yang bisa mengubah transkrip dan nama pembicara.":
     "This recording belongs to another member and is shared through a Collective Brain. You can read and listen to it; only its owner can edit the transcript and speaker names.",
   "Versi summary":
@@ -183,6 +193,16 @@ export const EN: Record<string, string> = {
     "No audio has been uploaded yet.",
   "Rekaman ini sudah diproses atau tidak ditemukan.":
     "This recording has already been processed or wasn't found.",
+  "Rekaman ini belum selesai diproses.":
+    "This recording hasn't finished processing.",
+  "Jenis sesi ini tidak punya bagian khusus.":
+    "This session type has no extra section.",
+  "Bagian khusus rekaman ini sudah ada.":
+    "This recording already has its extra section.",
+  "Model menyusun bagian khusus dalam bentuk yang tidak dikenali. Coba lagi.":
+    "The model returned the extra section in an unrecognized format. Try again.",
+  "Bagian khusus gagal disusun. Coba lagi beberapa saat lagi.":
+    "Couldn't build the extra section. Try again in a moment.",
   "Rekap tidak ditemukan.":
     "Recap not found.",
   "Layanan suara belum disiapkan.":
@@ -659,6 +679,24 @@ export const EN: Record<string, string> = {
     "Tasks",
   "Pertanyaan yang masih terbuka":
     "Open questions",
+  "Tambahkan uji pemahaman":
+    "Add understanding check",
+  "Tambahkan tema dan kutipan":
+    "Add themes and quotes",
+  "Tambahkan pembagian tugas":
+    "Add task assignments",
+  "Sedang menyusun dari hasil olahan rekaman ini. Biasanya kurang dari satu menit.":
+    "Building from this recording's processed results. Usually takes less than a minute.",
+  "Rekaman ini diproses sebelum bagian ini tersedia. Bisa disusun dari hasil olahan yang ada, tanpa memproses ulang audio.":
+    "This recording was processed before this section existed. It can be built from the existing results, without reprocessing the audio.",
+  "Peta konsep":
+    "Concept map",
+  "Mind map":
+    "Mind map",
+  "Tampilan peta pengetahuan":
+    "Knowledge map view",
+  "Cabang mind map":
+    "Mind map branches",
   "Memutar ucapan":
     "Playing only what",
   "saja":
@@ -757,6 +795,18 @@ export const EN: Record<string, string> = {
     "Correct",
   "{n} istilah masuk kamus.":
     "{n} {n:term|terms} added to the glossary.",
+  "Lihat jawaban":
+    "Show answer",
+  "Perbedaan pendapat":
+    "Differing views",
+  "Tidak disebut":
+    "Not mentioned",
+  "Penanggung jawab":
+    "Owner",
+  "Tenggat":
+    "Deadline",
+  "Menit rekaman":
+    "Recording time",
   "Judul":
     "Title",
   "Mis. Musyawarah Dusun Krajan":
@@ -897,8 +947,6 @@ export const EN: Record<string, string> = {
     "The brain summary didn't refer to any recording. Try again.",
   "Rekaman ini tidak ada di brain tersebut.":
     "This recording isn't in that brain.",
-  "Rekaman ini belum selesai diproses.":
-    "This recording hasn't finished processing.",
   "Model menyusun summary dalam bentuk yang tidak dikenali. Coba lagi.":
     "The model returned the summary in an unrecognized format. Try again.",
   "Ringkasan rekaman ini belum ada.":

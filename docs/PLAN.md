@@ -612,6 +612,10 @@ baik di semua halaman termasuk peta pengetahuan, dan tidak ada kedipan tema saat
 
 **Selesai jika:** tiap bahasa daerah punya status tertulis, dan skor rubrik rata-rata set uji naik dibanding Fase 1.
 
+**Dimulai 23 November 2026** (Fase 3 belum resmi ditutup, lihat statusnya). Urutan: format per jenis sesi dan mind map
+(bagian 23), lalu set uji dan skor rubrik, uji bahasa daerah (menunggu rekaman dari pemilik proyek), dan kebijakan
+data penyedia AI.
+
 ### Fase 5 — Pemakaian di HP (dijadwalkan setelah Fase 4)
 
 - Bisa dipasang ke layar utama HP (PWA) dan tampilan yang nyaman di layar kecil.
@@ -847,3 +851,37 @@ Disepakati dengan pemilik proyek lewat tanya jawab, 22 November 2026. Dikerjakan
 
 - Summary atau peta dalam bahasa Inggris (butuh uji mutu ulang; bisa diputuskan terpisah).
 - Bahasa daerah untuk antarmuka.
+
+## 23. Fase 4: format per jenis sesi dan mind map
+
+Disepakati dengan pemilik proyek 23 November 2026: Fase 4 dimulai dari format per jenis sesi; mind map berupa pohon
+dari topik utama, ditambahkan sebagai pilihan tampilan di samping peta konsep (peta konsep tetap ada).
+
+### Bagian khusus per jenis sesi
+
+Menambah susunan dari bagian 9 ("Format per jenis sesi") di atas lima lapis summary yang sudah ada.
+
+| Jenis sesi | Bagian khusus | Isi |
+|---|---|---|
+| Pembelajaran | Uji pemahaman | 3 sampai 6 pertanyaan ala catatan Cornell, jawabannya tersembunyi sampai dibuka, dengan cap waktu |
+| Interview | Tema dan kutipan | 2 sampai 6 tema; tiap tema berisi ringkasan dan kutipan asli narasumber (nama pembicara dari transkrip), ditambah perbedaan pendapat bila ada |
+| Rapat | Pembagian tugas | Tabel tugas: apa, siapa, tenggat (persis seperti di transkrip; kosong bila tidak disebut). Menggantikan daftar "Tugas" di tindak lanjut |
+| Lainnya | Tidak ada | |
+
+- **Disusun AI dalam satu panggilan terpisah** setelah summary (tahap 6b), dari hasil ekstraksi dan summary yang
+  sudah ada. Kegagalannya tidak menggagalkan summary: rekaman tetap selesai, hanya tanpa bagian khusus.
+- **Disimpan di `summaries.layers.khusus`** (opsional), sehingga tidak perlu tabel atau migrasi baru dan ikut aturan
+  hak akses summary yang sudah ada.
+- **Summary versi brain** juga mendapat bagian khusus, disusun bersama versinya.
+- **Rekaman lama** (sebelum fitur ini): pemilik melihat tombol "Tambahkan …" untuk menyusunnya sekali, tanpa
+  memproses ulang audio.
+- Setiap butir wajib bersumber nomor segmen, seperti butir summary lain; butir tanpa sumber yang sah dibuang.
+
+### Mind map
+
+- Disusun dari summary tanpa AI: pusat = judul rekaman, cabang = topik di "Rincian per topik", ranting = kalimat
+  penjelasan tiap topik, ditambah cabang "Tindak lanjut" bila ada. Rekaman lama langsung punya mind map.
+- Di bagian Peta pengetahuan ada pilihan tampilan **Peta konsep** dan **Mind map**. Cabang bisa dibuka dan ditutup,
+  dan tiap cabang punya cap waktu ke rekaman.
+
+**Status 23 November 2026:** sedang dikerjakan di branch `fase-1`.

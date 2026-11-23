@@ -1,5 +1,5 @@
 import { ID_T, type Translate } from "@/lib/i18n/locales";
-import type { SummaryLayers } from "@/lib/pipeline/schemas";
+import type { Khusus, SummaryLayers } from "@/lib/pipeline/schemas";
 
 /** Tampilan pembicara (docs/PLAN.md bagian 19). Fungsi murni, dipakai di server dan browser. */
 
@@ -39,7 +39,24 @@ export function nameLayers(layers: SummaryLayers, names: SpeakerNames): SummaryL
       hubungan: layers.peta.hubungan.map((h) => ({ dari: n(h.dari), ke: n(h.ke), label: n(h.label) })),
     },
     tindakLanjut: layers.tindakLanjut.map((t) => ({ ...t, teks: n(t.teks) })),
+    khusus: layers.khusus && nameKhusus(layers.khusus, n),
   };
+}
+
+function nameKhusus(khusus: Khusus, n: (text: string) => string): Khusus {
+  switch (khusus.jenis) {
+    case "learning":
+      return { ...khusus, ujiDiri: khusus.ujiDiri.map((q) => ({ ...q, pertanyaan: n(q.pertanyaan), jawaban: n(q.jawaban) })) };
+    case "interview":
+      return {
+        ...khusus,
+        // Kutipan adalah ucapan asli, jadi tidak diubah.
+        tema: khusus.tema.map((t) => ({ ...t, judul: n(t.judul), ringkas: n(t.ringkas) })),
+        perbedaan: khusus.perbedaan.map((p) => ({ ...p, teks: n(p.teks) })),
+      };
+    case "meeting":
+      return { ...khusus, tugas: khusus.tugas.map((t) => ({ ...t, apa: n(t.apa), siapa: n(t.siapa) })) };
+  }
 }
 
 export interface TimeRange {
