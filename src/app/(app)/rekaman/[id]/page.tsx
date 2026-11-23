@@ -26,8 +26,14 @@ import { listSuggestions } from "@/lib/connections/store";
 import { ConnectionSuggestions } from "@/components/recordings/connection-suggestions";
 import { ScrollToSegment } from "@/components/recordings/scroll-to-segment";
 import { nameLayers, namesOf, speakerColor, speakerName, withSpeakerNames, type SpeakerNames } from "@/lib/recordings/speakers";
+import { getT } from "@/lib/i18n/server";
+import type { Translate } from "@/lib/i18n/locales";
 
-export const metadata = { title: "Rekaman — Soedirman-Talx" };
+
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("Rekaman")} — Soedirman-Talx` };
+}
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ brain?: string | string[]; segmen?: string | string[] }> };
 
@@ -44,7 +50,8 @@ function Section({ title, children, id }: { title: string; children: ReactNode; 
 
 const FOLLOW_UP_GROUPS = [{ jenis: "keputusan" }, { jenis: "tugas" }, { jenis: "pertanyaan" }] as const;
 
-function Summary({ layers, timeOf }: { layers: SummaryLayers; timeOf: (sumber: number[]) => number | null }) {
+async function Summary({ layers, timeOf }: { layers: SummaryLayers; timeOf: (sumber: number[]) => number | null }) {
+  const t = await getT();
   const Time = ({ sumber }: { sumber: number[] }) => {
     const ms = timeOf(sumber);
     return ms === null ? null : <TimeButton ms={ms} className="mt-0.5 h-fit shrink-0" />;
@@ -53,13 +60,12 @@ function Summary({ layers, timeOf }: { layers: SummaryLayers; timeOf: (sumber: n
     <div className="flex flex-col gap-12">
       <section aria-labelledby="inti" className="rounded-2xl bg-nila-latar px-6 py-6 text-white sm:px-8 sm:py-7">
         <h2 id="inti" className="text-sm font-bold text-kunyit">
-          Inti
-        </h2>
+          {t("Inti")}</h2>
         <p className="mt-2 max-w-3xl text-lg leading-relaxed sm:text-xl">{layers.inti}</p>
       </section>
 
       {layers.poinKunci.length > 0 && (
-        <Section title="Poin kunci" id="poin-kunci">
+        <Section title={t("Poin kunci")} id="poin-kunci">
           <ol className="flex flex-col gap-3">
             {layers.poinKunci.map((p, i) => (
               <li key={i} className="flex gap-3 leading-relaxed">
@@ -72,7 +78,7 @@ function Summary({ layers, timeOf }: { layers: SummaryLayers; timeOf: (sumber: n
       )}
 
       {layers.tindakLanjut.length > 0 && (
-        <Section title="Tindak lanjut" id="tindak-lanjut">
+        <Section title={t("Tindak lanjut")} id="tindak-lanjut">
           <div className="grid gap-6 md:grid-cols-3">
             {FOLLOW_UP_GROUPS.map((group) => {
               const items = layers.tindakLanjut.filter((t) => t.jenis === group.jenis);
@@ -96,7 +102,7 @@ function Summary({ layers, timeOf }: { layers: SummaryLayers; timeOf: (sumber: n
       )}
 
       {layers.topik.length > 0 && (
-        <Section title="Rincian per topik" id="topik">
+        <Section title={t("Rincian per topik")} id="topik">
           <div className="flex flex-col divide-y divide-border border-y border-border">
             {layers.topik.map((t, i) => (
               <article key={i} className="grid gap-2 py-5 sm:grid-cols-[12rem_1fr] sm:gap-8">
@@ -112,7 +118,7 @@ function Summary({ layers, timeOf }: { layers: SummaryLayers; timeOf: (sumber: n
       )}
 
       {layers.peta.konsep.length > 0 && (
-        <Section title="Peta pengetahuan" id="peta">
+        <Section title={t("Peta pengetahuan")} id="peta">
           <ConceptMap peta={layers.peta} />
         </Section>
       )}
@@ -125,6 +131,7 @@ function speakerCards(
   detail: NonNullable<Awaited<ReturnType<typeof getRecordingDetail>>>,
   names: SpeakerNames,
   timeOf: (sumber: number[]) => number | null,
+  t: Translate,
 ): SpeakerCard[] {
   const groups = new Map<string, SpeakerCard>();
   for (const info of detail.speakers) {
@@ -135,7 +142,7 @@ function speakerCards(
       speaker: info.speaker,
       speakers: [],
       name: info.name,
-      label: speakerName(names, info.speaker),
+      label: speakerName(names, info.speaker, t),
       ranges: [],
       spokenMs: 0,
       segmentCount: 0,
@@ -163,6 +170,7 @@ function speakerCards(
 }
 
 export default async function RekamanPage({ params, searchParams }: Props) {
+  const t = await getT();
   const { id } = await params;
   const { brain: brainParam, segmen: segmenParam } = await searchParams;
   // Dari hasil pencarian: transkrip dibuka dan bagian ini disorot.
@@ -195,7 +203,7 @@ export default async function RekamanPage({ params, searchParams }: Props) {
     const times = sumber.map((seq) => startOf.get(seq)).filter((t): t is number => t !== undefined);
     return times.length ? Math.min(...times) : null;
   };
-  const cards = speakerCards(detail, names, timeOf);
+  const cards = speakerCards(detail, names, timeOf, t);
   const summarizing = recording.status !== "done" && recording.status !== "failed";
 
   return (
@@ -207,17 +215,17 @@ export default async function RekamanPage({ params, searchParams }: Props) {
               href="/beranda"
               className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-nila-pekat"
             >
-              <LinkPending>← Semua rekaman</LinkPending>
+              <LinkPending>{t("← Semua rekaman")}</LinkPending>
             </Link>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0">
                 <h1 className="text-3xl font-extrabold tracking-[-0.025em] text-nila-pekat sm:text-4xl">{recording.title}</h1>
                 <p className="mt-2 text-muted-foreground">
-                  {SESSION_LABEL[recording.sessionType]}, {formatDate(recording.recordedAt)}, {formatDuration(recording.durationMs)}.{" "}
+                  {t(SESSION_LABEL[recording.sessionType])}, {formatDate(recording.recordedAt, t)}, {formatDuration(recording.durationMs, t)}.{" "}
                   {recording.source === "recorded"
-                    ? "Rekam langsung."
+                    ? t("Rekam langsung.")
                     : recording.originalFilename
-                      ? `Di-upload dari ${recording.originalFilename}.`
+                      ? t("Di-upload dari {v0}.", { v0: recording.originalFilename })
                       : "Di-upload."}
                 </p>
               </div>
@@ -232,13 +240,11 @@ export default async function RekamanPage({ params, searchParams }: Props) {
             <StatusPanel recordingId={recording.id} status={recording.status} progress={recording.progress} error={recording.error} />
           ) : (
             <p className="-mt-4 rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-              Rekaman milik anggota lain, dibagikan lewat Collective Brain. Kamu bisa membaca dan mendengarnya; hanya
-              pemiliknya yang bisa mengubah transkrip dan nama pembicara.
-            </p>
+              {t("Rekaman milik anggota lain, dibagikan lewat Collective Brain. Kamu bisa membaca dan mendengarnya; hanya pemiliknya yang bisa mengubah transkrip dan nama pembicara.")}</p>
           )}
 
           {owner && (
-            <Section title="Brain" id="brain">
+            <Section title={t("Brain")} id="brain">
               <RecordingBrains
                 recordingId={recording.id}
                 brains={placeable}
@@ -256,8 +262,8 @@ export default async function RekamanPage({ params, searchParams }: Props) {
           )}
 
           {baseReady && (owner ? versionBrains.length > 0 : versionBrains.length > 1) && (
-            <nav aria-label="Versi summary" className="-mb-4 flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-muted-foreground">Versi summary:</span>
+            <nav aria-label={t("Versi summary")} className="-mb-4 flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-muted-foreground">{t("Versi summary:")}</span>
               {[...(owner ? [{ id: null, name: "Main Brain" }] : []), ...versionBrains.map((b) => ({ id: b.id, name: b.name }))].map((v) => {
                 const active = (selectedBrain?.id ?? null) === v.id;
                 return (
@@ -298,9 +304,8 @@ export default async function RekamanPage({ params, searchParams }: Props) {
           {owner && summary && !selectedBrain && (
             <>
               <p className="-mb-4 text-sm text-muted-foreground">
-                Klik cap waktu kuning untuk mendengar bagian aslinya.
-                {summary.quality && summary.quality.masalah.length > 0 &&
-                  ` Pemeriksaan otomatis mencatat ${summary.quality.masalah.length} hal yang mungkin kurang tepat; cocokkan dengan rekamannya.`}
+                {t("Klik cap waktu kuning untuk mendengar bagian aslinya.")}{summary.quality && summary.quality.masalah.length > 0 &&
+                  t(" Pemeriksaan otomatis mencatat {v0} hal yang mungkin kurang tepat; cocokkan dengan rekamannya.", { v0: summary.quality.masalah.length })}
               </p>
               <Summary layers={nameLayers(summary.layers, names)} timeOf={timeOf} />
               <SummaryFeedback key={summary.createdAt} endpoint={`/api/recordings/${recording.id}/feedback`} initial={ownFeedback} />
@@ -308,7 +313,7 @@ export default async function RekamanPage({ params, searchParams }: Props) {
           )}
 
           {cards.length > 0 && (
-            <Section title="Pembicara" id="pembicara">
+            <Section title={t("Pembicara")} id="pembicara">
               <SpeakerPanel
                 recordingId={recording.id}
                 cards={cards}
@@ -320,12 +325,12 @@ export default async function RekamanPage({ params, searchParams }: Props) {
           )}
 
           {segments.length > 0 && (
-            <Section title="Transkrip" id="transkrip">
+            <Section title={t("Transkrip")} id="transkrip">
               {focusSeq !== null && <ScrollToSegment seq={focusSeq} />}
               <details open={focusSeq !== null} className="group rounded-2xl border border-border bg-card">
                 <summary className="cursor-pointer list-none px-6 py-4 font-semibold text-nila-pekat [&::-webkit-details-marker]:hidden">
-                  <span className="group-open:hidden">Tampilkan transkrip lengkap ({segments.length} bagian)</span>
-                  <span className="hidden group-open:inline">Sembunyikan transkrip</span>
+                  <span className="group-open:hidden">{t("Tampilkan transkrip lengkap ({n} bagian)", { n: segments.length })}</span>
+                  <span className="hidden group-open:inline">{t("Sembunyikan transkrip")}</span>
                 </summary>
                 <ol className="flex flex-col gap-2.5 border-t border-border px-6 py-5">
                   {segments.map((s, i) => (
@@ -344,7 +349,7 @@ export default async function RekamanPage({ params, searchParams }: Props) {
                           style={{ color: speakerColor(s.speaker) }}
                         >
                           <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: speakerColor(s.speaker) }} />
-                          {speakerName(names, s.speaker)}
+                          {speakerName(names, s.speaker, t)}
                         </span>
                       )}
                       <span className="flex gap-3 text-[15px] leading-relaxed">
@@ -363,8 +368,7 @@ export default async function RekamanPage({ params, searchParams }: Props) {
                 </ol>
                 {segments.some((s) => s.isUncertain) && (
                   <p className="border-t border-border px-6 py-3 text-sm text-muted-foreground">
-                    Teks bergaris titik mungkin salah dengar. Dengarkan bagian aslinya untuk memastikan.
-                  </p>
+                    {t("Teks bergaris titik mungkin salah dengar. Dengarkan bagian aslinya untuk memastikan.")}</p>
                 )}
               </details>
             </Section>

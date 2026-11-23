@@ -10,6 +10,8 @@ import { CHUNK_MS, MAX_DURATION_MS } from "@/lib/recordings/limits";
 import { useLeaveGuard } from "@/lib/recordings/leave-guard";
 import { listPending, removePending, savePending, type PendingChunk } from "@/lib/recordings/pending-store";
 import { SessionFields, type SessionFieldValues } from "./session-fields";
+import { useT } from "@/lib/i18n/client";
+
 
 type Phase = "setup" | "starting" | "recording" | "stopping" | "error";
 
@@ -38,6 +40,7 @@ interface WakeLockLike {
  * Potongan disimpan ke IndexedDB, diunggah segera, dan baru dihapus dari penyangga setelah diterima server.
  */
 export function Recorder() {
+  const t = useT();
   const router = useRouter();
   const [fields, setFields] = useState<SessionFieldValues>({ title: "", sessionType: "meeting", language: "" });
   const [phase, setPhase] = useState<Phase>("setup");
@@ -243,7 +246,7 @@ export function Recorder() {
 
   async function start() {
     if (!fields.title.trim()) {
-      setError("Isi judul rekaman dulu.");
+      setError(t("Isi judul rekaman dulu."));
       return;
     }
     setError(null);
@@ -292,10 +295,10 @@ export function Recorder() {
       const denied = cause instanceof DOMException && (cause.name === "NotAllowedError" || cause.name === "SecurityError");
       setError(
         denied
-          ? "Izin mikrofon ditolak. Izinkan mikrofon untuk situs ini di pengaturan browser, lalu coba lagi."
+          ? t("Izin mikrofon ditolak. Izinkan mikrofon untuk situs ini di pengaturan browser, lalu coba lagi.")
           : cause instanceof Error
             ? cause.message
-            : "Perekaman tidak bisa dimulai.",
+            : t("Perekaman tidak bisa dimulai."),
       );
       setPhase("error");
     }
@@ -320,8 +323,8 @@ export function Recorder() {
     if (failedRef.current) {
       setError(
         lostRef.current
-          ? "Sebagian rekaman gagal di-upload dan tidak sempat tersimpan di perangkat ini, jadi bagian itu hilang. Periksa koneksi lalu rekam ulang."
-          : "Sebagian rekaman belum ter-upload. Rekaman aman tersimpan di perangkat ini; upload ulang di bawah.",
+          ? t("Sebagian rekaman gagal di-upload dan tidak sempat tersimpan di perangkat ini, jadi bagian itu hilang. Periksa koneksi lalu rekam ulang.")
+          : t("Sebagian rekaman belum ter-upload. Rekaman aman tersimpan di perangkat ini; upload ulang di bawah."),
       );
       setLeftovers(await listPending());
       setPhase("error");
@@ -331,7 +334,7 @@ export function Recorder() {
       await finishRecording(recordingId, durationMs);
       router.push(`/rekaman/${recordingId}`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Rekaman tidak bisa diproses.");
+      setError(cause instanceof Error ? cause.message : t("Rekaman tidak bisa diproses."));
       setPhase("error");
     }
   }
@@ -355,7 +358,7 @@ export function Recorder() {
       setLeftovers([]);
       if (lastId) router.push(`/rekaman/${lastId}`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Upload ulang gagal. Coba lagi.");
+      setError(cause instanceof Error ? cause.message : t("Upload ulang gagal. Coba lagi."));
       setLeftovers(await listPending());
     } finally {
       setRecovering(false);
@@ -365,10 +368,9 @@ export function Recorder() {
   if (!supported) {
     return (
       <p className="rounded-xl border border-border bg-card px-5 py-4 text-muted-foreground">
-        Browser ini tidak bisa merekam. Rekam dengan aplikasi perekam bawaan HP, lalu{" "}
+        {t("Browser ini tidak bisa merekam. Rekam dengan aplikasi perekam bawaan HP, lalu")}{" "}
         <a href="/unggah" className="font-bold text-nila underline decoration-kunyit decoration-2 underline-offset-4">
-          upload filenya
-        </a>
+          {t("upload filenya")}</a>
         .
       </p>
     );
@@ -380,12 +382,11 @@ export function Recorder() {
       {leftovers.length > 0 && phase !== "recording" && (
         <div className="flex flex-col gap-3 rounded-xl border border-kunyit/50 bg-accent px-5 py-4 text-accent-foreground sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm">
-            Ada {leftovers.length} potongan rekaman{" "}
-            <span className="font-bold">{leftovers[0].title || "tanpa judul"}</span> yang belum ter-upload di perangkat ini.
-          </p>
+            {t("Ada")}{" "}{leftovers.length} {t("potongan rekaman")}{" "}
+            <span className="font-bold">{leftovers[0].title || t("tanpa judul")}</span> {t("yang belum ter-upload di perangkat ini.")}</p>
           <Button className="h-10 shrink-0 gap-2 px-4" onClick={recover} disabled={recovering}>
             {recovering && <Spinner />}
-            {recovering ? "Mengupload…" : "Upload dan proses"}
+            {recovering ? t("Mengupload…") : t("Upload dan proses")}
           </Button>
         </div>
       )}
@@ -393,7 +394,7 @@ export function Recorder() {
       <SessionFields values={fields} onChange={setFields} disabled={phase !== "setup" && phase !== "error"} />
 
       <section
-        aria-label="Perekam"
+        aria-label={t("Perekam")}
         className="flex flex-col items-center gap-6 rounded-2xl border border-border bg-card px-5 py-8 sm:px-8"
       >
         <div className="flex h-20 w-full max-w-xl items-center gap-[3px]" aria-hidden="true">
@@ -409,18 +410,17 @@ export function Recorder() {
           {formatTime(elapsed)}
         </p>
         <p className="text-sm text-muted-foreground" role="status" aria-live="polite">
-          {phase === "setup" && "Siap merekam. Biarkan layar tetap menyala selama merekam."}
-          {phase === "starting" && "Meminta izin mikrofon…"}
+          {phase === "setup" && t("Siap merekam. Biarkan layar tetap menyala selama merekam.")}
+          {phase === "starting" && t("Meminta izin mikrofon…")}
           {recording &&
-            `Merekam. ${saved} bagian tersimpan di server${waiting > 0 ? `, ${waiting} sedang di-upload` : ""}.`}
-          {phase === "stopping" && "Menyimpan bagian terakhir…"}
-          {phase === "error" && "Perekaman berhenti."}
+            t("Merekam. {v0} bagian tersimpan di server{v1}.", { v0: saved, v1: waiting > 0 ? `, ${waiting} sedang di-upload` : "" })}
+          {phase === "stopping" && t("Menyimpan bagian terakhir…")}
+          {phase === "error" && t("Perekaman berhenti.")}
         </p>
         {recording ? (
           <Button className="h-12 gap-2 bg-destructive px-8 text-base text-white hover:bg-destructive/90" onClick={stop}>
             <span aria-hidden="true" className="size-3 rounded-sm bg-white" />
-            Selesai merekam
-          </Button>
+            {t("Selesai merekam")}</Button>
         ) : (
           <Button
             className="h-12 gap-2 px-8 text-base"
@@ -432,7 +432,7 @@ export function Recorder() {
             ) : (
               <span aria-hidden="true" className="size-3 rounded-full bg-kunyit" />
             )}
-            {phase === "stopping" ? "Menyimpan…" : "Mulai merekam"}
+            {phase === "stopping" ? t("Menyimpan…") : t("Mulai merekam")}
           </Button>
         )}
       </section>

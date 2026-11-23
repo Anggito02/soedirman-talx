@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import "./globals.css";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import { I18nProvider } from "@/lib/i18n/client";
+import { getLocale } from "@/lib/i18n/server";
 import { readTheme, THEME_COOKIE, themeClass } from "@/lib/theme/theme";
 import { cn } from "@/lib/utils";
 
@@ -19,12 +21,15 @@ export const viewport: Viewport = {
   ],
 };
 
-/** Tema dibaca dari cookie di server, jadi kelas <html> sudah benar sejak HTML pertama (tanpa kedipan). */
+/** Tema dan bahasa dibaca di server, jadi kelas dan bahasa <html> sudah benar sejak HTML pertama (tanpa kedipan). */
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const theme = readTheme((await cookies()).get(THEME_COOKIE)?.value);
+  const locale = await getLocale();
   return (
-    <html lang="id" className={cn("font-sans", jakarta.variable, themeClass(theme))}>
-      <body>{children}</body>
+    <html lang={locale} className={cn("font-sans", jakarta.variable, themeClass(theme))}>
+      <body>
+        <I18nProvider locale={locale}>{children}</I18nProvider>
+      </body>
     </html>
   );
 }

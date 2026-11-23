@@ -2,7 +2,8 @@
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { LANGUAGES, SESSION_TYPES, type SessionTypeValue } from "@/lib/recordings/limits";
+import { LANGUAGES, SESSION_TYPES, type SessionTypeValue } from "@/lib/recordings/limits";import { useT } from "@/lib/i18n/client";
+
 
 export interface SessionFieldValues {
   title: string;
@@ -25,16 +26,17 @@ export function SessionFields({
   disabled?: boolean;
   showTitle?: boolean;
 }) {
+  const t = useT();
   return (
     <div className="grid gap-5 sm:grid-cols-2">
       {showTitle && (
         <div className="flex flex-col gap-2 sm:col-span-2">
-          <Label htmlFor="judul">Judul</Label>
+          <Label htmlFor="judul">{t("Judul")}</Label>
           <Input
             id="judul"
             value={values.title}
             onChange={(e) => onChange({ ...values, title: e.target.value })}
-            placeholder="Mis. Musyawarah Dusun Krajan"
+            placeholder={t("Mis. Musyawarah Dusun Krajan")}
             maxLength={200}
             required
             disabled={disabled}
@@ -43,7 +45,7 @@ export function SessionFields({
         </div>
       )}
       <div className="flex flex-col gap-2">
-        <Label htmlFor="jenis">Jenis sesi</Label>
+        <Label htmlFor="jenis">{t("Jenis sesi")}</Label>
         <select
           id="jenis"
           className={selectClass}
@@ -59,7 +61,7 @@ export function SessionFields({
         </select>
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="bahasa">Bahasa yang dipakai</Label>
+        <Label htmlFor="bahasa">{t("Bahasa yang dipakai")}</Label>
         <select
           id="bahasa"
           className={selectClass}
@@ -76,8 +78,7 @@ export function SessionFields({
       </div>
       {values.sessionType === "interview" && (
         <p className="rounded-lg border border-kunyit/40 bg-accent px-3.5 py-2.5 text-sm text-accent-foreground sm:col-span-2">
-          Pastikan narasumber sudah setuju direkam sebelum mulai.
-        </p>
+          {t("Pastikan narasumber sudah setuju direkam sebelum mulai.")}</p>
       )}
     </div>
   );

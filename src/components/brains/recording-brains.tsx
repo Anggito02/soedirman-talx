@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { BrainItem } from "@/lib/brains/queries";
+import type { BrainItem } from "@/lib/brains/queries";import { useT } from "@/lib/i18n/client";
+
 
 /**
  * Brain mana saja yang memuat rekaman ini. Mencentang langsung berlaku di layar dan dikembalikan bila server
@@ -21,6 +22,7 @@ export function RecordingBrains({
   brains: BrainItem[];
   memberOf: string[];
 }) {
+  const t = useT();
   const router = useRouter();
   // Pilihan pengguna per brain yang mungkin belum sampai ke data server.
   const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(() => new Map());
@@ -56,7 +58,7 @@ export function RecordingBrains({
     if (!response?.ok) {
       // Kembali ke data server.
       choose(brain.id, null);
-      setError(`Brain "${brain.name}" gagal diubah. Coba lagi.`);
+      setError(t("Brain \"{v0}\" gagal diubah. Coba lagi.", { v0: brain.name }));
       return;
     }
     // Collective Brain langsung menyusun versi bersamanya; pilihan versi di halaman perlu diperbarui.
@@ -77,7 +79,7 @@ export function RecordingBrains({
                 className="size-4 accent-[var(--nila)]"
               />
               <span className={brain.type === "main" ? "text-muted-foreground" : "font-semibold text-nila-pekat"}>{brain.name}</span>
-              {brain.type === "collective" && <span className="text-xs text-muted-foreground">bersama tim</span>}
+              {brain.type === "collective" && <span className="text-xs text-muted-foreground">{t("bersama tim")}</span>}
             </label>
           </li>
         ))}

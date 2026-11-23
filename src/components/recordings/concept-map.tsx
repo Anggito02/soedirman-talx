@@ -15,6 +15,8 @@ import {
   type PlacedNode,
 } from "@/lib/recordings/concept-layout";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
+
 
 type Peta = SummaryLayers["peta"];
 type Point = { x: number; y: number };
@@ -37,6 +39,7 @@ function Group({
   near: Set<string> | null;
   onSelect: (key: string) => void;
 }) {
+  const t = useT();
   const arrow = useId();
   const svg = useRef<SVGSVGElement>(null);
   const [moved, setMoved] = useState<ReadonlyMap<string, Point>>(() => new Map());
@@ -112,8 +115,7 @@ function Group({
           className="absolute top-1 right-1 z-10 inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-nila hover:bg-secondary"
         >
           <RotateCcw className="size-3.5" aria-hidden="true" />
-          Kembalikan susunan
-        </button>
+          {t("Kembalikan susunan")}</button>
       )}
       <svg
         ref={svg}
@@ -121,7 +123,7 @@ function Group({
         className="mx-auto block h-auto w-full select-none"
         style={{ maxWidth: box.w, maxHeight: 620 }}
         role="group"
-        aria-label="Peta konsep. Geser konsep untuk mengatur ulang; dengan papan ketik, pakai tombol panah."
+        aria-label={t("Peta konsep. Geser konsep untuk mengatur ulang; dengan papan ketik, pakai tombol panah.")}
       >
         <defs>
           <marker id={arrow} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -221,6 +223,7 @@ function Group({
  * kartu di bawahnya (konsep, artinya, dan hubungannya) menjadi cara membaca utama.
  */
 export function ConceptMap({ peta }: { peta: Peta }) {
+  const t = useT();
   const graph = useMemo(() => layoutConcepts(peta.konsep, peta.hubungan), [peta]);
   const [picked, setSelected] = useState<string | null>(null);
   const cards = useRef(new Map<string, HTMLElement>());
@@ -263,9 +266,7 @@ export function ConceptMap({ peta }: { peta: Peta }) {
       {graph.groups.length > 0 && (
         <div className="hidden flex-col gap-3 sm:flex">
           <p className="text-sm text-muted-foreground">
-            Tekan konsep untuk menyorot hubungannya, atau geser untuk mengatur susunan. Panah menunjukkan arah: &ldquo;A
-            menuju B&rdquo; berarti panah dari A ke B.
-          </p>
+            {t("Tekan konsep untuk menyorot hubungannya, atau geser untuk mengatur susunan. Panah menunjukkan arah: “A menuju B” berarti panah dari A ke B.")}</p>
           {graph.groups.map((group) => (
             // Kunci dari isi kelompok: bila peta berubah, susunan hasil geser ikut diatur ulang.
             <div key={group.nodes.map((n) => n.key).sort().join("|")} className="rounded-2xl border border-border bg-card p-3">
@@ -278,7 +279,7 @@ export function ConceptMap({ peta }: { peta: Peta }) {
       {linked.length > 0 && (
         <div className="flex flex-col gap-3">
           <h3 className="text-base font-bold text-nila-pekat">
-            Daftar konsep <span className="font-semibold text-muted-foreground">({linked.length + loose.length})</span>
+            {t("Daftar konsep")}{" "}<span className="font-semibold text-muted-foreground">({linked.length + loose.length})</span>
           </h3>
           <div className="columns-1 gap-3 md:columns-2">
             {linked.map((k) => {
@@ -305,8 +306,7 @@ export function ConceptMap({ peta }: { peta: Peta }) {
                       </button>
                     </h4>
                     <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold text-secondary-foreground">
-                      {mine.length} hubungan
-                    </span>
+                      {t("{n} hubungan", { n: mine.length })}</span>
                   </div>
                   {k.definisi && <p className="text-sm leading-relaxed text-foreground/80">{k.definisi}</p>}
                   <ul className="flex flex-col gap-1.5 border-t border-border pt-3 text-sm">
@@ -349,15 +349,14 @@ export function ConceptMap({ peta }: { peta: Peta }) {
             })}
           </div>
           <p className="text-xs text-muted-foreground">
-            <ArrowRight className="inline size-3 text-kunyit" aria-hidden="true" /> hubungan dari konsep itu,{" "}
-            <ArrowLeft className="inline size-3 text-kunyit" aria-hidden="true" /> hubungan menuju konsep itu.
-          </p>
+            <ArrowRight className="inline size-3 text-kunyit" aria-hidden="true" /> {t("hubungan dari konsep itu,")}{" "}
+            <ArrowLeft className="inline size-3 text-kunyit" aria-hidden="true" /> {t("hubungan menuju konsep itu.")}</p>
         </div>
       )}
 
       {loose.length > 0 && (
         <div className="flex flex-col gap-3">
-          <h3 className="text-base font-bold text-nila-pekat">{linked.length > 0 ? "Konsep lain" : "Daftar konsep"}</h3>
+          <h3 className="text-base font-bold text-nila-pekat">{linked.length > 0 ? t("Konsep lain") : t("Daftar konsep")}</h3>
           <dl className="grid gap-x-6 gap-y-3 rounded-xl border border-border bg-card px-4 py-3.5 md:grid-cols-2">
             {loose.map((k) => (
               <div key={conceptKey(k.nama)}>

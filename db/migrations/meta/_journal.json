@@ -162,6 +162,13 @@
       "when": 1795359521612,
       "tag": "0022_transcript_search",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795404561536,
+      "tag": "0023_profile_locale",
+      "breakpoints": true
     }
   ]
 }

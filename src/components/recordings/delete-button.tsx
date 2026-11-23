@@ -3,15 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import { Spinner } from "@/components/ui/spinner";import { useT } from "@/lib/i18n/client";
+
 
 export function DeleteRecordingButton({ recordingId, title }: { recordingId: string; title: string }) {
+  const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function remove() {
-    if (!window.confirm(`Hapus "${title}"? Audio, transkrip, dan ringkasannya ikut terhapus dan tidak bisa dikembalikan.`)) {
+    if (!window.confirm(t("Hapus \"{v0}\"? Audio, transkrip, dan ringkasannya ikut terhapus dan tidak bisa dikembalikan.", { v0: title }))) {
       return;
     }
     setBusy(true);
@@ -22,7 +24,7 @@ export function DeleteRecordingButton({ recordingId, title }: { recordingId: str
       router.push("/beranda");
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Rekaman gagal dihapus.");
+      setError(cause instanceof Error ? cause.message : t("Rekaman gagal dihapus."));
       setBusy(false);
     }
   }
@@ -31,7 +33,7 @@ export function DeleteRecordingButton({ recordingId, title }: { recordingId: str
     <div className="flex flex-col items-end gap-1">
       <Button variant="outline" className="h-9 gap-2 bg-card px-3 text-sm text-destructive hover:text-destructive" onClick={remove} disabled={busy}>
         {busy && <Spinner />}
-        {busy ? "Menghapus…" : "Hapus"}
+        {busy ? t("Menghapus…") : t("Hapus")}
       </Button>
       {error && (
         <p role="alert" className="text-sm text-destructive">

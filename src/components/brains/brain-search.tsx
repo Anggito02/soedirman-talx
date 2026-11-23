@@ -8,6 +8,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { formatTime } from "@/lib/pipeline/parts";
 import type { BrainSearchResult } from "@/lib/search/brain-search";
 import { splitHighlights } from "@/lib/search/query";
+import { useT } from "@/lib/i18n/client";
+
 
 function Snippet({ text }: { text: string }) {
   return (
@@ -30,6 +32,7 @@ function Snippet({ text }: { text: string }) {
  * Hasil transkrip membuka rekaman dengan bagian yang cocok disorot.
  */
 export function BrainSearch({ brainId }: { brainId: string }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<BrainSearchResult | null>(null);
   const [pending, setPending] = useState(false);
@@ -49,7 +52,7 @@ export function BrainSearch({ brainId }: { brainId: string }) {
     if (ticket !== latest.current) return;
     setPending(false);
     if (!response?.ok || !body) {
-      setError("Pencarian gagal. Coba lagi.");
+      setError(t("Pencarian gagal. Coba lagi."));
       return;
     }
     setResult(body);
@@ -68,8 +71,7 @@ export function BrainSearch({ brainId }: { brainId: string }) {
   return (
     <section aria-labelledby="cari-brain" className="flex flex-col gap-4">
       <h2 id="cari-brain" className="sr-only">
-        Cari di brain ini
-      </h2>
+        {t("Cari di brain ini")}</h2>
       <form role="search" onSubmit={(event) => void search(event)} className="flex gap-2">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -78,24 +80,23 @@ export function BrainSearch({ brainId }: { brainId: string }) {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             maxLength={200}
-            placeholder="Cari kata di transkrip, judul, atau konsep brain ini"
-            aria-label="Cari di brain ini"
+            placeholder={t("Cari kata di transkrip, judul, atau konsep brain ini")}
+            aria-label={t("Cari di brain ini")}
             className="h-11 w-full rounded-xl border border-input bg-card pr-3 pl-9 text-[15px] focus-visible:border-nila focus-visible:ring-2 focus-visible:ring-nila/25 focus-visible:outline-none"
           />
         </div>
         <Button type="submit" className="h-11 gap-2 px-4" disabled={pending || !query.trim()}>
           {pending ? <Spinner /> : <Search className="size-4" aria-hidden="true" />}
-          Cari
-        </Button>
+          {t("Cari")}</Button>
         {result && (
-          <Button type="button" variant="ghost" className="h-11 px-3" onClick={clear} aria-label="Tutup hasil pencarian">
+          <Button type="button" variant="ghost" className="h-11 px-3" onClick={clear} aria-label={t("Tutup hasil pencarian")}>
             <X className="size-4" aria-hidden="true" />
           </Button>
         )}
       </form>
 
       <p role="status" className="sr-only">
-        {result ? `${result.segments.length} bagian transkrip, ${result.recordings.length} rekaman, ${result.concepts.length} konsep ditemukan.` : ""}
+        {result ? t("{v0} bagian transkrip, {v1} rekaman, {v2} konsep ditemukan.", { v0: result.segments.length, v1: result.recordings.length, v2: result.concepts.length }) : ""}
       </p>
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -105,15 +106,14 @@ export function BrainSearch({ brainId }: { brainId: string }) {
 
       {empty && (
         <p className="rounded-xl border border-dashed border-input bg-card px-5 py-4 text-sm text-muted-foreground">
-          Tidak ada yang cocok dengan &ldquo;{result.query}&rdquo; di brain ini. Coba kata lain atau awalan kata.
-        </p>
+          {t("Tidak ada yang cocok dengan “{kata}” di brain ini. Coba kata lain atau awalan kata.", { kata: result.query })}</p>
       )}
 
       {result && !empty && (
         <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card px-5 py-5 sm:px-6">
           {result.recordings.length > 0 && (
             <div className="flex flex-col gap-2">
-              <h3 className="text-sm font-bold text-nila-pekat">Rekaman</h3>
+              <h3 className="text-sm font-bold text-nila-pekat">{t("Rekaman")}</h3>
               <ul className="flex flex-wrap gap-2">
                 {result.recordings.map((r) => (
                   <li key={r.id}>
@@ -127,7 +127,7 @@ export function BrainSearch({ brainId }: { brainId: string }) {
           )}
           {result.concepts.length > 0 && (
             <div className="flex flex-col gap-2">
-              <h3 className="text-sm font-bold text-nila-pekat">Konsep</h3>
+              <h3 className="text-sm font-bold text-nila-pekat">{t("Konsep")}</h3>
               <ul className="grid gap-2 sm:grid-cols-2">
                 {result.concepts.map((c) => (
                   <li key={c.name} className="rounded-lg bg-background px-3 py-2 text-sm">
@@ -140,7 +140,7 @@ export function BrainSearch({ brainId }: { brainId: string }) {
           )}
           {result.segments.length > 0 && (
             <div className="flex flex-col gap-2">
-              <h3 className="text-sm font-bold text-nila-pekat">Di transkrip ({result.segments.length})</h3>
+              <h3 className="text-sm font-bold text-nila-pekat">{t("Di transkrip ({n})", { n: result.segments.length })}</h3>
               <ul className="flex flex-col divide-y divide-border">
                 {result.segments.map((s) => (
                   <li key={`${s.recordingId}-${s.seq}`} className="py-2.5 first:pt-0 last:pb-0">
@@ -149,7 +149,7 @@ export function BrainSearch({ brainId }: { brainId: string }) {
                       className="group flex flex-col gap-1 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kunyit"
                     >
                       <span className="text-xs font-semibold text-muted-foreground">
-                        {s.title}, menit {formatTime(s.startMs)}
+                        {t("{judul}, menit {waktu}", { judul: s.title, waktu: formatTime(s.startMs) })}
                       </span>
                       <span className="leading-relaxed text-foreground/90 group-hover:text-nila-pekat">
                         <Snippet text={s.snippet} />

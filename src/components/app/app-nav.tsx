@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LinkPending } from "@/components/nav/link-pending";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
+
 
 const NAV = [
   { href: "/beranda", label: "Beranda" },
@@ -13,11 +15,12 @@ const NAV = [
 
 /** Menu utama; halaman yang aktif dibaca dari alamat, jadi header bisa dipakai bersama semua halaman. */
 export function AppNav({ variant }: { variant: "top" | "bottom" }) {
+  const t = useT();
   const pathname = usePathname();
   const top = variant === "top";
   return (
     <nav
-      aria-label="Menu utama"
+      aria-label={t("Menu utama")}
       className={top ? "hidden items-center gap-1 md:flex" : "flex border-t border-border md:hidden"}
     >
       {NAV.map((item) => {
@@ -34,7 +37,7 @@ export function AppNav({ variant }: { variant: "top" | "bottom" }) {
               active && (top ? "bg-secondary text-nila-pekat" : "text-nila-pekat shadow-[inset_0_-2px_0_var(--nila)]"),
             )}
           >
-            <LinkPending>{item.label}</LinkPending>
+            <LinkPending>{t(item.label)}</LinkPending>
           </Link>
         );
       })}

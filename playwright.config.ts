@@ -8,7 +8,8 @@ export default defineConfig({
   testDir: "e2e",
   // Muatan pertama server pengembangan mengompilasi ulang halaman dan bisa lebih dari 30 detik.
   timeout: 60_000,
-  use: { baseURL: "http://localhost:5173", channel: "chrome" },
+  // Tes memeriksa teks bahasa Indonesia; tanpa ini bahasa antarmuka mengikuti Accept-Language Chrome (Inggris).
+  use: { baseURL: "http://localhost:5173", channel: "chrome", locale: "id-ID" },
   webServer: {
     command: "npm run dev",
     url: "http://localhost:5173/masuk",

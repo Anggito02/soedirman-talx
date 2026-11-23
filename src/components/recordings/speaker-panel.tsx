@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { speakerLabel } from "@/lib/pipeline/parts";
 import { formatDuration } from "@/lib/recordings/format";
-import { speakerColor } from "@/lib/recordings/speakers";
+import { speakerColor, speakerName } from "@/lib/recordings/speakers";
 import { TimeButton, usePlayer, type TimeRange } from "./player";
+import { useT } from "@/lib/i18n/client";
+
 
 export interface SpeakerItem {
   teks: string;
@@ -27,6 +28,9 @@ export interface SpeakerCard {
   segmentCount: number;
   summary: { pokok: SpeakerItem[]; kekhawatiran: SpeakerItem[]; usulan: SpeakerItem[]; pertanyaan: SpeakerItem[] } | null;
 }
+
+/** Untuk label bawaan "Pembicara N" (tanpa nama dari pengguna). */
+const NO_NAMES: ReadonlyMap<number, string> = new Map();
 
 const GROUPS = [
   { key: "pokok", label: "Yang disampaikan" },
@@ -48,6 +52,7 @@ function RenameForm({
   onSave: (name: string) => void;
   onCancel: () => void;
 }) {
+  const t = useT();
   const inputId = useId();
   const [name, setName] = useState(initial);
 
@@ -59,7 +64,7 @@ function RenameForm({
   return (
     <form onSubmit={save} className="flex flex-col gap-2">
       <label htmlFor={inputId} className="text-sm font-semibold text-nila-pekat">
-        Nama untuk {card.speakers.map(speakerLabel).join(", ")}
+        {t("Nama untuk {nama}", { nama: card.speakers.map((n) => speakerName(NO_NAMES, n, t)).join(", ") })}
       </label>
       <div className="flex gap-2">
         <Input
@@ -67,18 +72,16 @@ function RenameForm({
           value={name}
           onChange={(e) => setName(e.target.value)}
           maxLength={60}
-          placeholder="Misalnya Pak Kades"
+          placeholder={t("Misalnya Pak Kades")}
           autoFocus
           className="h-10"
         />
         <Button type="submit" className="h-10 shrink-0 px-4">
-          Simpan
-        </Button>
+          {t("Simpan")}</Button>
         <Button type="button" variant="outline" className="h-10 shrink-0 px-3" onClick={onCancel}>
-          Batal
-        </Button>
+          {t("Batal")}</Button>
       </div>
-      <p className="text-xs text-muted-foreground">Kosongkan untuk kembali ke {speakerLabel(card.speaker)}.</p>
+      <p className="text-xs text-muted-foreground">{t("Kosongkan untuk kembali ke {nama}.", { nama: speakerName(NO_NAMES, card.speaker, t) })}</p>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -99,6 +102,7 @@ function Card({
   summarizing: boolean;
   editable: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   const player = usePlayer();
   const [renaming, setRenaming] = useState(false);
@@ -108,7 +112,7 @@ function Card({
   const [optimistic, setOptimistic] = useState<{ base: string | null; name: string | null } | null>(null);
   const pending = optimistic && optimistic.base === card.name ? optimistic : null;
   const shownName = pending ? pending.name : card.name;
-  const label = shownName ?? speakerLabel(card.speaker);
+  const label = shownName ?? speakerName(NO_NAMES, card.speaker, t);
 
   async function save(typed: string) {
     const name = typed.trim() || null;
@@ -124,7 +128,7 @@ function Card({
         });
         if (!response.ok) {
           const body = (await response.json().catch(() => null)) as { error?: string } | null;
-          throw new Error(body?.error ?? "Nama gagal disimpan. Coba lagi.");
+          throw new Error(t(body?.error ?? "Nama gagal disimpan. Coba lagi."));
         }
       }
       router.refresh();
@@ -132,7 +136,7 @@ function Card({
       // Kembalikan ke nama lama dan buka lagi isian dengan yang tadi diketik.
       setOptimistic(null);
       setDraft(typed);
-      setError(cause instanceof Error ? cause.message : "Nama gagal disimpan.");
+      setError(cause instanceof Error ? cause.message : t("Nama gagal disimpan."));
       setRenaming(true);
     }
   }
@@ -156,8 +160,8 @@ function Card({
               <span className="truncate">{label}</span>
             </h3>
             <p className="text-sm text-muted-foreground">
-              Bicara sekitar {formatDuration(card.spokenMs)}
-              {shownName ? `, ${card.speakers.map(speakerLabel).join(" dan ")} di transkrip` : ""}.
+              {t("Bicara sekitar {durasi}", { durasi: formatDuration(card.spokenMs, t) })}
+              {shownName ? t(", {v0} di transkrip", { v0: card.speakers.map((n) => speakerName(NO_NAMES, n, t)).join(t(" dan ")) }) : ""}.
             </p>
           </div>
           {editable && (
@@ -171,7 +175,7 @@ function Card({
             className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-sm font-semibold text-muted-foreground hover:bg-secondary hover:text-nila-pekat"
           >
             <Pencil className="size-3.5" aria-hidden="true" />
-            {shownName ? "Ganti nama" : "Beri nama"}
+            {shownName ? t("Ganti nama") : t("Beri nama")}
           </button>
           )}
         </header>
@@ -185,7 +189,7 @@ function Card({
           aria-pressed={listening}
         >
           <Headphones className="size-4" aria-hidden="true" />
-          {listening ? "Sedang diputar" : "Dengar ucapannya saja"}
+          {listening ? t("Sedang diputar") : t("Dengar ucapannya saja")}
         </Button>
       )}
 
@@ -193,7 +197,7 @@ function Card({
         <div className="flex flex-col gap-4">
           {groups.map((group) => (
             <div key={group.key}>
-              <h4 className="text-sm font-bold text-muted-foreground">{group.label}</h4>
+              <h4 className="text-sm font-bold text-muted-foreground">{t(group.label)}</h4>
               <ul className="mt-2 flex flex-col gap-2">
                 {card.summary![group.key].map((item, i) => (
                   <li key={i} className="flex gap-3 text-[15px] leading-snug">
@@ -207,7 +211,7 @@ function Card({
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          {summarizing ? "Ringkasan pembicara ini sedang disusun." : "Ucapannya terlalu sedikit untuk dirangkum."}
+          {summarizing ? t("Ringkasan pembicara ini sedang disusun.") : t("Ucapannya terlalu sedikit untuk dirangkum.")}
         </p>
       )}
     </article>
@@ -230,14 +234,14 @@ export function SpeakerPanel({
   /** Pembicara dikenali per file, jadi orang yang sama bisa muncul lebih dari sekali. */
   splitAcrossFiles: boolean;
 }) {
+  const t = useT();
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Pembicara dikenali otomatis dari suaranya.
-        {editable && " Beri nama supaya transkrip dan ringkasan memakai nama itu."}
+        {t("Pembicara dikenali otomatis dari suaranya.")}{editable && t(" Beri nama supaya transkrip dan ringkasan memakai nama itu.")}
         {editable &&
           splitAcrossFiles &&
-          " Rekaman ini terdiri dari beberapa potongan yang dikenali terpisah, jadi orang yang sama bisa muncul lebih dari sekali; beri nama yang sama untuk menyatukannya."}
+          t(" Rekaman ini terdiri dari beberapa potongan yang dikenali terpisah, jadi orang yang sama bisa muncul lebih dari sekali; beri nama yang sama untuk menyatukannya.")}
       </p>
       <div className="grid gap-4 md:grid-cols-2">
         {cards.map((card) => (

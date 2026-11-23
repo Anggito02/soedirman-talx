@@ -5,12 +5,15 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { FeedbackInfo } from "@/lib/feedback/queries";
+import { useT } from "@/lib/i18n/client";
+
 
 /**
  * Penilaian singkat atas sebuah summary: "Berguna" atau "Kurang" dengan catatan. Penilaian dipakai untuk
  * membandingkan perubahan instruksi AI (docs/PLAN.md bagian 9) dan tidak mengubah summary yang sudah ada.
  */
 export function SummaryFeedback({ endpoint, initial }: { endpoint: string; initial: FeedbackInfo | null }) {
+  const t = useT();
   const [saved, setSaved] = useState<FeedbackInfo | null>(initial);
   const [choosing, setChoosing] = useState<1 | -1 | null>(null);
   const [pending, setPending] = useState(false);
@@ -34,7 +37,7 @@ export function SummaryFeedback({ endpoint, initial }: { endpoint: string; initi
     setPending(false);
     if (!response?.ok) {
       const body = (await response?.json().catch(() => null)) as { error?: string } | null;
-      setError(body?.error ?? "Penilaian tidak bisa disimpan. Coba lagi.");
+      setError(t(body?.error ?? "Penilaian tidak bisa disimpan. Coba lagi."));
       return;
     }
     setSaved({ rating, note: note.trim() || null });
@@ -50,8 +53,8 @@ export function SummaryFeedback({ endpoint, initial }: { endpoint: string; initi
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card px-5 py-4">
       <div className="flex flex-wrap items-center gap-3">
-        <p className="font-semibold text-nila-pekat">Apakah summary ini berguna?</p>
-        <div className="flex gap-2" role="group" aria-label="Nilai summary">
+        <p className="font-semibold text-nila-pekat">{t("Apakah summary ini berguna?")}</p>
+        <div className="flex gap-2" role="group" aria-label={t("Nilai summary")}>
           <Button
             type="button"
             variant={saved?.rating === 1 ? "default" : "outline"}
@@ -61,8 +64,7 @@ export function SummaryFeedback({ endpoint, initial }: { endpoint: string; initi
             onClick={() => void send(1, "")}
           >
             <ThumbsUp className="size-4" aria-hidden="true" />
-            Berguna
-          </Button>
+            {t("Berguna")}</Button>
           <Button
             ref={badButton}
             type="button"
@@ -73,8 +75,7 @@ export function SummaryFeedback({ endpoint, initial }: { endpoint: string; initi
             onClick={() => setChoosing(-1)}
           >
             <ThumbsDown className="size-4" aria-hidden="true" />
-            Kurang
-          </Button>
+            {t("Kurang")}</Button>
         </div>
         {pending && <Spinner />}
       </div>
@@ -82,8 +83,7 @@ export function SummaryFeedback({ endpoint, initial }: { endpoint: string; initi
       {choosing === -1 && (
         <form onSubmit={onNote} className="flex flex-col gap-2">
           <label htmlFor="feedback-note" className="text-sm text-muted-foreground">
-            Apa yang kurang? (boleh kosong)
-          </label>
+            {t("Apa yang kurang? (boleh kosong)")}</label>
           <textarea
             id="feedback-note"
             name="note"
@@ -95,18 +95,16 @@ export function SummaryFeedback({ endpoint, initial }: { endpoint: string; initi
           />
           <div className="flex gap-2">
             <Button type="submit" className="h-9 gap-2 px-3" disabled={pending}>
-              Kirim
-            </Button>
+              {t("Kirim")}</Button>
             <Button type="button" variant="ghost" className="h-9 px-3" onClick={() => setChoosing(null)} disabled={pending}>
-              Batal
-            </Button>
+              {t("Batal")}</Button>
           </div>
         </form>
       )}
 
       {saved && choosing === null && (
         <p role="status" className="text-sm text-muted-foreground">
-          Terima kasih, penilaianmu tersimpan{saved.note ? `: "${saved.note}"` : ""}.
+          {t("Terima kasih, penilaianmu tersimpan")}{saved.note ? `: "${saved.note}"` : ""}.
         </p>
       )}
       {error && (

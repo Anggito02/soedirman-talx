@@ -4,9 +4,12 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { useT } from "@/lib/i18n/client";
+
 
 /** Menerima undangan Collective Brain, lalu membuka brain-nya. */
 export function JoinBrainButton({ token }: { token: string }) {
+  const t = useT();
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +26,7 @@ export function JoinBrainButton({ token }: { token: string }) {
     const body = (await response?.json().catch(() => null)) as { brainId?: string; error?: string } | null;
     if (!response?.ok || !body?.brainId) {
       setPending(false);
-      setError(body?.error ?? "Gagal bergabung. Coba lagi.");
+      setError(t(body?.error ?? "Gagal bergabung. Coba lagi."));
       return;
     }
     router.push(`/brain/${body.brainId}`);
@@ -35,8 +38,7 @@ export function JoinBrainButton({ token }: { token: string }) {
       <input type="hidden" name="token" value={token} />
       <Button type="submit" className="h-11 w-fit gap-2 px-5 text-base" disabled={pending}>
         {pending && <Spinner />}
-        Gabung ke brain ini
-      </Button>
+        {t("Gabung ke brain ini")}</Button>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

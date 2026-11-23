@@ -585,6 +585,15 @@ Rincian di bagian 22. **Dimulai 23 November 2026 atas permintaan pemilik proyek*
 relevansi saran koneksi masih menunggu rekaman bertopik sama). Potongan pertama: mode terang/gelap; potongan kedua:
 bahasa antarmuka.
 
+**Status 23 November 2026:** kedua potongan selesai di branch `fase-1`, belum di-merge ke `main` (menunggu
+release-gate dan persetujuan pemilik proyek).
+- Teks bahasa Indonesia di kode menjadi kunci kamus (`t("…")`, gaya gettext); kamus Inggris di `src/lib/i18n/en.ts`.
+  Bentuk jamak Inggris ditulis `{n:link|links}`. Tes `i18n.test.ts` mengumpulkan semua teks antarmuka dari kode dan
+  gagal bila ada yang belum diterjemahkan, terjemahan yang tidak terpakai, atau `{nama}` yang berbeda.
+- Pesan galat rute API tetap dikirim dalam bahasa Indonesia dan diterjemahkan di browser lewat kamus yang sama.
+- Contoh hasil di halaman depan tetap bahasa Indonesia karena memperlihatkan summary, yang memang berbahasa Indonesia.
+- Ikon Pengaturan di header kini tampil di semua ukuran layar (sebelumnya hanya di HP).
+
 - Bahasa antarmuka Indonesia dan Inggris, awalnya mengikuti perangkat, bisa diubah dan tersimpan di akun.
 - Mode terang/gelap: pilihan Terang atau Gelap yang tersimpan per perangkat; sebelum memilih, mengikuti perangkat.
 - Halaman Pengaturan dari menu akun, ditambah tombol cepat di header.
@@ -813,7 +822,8 @@ Disepakati dengan pemilik proyek lewat tanya jawab, 22 November 2026. Dikerjakan
 6. **Halaman sebelum login** (depan, masuk, daftar, undangan) ikut bahasa perangkat, dengan pilihan bahasa kecil di
    halaman masuk dan daftar.
 7. **Tanggal dan angka** diformat sesuai bahasa (`Intl` dengan `id-ID` atau `en-US`).
-8. **Pesan dari server** (rute API) juga diterjemahkan, berdasarkan bahasa akun atau perangkat pengirim permintaan.
+8. **Pesan dari server** (rute API) juga diterjemahkan. Rute mengirim teks Indonesia; browser menerjemahkannya dengan
+   kamus yang sama, sehingga mengikuti bahasa yang sedang tampil.
 
 ### Mode terang dan gelap
 

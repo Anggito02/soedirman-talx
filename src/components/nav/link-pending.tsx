@@ -2,7 +2,8 @@
 
 import { useLinkStatus } from "next/link";
 import type { ReactNode } from "react";
-import { Spinner } from "@/components/ui/spinner";
+import { Spinner } from "@/components/ui/spinner";import { useT } from "@/lib/i18n/client";
+
 
 /**
  * Isi tautan yang menampilkan spinner selama halaman tujuan dimuat.
@@ -10,12 +11,13 @@ import { Spinner } from "@/components/ui/spinner";
  * tunggunya dibaca dari tautan terdekat.
  */
 export function LinkPending({ children }: { children: ReactNode }) {
+  const t = useT();
   const { pending } = useLinkStatus();
   return (
     <>
       {pending && <Spinner />}
       {children}
-      {pending && <span className="sr-only">, sedang memuat</span>}
+      {pending && <span className="sr-only">{t(", sedang memuat")}</span>}
     </>
   );
 }

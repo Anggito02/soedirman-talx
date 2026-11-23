@@ -1,5 +1,6 @@
 import { Spinner } from "@/components/ui/spinner";
 import { STATUS_LABEL, type RecordingStatus } from "@/lib/recordings/queries";
+import { getT } from "@/lib/i18n/server";
 import { cn } from "@/lib/utils";
 
 const STYLE: Record<RecordingStatus, string> = {
@@ -13,7 +14,8 @@ const STYLE: Record<RecordingStatus, string> = {
 
 const WORKING: RecordingStatus[] = ["queued", "transcribing", "summarizing"];
 
-export function StatusBadge({ status, className }: { status: RecordingStatus; className?: string }) {
+export async function StatusBadge({ status, className }: { status: RecordingStatus; className?: string }) {
+  const t = await getT();
   return (
     <span
       className={cn(
@@ -23,7 +25,7 @@ export function StatusBadge({ status, className }: { status: RecordingStatus; cl
       )}
     >
       {WORKING.includes(status) && <Spinner className="size-3" />}
-      {STATUS_LABEL[status]}
+      {t(STATUS_LABEL[status])}
     </span>
   );
 }

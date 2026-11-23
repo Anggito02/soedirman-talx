@@ -61,9 +61,12 @@ export const profiles = pgTable(
   {
     id: text("id").primaryKey(),
     name: text("name").notNull(),
+    /** Bahasa antarmuka pilihan pengguna (docs/PLAN.md bagian 22); kosong berarti belum memilih. */
+    locale: text("locale"),
     ...timestamps,
   },
   () => [
+    check("profiles_locale_valid", sql`locale is null or locale in ('id', 'en')`),
     // Pengguna membaca, membuat, dan mengubah profilnya sendiri, tetapi tidak menghapusnya:
     // penghapusan akun berantai ke workspace, jadi kelak dilakukan lewat prosedur khusus.
     pgPolicy("profiles_self", { for: "select", using: sql`id = ${currentUser}` }),

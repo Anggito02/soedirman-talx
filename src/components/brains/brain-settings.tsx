@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
+import { useT } from "@/lib/i18n/client";
+
 
 interface Props {
   brainId: string;
@@ -19,6 +21,7 @@ interface Props {
 
 /** Mengubah nama, topik, dan deskripsi brain, serta menghapus Private Brain. */
 export function BrainSettings({ brainId, name, topic, description, deletable }: Props) {
+  const t = useT();
   const router = useRouter();
   const ids = { name: useId(), topic: useId(), description: useId() };
   const [editing, setEditing] = useState(false);
@@ -37,7 +40,7 @@ export function BrainSettings({ brainId, name, topic, description, deletable }: 
     }).catch(() => null);
     if (!response?.ok) {
       const body = (await response?.json().catch(() => null)) as { error?: string } | null;
-      setError(body?.error ?? "Perubahan gagal disimpan. Coba lagi.");
+      setError(t(body?.error ?? "Perubahan gagal disimpan. Coba lagi."));
       setBusy(false);
       return;
     }
@@ -47,12 +50,12 @@ export function BrainSettings({ brainId, name, topic, description, deletable }: 
   }
 
   async function remove() {
-    if (!window.confirm(`Hapus brain "${name}"? Rekamannya tetap ada di Main Brain; hanya brain ini dan summary-nya yang hilang.`)) return;
+    if (!window.confirm(t("Hapus brain \"{v0}\"? Rekamannya tetap ada di Main Brain; hanya brain ini dan summary-nya yang hilang.", { v0: name }))) return;
     setBusy(true);
     setError(null);
     const response = await fetch(`/api/brains/${brainId}`, { method: "DELETE" }).catch(() => null);
     if (!response?.ok) {
-      setError("Brain gagal dihapus. Coba lagi.");
+      setError(t("Brain gagal dihapus. Coba lagi."));
       setBusy(false);
       return;
     }
@@ -65,8 +68,7 @@ export function BrainSettings({ brainId, name, topic, description, deletable }: 
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" className="h-9 gap-2 bg-card px-3 text-sm" onClick={() => setEditing(true)}>
           <Pencil className="size-3.5" aria-hidden="true" />
-          Ubah
-        </Button>
+          {t("Ubah")}</Button>
         {deletable && (
           <Button
             variant="outline"
@@ -75,8 +77,7 @@ export function BrainSettings({ brainId, name, topic, description, deletable }: 
             disabled={busy}
           >
             {busy && <Spinner />}
-            Hapus brain
-          </Button>
+            {t("Hapus brain")}</Button>
         )}
         {error && (
           <p role="alert" className="w-full text-sm text-destructive">
@@ -91,7 +92,7 @@ export function BrainSettings({ brainId, name, topic, description, deletable }: 
     <form onSubmit={save} className="flex flex-col gap-4 rounded-2xl border border-border bg-card px-5 py-5">
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
-          <Label htmlFor={ids.name}>Nama brain</Label>
+          <Label htmlFor={ids.name}>{t("Nama brain")}</Label>
           <Input
             id={ids.name}
             value={values.name}
@@ -103,7 +104,7 @@ export function BrainSettings({ brainId, name, topic, description, deletable }: 
           />
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor={ids.topic}>Topik</Label>
+          <Label htmlFor={ids.topic}>{t("Topik")}</Label>
           <Input
             id={ids.topic}
             value={values.topic}
@@ -114,7 +115,7 @@ export function BrainSettings({ brainId, name, topic, description, deletable }: 
         </div>
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor={ids.description}>Deskripsi</Label>
+        <Label htmlFor={ids.description}>{t("Deskripsi")}</Label>
         <textarea
           id={ids.description}
           value={values.description}
@@ -132,11 +133,9 @@ export function BrainSettings({ brainId, name, topic, description, deletable }: 
       <div className="flex gap-2">
         <Button type="submit" className="h-10 gap-2 px-4" disabled={busy || !values.name.trim()}>
           {busy && <Spinner />}
-          Simpan
-        </Button>
+          {t("Simpan")}</Button>
         <Button type="button" variant="outline" className="h-10 px-4" onClick={() => setEditing(false)} disabled={busy}>
-          Batal
-        </Button>
+          {t("Batal")}</Button>
       </div>
     </form>
   );

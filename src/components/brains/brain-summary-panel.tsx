@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { BrainSummaryInfo } from "@/lib/brains/queries";
+import { useT } from "@/lib/i18n/client";
+
 
 const POLL_MS = 4_000;
 /** Batas pemantauan; lebih lama dari waktu terburuk penyusunan (sekitar 31 menit) tidak ada gunanya ditunggu. */
@@ -25,6 +27,7 @@ export function BrainSummaryPanel({
   /** Pembaca Collective Brain melihat statusnya, tetapi tidak menyusun. */
   canEdit?: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   const [requested, setRequested] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +48,7 @@ export function BrainSummaryPanel({
     const timer = setInterval(async () => {
       if (inFlight || stopped) return;
       if (Date.now() - startedAt > MAX_WAIT_MS) {
-        setError("Penyusunan terlalu lama. Muat ulang halaman, lalu coba lagi bila belum selesai.");
+        setError(t("Penyusunan terlalu lama. Muat ulang halaman, lalu coba lagi bila belum selesai."));
         finish();
         return;
       }
@@ -63,7 +66,7 @@ export function BrainSummaryPanel({
       stopped = true;
       clearInterval(timer);
     };
-  }, [processing, brainId, router]);
+  }, [processing, brainId, router, t]);
 
   async function create() {
     setError(null);
@@ -71,7 +74,7 @@ export function BrainSummaryPanel({
     const response = await fetch(`/api/brains/${brainId}/summary`, { method: "POST" }).catch(() => null);
     if (!response || (!response.ok && response.status !== 409)) {
       const body = (await response?.json().catch(() => null)) as { error?: string } | null;
-      setError(body?.error ?? "Ringkasan brain tidak bisa dimulai. Coba lagi.");
+      setError(t(body?.error ?? "Ringkasan brain tidak bisa dimulai. Coba lagi."));
       setRequested(false);
     }
   }
@@ -80,22 +83,21 @@ export function BrainSummaryPanel({
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card px-5 py-5 sm:flex-row sm:items-center sm:gap-6 sm:px-6">
       <div className="min-w-0 flex-1">
-        <h2 className="font-bold text-nila-pekat">Ringkasan brain</h2>
+        <h2 className="font-bold text-nila-pekat">{t("Ringkasan brain")}</h2>
         <p className="text-sm text-muted-foreground" role="status">
           {processing
-            ? "Sedang menyusun ringkasan dan peta gabungan. Biasanya selesai dalam satu sampai dua menit."
+            ? t("Sedang menyusun ringkasan dan peta gabungan. Biasanya selesai dalam satu sampai dua menit.")
             : readyCount === 0
-              ? "Ringkasan bisa disusun setelah ada rekaman yang selesai diproses di brain ini."
-              : `Menggabungkan ${readyCount} rekaman menjadi satu ringkasan dan satu peta.`}
+              ? t("Ringkasan bisa disusun setelah ada rekaman yang selesai diproses di brain ini.")
+              : t("Menggabungkan {v0} rekaman menjadi satu ringkasan dan satu peta.", { v0: readyCount })}
         </p>
         {summary?.outdated && !processing && (
           <p className="mt-1 text-sm text-accent-foreground">
-            Rekaman di brain ini sudah berubah sejak ringkasan disusun. Susun ulang supaya sesuai.
-          </p>
+            {t("Rekaman di brain ini sudah berubah sejak ringkasan disusun. Susun ulang supaya sesuai.")}</p>
         )}
         {summary?.status === "failed" && !processing && (
           <p role="alert" className="mt-1 text-sm text-destructive">
-            {summary.error ?? "Ringkasan gagal disusun."}
+            {summary.error ?? t("Ringkasan gagal disusun.")}
           </p>
         )}
         {error && (
@@ -118,7 +120,7 @@ export function BrainSummaryPanel({
         ) : (
           <Sparkles className="size-4" aria-hidden="true" />
         )}
-        {processing ? "Menyusun…" : done ? "Susun ulang" : "Susun ringkasan brain"}
+        {processing ? t("Menyusun…") : done ? t("Susun ulang") : t("Susun ringkasan brain")}
       </Button>
       )}
     </div>

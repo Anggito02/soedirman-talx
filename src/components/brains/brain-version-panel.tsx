@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { useT } from "@/lib/i18n/client";
+
 
 const POLL_MS = 4_000;
 /** Lebih lama dari waktu terburuk satu langkah AI dengan percobaan ulang. */
@@ -33,6 +35,7 @@ export function BrainVersionPanel({
   /** Collective Brain: disusun tanpa konteks pribadi siapa pun (aturan 7). */
   shared?: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   const [requested, setRequested] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +56,7 @@ export function BrainVersionPanel({
     const timer = setInterval(async () => {
       if (inFlight || stopped) return;
       if (Date.now() - startedAt > MAX_WAIT_MS) {
-        setError("Penyusunan terlalu lama. Muat ulang halaman, lalu coba lagi bila belum selesai.");
+        setError(t("Penyusunan terlalu lama. Muat ulang halaman, lalu coba lagi bila belum selesai."));
         finish();
         return;
       }
@@ -71,7 +74,7 @@ export function BrainVersionPanel({
       stopped = true;
       clearInterval(timer);
     };
-  }, [processing, endpoint, router]);
+  }, [processing, endpoint, router, t]);
 
   async function create() {
     setError(null);
@@ -79,7 +82,7 @@ export function BrainVersionPanel({
     const response = await fetch(endpoint, { method: "POST" }).catch(() => null);
     if (!response || (!response.ok && response.status !== 409)) {
       const body = (await response?.json().catch(() => null)) as { error?: string } | null;
-      setError(body?.error ?? "Penyusunan tidak bisa dimulai. Coba lagi.");
+      setError(t(body?.error ?? "Penyusunan tidak bisa dimulai. Coba lagi."));
       setRequested(false);
     }
   }
@@ -87,21 +90,21 @@ export function BrainVersionPanel({
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card px-5 py-5 sm:flex-row sm:items-center sm:gap-6 sm:px-6">
       <div className="min-w-0 flex-1">
-        <p className="font-bold text-nila-pekat">Summary versi brain {brainName}</p>
+        <p className="font-bold text-nila-pekat">{t("Summary versi brain")}{" "}{brainName}</p>
         <p className="text-sm text-muted-foreground" role="status">
           {processing
-            ? "Sedang menyusun dari hasil olahan rekaman ini, tanpa memproses ulang audio. Biasanya satu sampai dua menit."
+            ? t("Sedang menyusun dari hasil olahan rekaman ini, tanpa memproses ulang audio. Biasanya satu sampai dua menit.")
             : hasSummary
               ? shared
-                ? "Versi bersama tim: menekankan topik brain ini, tanpa preferensi pribadi siapa pun."
-                : "Menekankan bagian rekaman yang berkaitan dengan topik brain ini."
+                ? t("Versi bersama tim: menekankan topik brain ini, tanpa preferensi pribadi siapa pun.")
+                : t("Menekankan bagian rekaman yang berkaitan dengan topik brain ini.")
               : canEdit
-                ? "Belum ada. Susun summary rekaman ini dengan penekanan sesuai topik brain ini."
-                : "Belum ada. Editor atau pemilik brain ini bisa menyusunnya."}
+                ? t("Belum ada. Susun summary rekaman ini dengan penekanan sesuai topik brain ini.")
+                : t("Belum ada. Editor atau pemilik brain ini bisa menyusunnya.")}
         </p>
         {job?.status === "failed" && !processing && (
           <p role="alert" className="mt-1 text-sm text-destructive">
-            {job.error ?? "Summary versi brain gagal disusun."}
+            {job.error ?? t("Summary versi brain gagal disusun.")}
           </p>
         )}
         {error && (
@@ -118,7 +121,7 @@ export function BrainVersionPanel({
         disabled={processing}
       >
         {processing ? <Spinner /> : hasSummary ? <RotateCcw className="size-4" aria-hidden="true" /> : <Sparkles className="size-4" aria-hidden="true" />}
-        {processing ? "Menyusun…" : hasSummary ? "Susun ulang" : "Susun versi untuk brain ini"}
+        {processing ? t("Menyusun…") : hasSummary ? t("Susun ulang") : t("Susun versi untuk brain ini")}
       </Button>
       )}
     </div>

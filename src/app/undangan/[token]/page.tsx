@@ -9,8 +9,13 @@ import { safeNextPath } from "@/lib/auth/next-path";
 import { getSessionUser } from "@/lib/auth/server";
 import { ROLE_LABEL, ROLE_NOTE } from "@/lib/brains/labels";
 import { readAsUser } from "@/lib/db/client";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Undangan — Soedirman-Talx" };
+
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("Undangan")} — Soedirman-Talx` };
+}
 
 const inviteRow = z.object({
   brain_id: z.string(),
@@ -26,6 +31,7 @@ const inviteRow = z.object({
  * masuk melihat brain dan peran yang ditawarkan, lalu memilih bergabung.
  */
 export default async function UndanganPage({ params }: { params: Promise<{ token: string }> }) {
+  const t = await getT();
   const { token } = await params;
   const path = safeNextPath(`/undangan/${token}`);
   const user = await getSessionUser();
@@ -45,37 +51,32 @@ export default async function UndanganPage({ params }: { params: Promise<{ token
       <div className="flex w-full max-w-md flex-col gap-6">
         {!invite || !invite.valid ? (
           <>
-            <h1 className="text-3xl font-extrabold tracking-[-0.025em] text-nila-pekat">Undangan tidak berlaku</h1>
+            <h1 className="text-3xl font-extrabold tracking-[-0.025em] text-nila-pekat">{t("Undangan tidak berlaku")}</h1>
             <p className="leading-relaxed text-muted-foreground">
-              Link ini sudah dicabut, kedaluwarsa, atau tidak lengkap. Minta link baru ke pemilik brain.
-            </p>
+              {t("Link ini sudah dicabut, kedaluwarsa, atau tidak lengkap. Minta link baru ke pemilik brain.")}</p>
             <Link href="/beranda" className="w-fit font-semibold text-nila underline-offset-4 hover:underline">
-              Ke beranda
-            </Link>
+              {t("Ke beranda")}</Link>
           </>
         ) : (
           <>
             <div>
-              <p className="text-sm font-semibold text-muted-foreground">Undangan dari {invite.inviter}</p>
+              <p className="text-sm font-semibold text-muted-foreground">{t("Undangan dari {nama}", { nama: invite.inviter })}</p>
               <h1 className="mt-1 text-3xl font-extrabold tracking-[-0.025em] text-nila-pekat">{invite.brain_name}</h1>
             </div>
             <div className="rounded-2xl border border-border bg-card px-5 py-4">
               <p className="font-bold text-nila-pekat">
-                Collective Brain, {invite.member ? "peran lewat link ini" : "peranmu"}: {ROLE_LABEL[invite.role]}
+                {t(invite.member ? "Collective Brain, peran lewat link ini: {peran}" : "Collective Brain, peranmu: {peran}", { peran: t(ROLE_LABEL[invite.role]) })}
               </p>
-              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{ROLE_NOTE[invite.role]}</p>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t(ROLE_NOTE[invite.role])}</p>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                Anggota hanya melihat rekaman yang dimasukkan ke brain ini. Main Brain, Private Brain, dan rekamanmu yang
-                lain tetap hanya untukmu.
-              </p>
+                {t("Anggota hanya melihat rekaman yang dimasukkan ke brain ini. Main Brain, Private Brain, dan rekamanmu yang lain tetap hanya untukmu.")}</p>
             </div>
             {invite.member ? (
               <Link
                 href={`/brain/${invite.brain_id}`}
                 className="inline-flex h-11 w-fit items-center rounded-lg bg-nila-latar px-5 font-semibold text-white hover:bg-nila-pekat"
               >
-                Kamu sudah anggota. Buka brain
-              </Link>
+                {t("Kamu sudah anggota. Buka brain")}</Link>
             ) : (
               <JoinBrainButton token={token} />
             )}

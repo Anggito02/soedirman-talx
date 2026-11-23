@@ -7,10 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { ROLE_LABEL, ROLE_NOTE } from "@/lib/brains/labels";
 import type { BrainInvite, BrainPerson, BrainRole } from "@/lib/brains/queries";
+import { useT } from "@/lib/i18n/client";
+import { INTL_LOCALE, type Translate } from "@/lib/i18n/locales";
+
 
 const ROLES: BrainRole[] = ["owner", "editor", "viewer"];
 
-const dateFormat = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long" });
+/** Tanggal pendek (mis. "30 November") sesuai bahasa antarmuka. */
+function shortDate(iso: string, t: Translate) {
+  return new Intl.DateTimeFormat(INTL_LOCALE[t.locale], { day: "numeric", month: "long" }).format(new Date(iso));
+}
 
 /**
  * Anggota Collective Brain dan tautan undangan (Fase 3 potongan pertama). Pemilik mengubah peran, mengeluarkan
@@ -29,6 +35,7 @@ export function MembersPanel({
   myRole: BrainRole;
   meId: string;
 }) {
+  const t = useT();
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -43,7 +50,7 @@ export function MembersPanel({
     setBusy(null);
     if (!response?.ok) {
       const body = (await response?.json().catch(() => null)) as { error?: string } | null;
-      setError(body?.error ?? failure);
+      setError(t(body?.error ?? failure));
       return null;
     }
     return response;
@@ -73,7 +80,7 @@ export function MembersPanel({
   }
 
   async function changeRole(person: BrainPerson, role: BrainRole) {
-    if (person.userId === meId && role !== "owner" && !window.confirm("Turunkan peranmu sendiri? Kamu tidak bisa menaikkannya lagi tanpa pemilik lain.")) {
+    if (person.userId === meId && role !== "owner" && !window.confirm(t("Turunkan peranmu sendiri? Kamu tidak bisa menaikkannya lagi tanpa pemilik lain."))) {
       router.refresh();
       return;
     }
@@ -115,12 +122,10 @@ export function MembersPanel({
     <section aria-labelledby="anggota-brain" className="flex flex-col gap-4">
       <div>
         <h2 id="anggota-brain" className="text-xl font-bold text-nila-pekat">
-          Anggota <span className="text-base font-semibold text-muted-foreground">({people.length})</span>
+          {t("Anggota")}{" "}<span className="text-base font-semibold text-muted-foreground">({people.length})</span>
         </h2>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          Anggota melihat rekaman yang dimasukkan ke brain ini, beserta summary versi brain ini. Summary pribadi,
-          rekap suara, dan rekaman lain tetap hanya untuk pemiliknya.
-        </p>
+          {t("Anggota melihat rekaman yang dimasukkan ke brain ini, beserta summary versi brain ini. Summary pribadi, rekap suara, dan rekaman lain tetap hanya untuk pemiliknya.")}</p>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-border bg-card">
@@ -132,17 +137,17 @@ export function MembersPanel({
                 <div className="min-w-0">
                   <p className="font-bold text-nila-pekat">
                     {person.name}
-                    {self && <span className="ml-2 text-sm font-semibold text-muted-foreground">(kamu)</span>}
+                    {self && <span className="ml-2 text-sm font-semibold text-muted-foreground">{t("(kamu)")}</span>}
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    {person.creator ? "Pembuat brain. " : ""}
-                    {ROLE_NOTE[person.role]}
+                    {person.creator ? t("Pembuat brain. ") : ""}
+                    {t(ROLE_NOTE[person.role])}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   {owner && !person.creator ? (
                     <label className="flex items-center gap-2 text-sm">
-                      <span className="sr-only">Peran {person.name}</span>
+                      <span className="sr-only">{t("Peran")}{" "}{person.name}</span>
                       <select
                         value={person.role}
                         disabled={busy !== null}
@@ -151,14 +156,14 @@ export function MembersPanel({
                       >
                         {ROLES.map((role) => (
                           <option key={role} value={role}>
-                            {ROLE_LABEL[role]}
+                            {t(ROLE_LABEL[role])}
                           </option>
                         ))}
                       </select>
                     </label>
                   ) : (
                     <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-secondary-foreground">
-                      {ROLE_LABEL[person.role]}
+                      {t(ROLE_LABEL[person.role])}
                     </span>
                   )}
                   {!person.creator && (owner || self) && (
@@ -167,7 +172,7 @@ export function MembersPanel({
                       className="h-9 gap-1.5 px-2.5 text-muted-foreground hover:text-destructive"
                       onClick={() => void remove(person)}
                       disabled={busy !== null}
-                      aria-label={self ? "Keluar dari brain ini" : `Keluarkan ${person.name}`}
+                      aria-label={self ? t("Keluar dari brain ini") : t("Keluarkan {v0}", { v0: person.name })}
                     >
                       {busy === `remove-${person.userId}` ? (
                         <Spinner />
@@ -176,7 +181,7 @@ export function MembersPanel({
                       ) : (
                         <X className="size-4" aria-hidden="true" />
                       )}
-                      <span className="text-sm">{self ? "Keluar" : "Keluarkan"}</span>
+                      <span className="text-sm">{self ? t("Keluar") : t("Keluarkan")}</span>
                     </Button>
                   )}
                 </div>
@@ -188,43 +193,40 @@ export function MembersPanel({
         {owner && (
           <div className="flex flex-col gap-4 border-t border-border bg-background/60 px-5 py-5 sm:px-6">
             <div>
-              <p className="font-bold text-nila-pekat">Undang anggota</p>
+              <p className="font-bold text-nila-pekat">{t("Undang anggota")}</p>
               <p className="text-sm text-muted-foreground">
-                Buat link, lalu kirim lewat pesan. Siapa pun yang membuka link dan masuk akan bergabung dengan peran
-                yang dipilih. Berlaku 7 hari.
-              </p>
+                {t("Buat link, lalu kirim lewat pesan. Siapa pun yang membuka link dan masuk akan bergabung dengan peran yang dipilih. Berlaku 7 hari.")}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               {(["editor", "viewer"] as const).map((role) => (
                 <Button key={role} variant="outline" className="h-10 gap-2 bg-card px-4" onClick={() => void invite(role)} disabled={busy !== null}>
                   {busy === `invite-${role}` ? <Spinner /> : <Link2 className="size-4" aria-hidden="true" />}
-                  Link untuk {ROLE_LABEL[role].toLowerCase()}
+                  {t("Link untuk {peran}", { peran: t(ROLE_LABEL[role]).toLowerCase() })}
                 </Button>
               ))}
             </div>
             {created && (
               <div className="flex flex-col gap-2 rounded-xl border border-nila/30 bg-card p-3">
                 <p className="text-sm font-semibold text-nila-pekat">
-                  Link untuk {ROLE_LABEL[created.role].toLowerCase()}. Copy sekarang; link ini hanya ditampilkan sekali.
-                </p>
+                  {t("Link untuk {peran}. Copy sekarang; link ini hanya ditampilkan sekali.", { peran: t(ROLE_LABEL[created.role]).toLowerCase() })}</p>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <input
                     readOnly
                     value={created.url}
                     onFocus={(event) => event.currentTarget.select()}
-                    aria-label="Link undangan"
+                    aria-label={t("Link undangan")}
                     className="h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 font-mono text-sm"
                   />
                   <Button className="h-10 gap-2 px-4" onClick={() => void copy()}>
                     {copied === "yes" ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-                    {copied === "yes" ? "Sudah di-copy" : "Copy"}
+                    {copied === "yes" ? t("Sudah di-copy") : t("Copy")}
                   </Button>
                 </div>
                 <p role="status" className="text-sm text-muted-foreground">
                   {copied === "yes"
-                    ? "Link sudah di-copy."
+                    ? t("Link sudah di-copy.")
                     : copied === "failed"
-                      ? "Tidak bisa copy otomatis. Pilih link di atas lalu copy manual."
+                      ? t("Tidak bisa copy otomatis. Pilih link di atas lalu copy manual.")
                       : ""}
                 </p>
               </div>
@@ -234,16 +236,16 @@ export function MembersPanel({
                 {invites.map((item) => (
                   <li key={item.id} className="flex items-center justify-between gap-3 text-sm">
                     <span className="text-muted-foreground">
-                      Link untuk {ROLE_LABEL[item.role].toLowerCase()}, berlaku sampai {dateFormat.format(new Date(item.expiresAt))}
+                      {t("Link untuk {peran}, berlaku sampai {tanggal}", { peran: t(ROLE_LABEL[item.role]).toLowerCase(), tanggal: shortDate(item.expiresAt, t) })}
                     </span>
                     <Button
                       variant="ghost"
                       className="h-8 px-2.5 text-sm text-muted-foreground hover:text-destructive"
                       onClick={() => void revoke(item)}
                       disabled={busy !== null}
-                      aria-label={`Cabut link untuk ${ROLE_LABEL[item.role].toLowerCase()}, berlaku sampai ${dateFormat.format(new Date(item.expiresAt))}`}
+                      aria-label={t("Cabut link untuk {v0}, berlaku sampai {v1}", { v0: t(ROLE_LABEL[item.role]).toLowerCase(), v1: shortDate(item.expiresAt, t) })}
                     >
-                      {busy === `revoke-${item.id}` ? <Spinner /> : "Cabut"}
+                      {busy === `revoke-${item.id}` ? <Spinner /> : t("Cabut")}
                     </Button>
                   </li>
                 ))}

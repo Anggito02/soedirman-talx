@@ -1,4 +1,4 @@
-import { speakerLabel } from "@/lib/pipeline/parts";
+import { ID_T, type Translate } from "@/lib/i18n/locales";
 import type { SummaryLayers } from "@/lib/pipeline/schemas";
 
 /** Tampilan pembicara (docs/PLAN.md bagian 19). Fungsi murni, dipakai di server dan browser. */
@@ -15,7 +15,8 @@ export function namesOf(speakers: Array<{ speaker: number; name: string | null }
 }
 
 /** Nama yang diberikan pengguna, atau label bawaan "Pembicara N". */
-export const speakerName = (names: SpeakerNames, speaker: number) => names.get(speaker) ?? speakerLabel(speaker);
+export const speakerName = (names: SpeakerNames, speaker: number, t: Translate = ID_T) =>
+  names.get(speaker) ?? t("Pembicara {n}", { n: speaker + 1 });
 
 /**
  * Mengganti label bawaan ("Pembicara 2") di teks buatan AI dengan nama yang sudah diberikan pengguna.

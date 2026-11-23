@@ -19,10 +19,16 @@ import { isUuid } from "@/lib/recordings/server";
 import { brainMeta, canEdit } from "@/lib/brains/labels";
 import { MembersPanel } from "@/components/brains/members-panel";
 import { BrainSearch } from "@/components/brains/brain-search";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Brain — Soedirman-Talx" };
+
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("Brain")} — Soedirman-Talx` };
+}
 
 export default async function BrainPage({ params }: { params: Promise<{ id: string }> }) {
+  const t = await getT();
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const { user, databaseUrl } = await requirePageUser();
@@ -45,13 +51,13 @@ export default async function BrainPage({ params }: { params: Promise<{ id: stri
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-5 py-10 sm:px-8 lg:py-12">
       <header className="flex flex-col gap-4">
         <Link href="/beranda" className="inline-flex w-fit text-sm font-semibold text-muted-foreground hover:text-nila-pekat">
-          <LinkPending>Beranda</LinkPending>
+          <LinkPending>{t("Beranda")}</LinkPending>
         </Link>
         <div>
           <h1 className="text-3xl font-extrabold tracking-[-0.025em] text-nila-pekat sm:text-4xl">{brain.name}</h1>
           <p className="mt-2 text-muted-foreground">
-            {brainMeta(brain)}
-            {brain.topic ? `. Topik: ${brain.topic}` : ""}
+            {brainMeta(brain, t)}
+            {brain.topic ? t(". Topik: {v0}", { v0: brain.topic }) : ""}
           </p>
           {brain.description && <p className="mt-2 max-w-2xl leading-relaxed text-foreground/85">{brain.description}</p>}
         </div>
@@ -86,13 +92,12 @@ export default async function BrainPage({ params }: { params: Promise<{ id: stri
 
       <section aria-labelledby="isi-brain" className="flex flex-col gap-4">
         <h2 id="isi-brain" className="text-xl font-bold text-nila-pekat">
-          Rekaman di brain ini
-        </h2>
+          {t("Rekaman di brain ini")}</h2>
         {brain.recordings.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-input bg-card px-6 py-8 text-muted-foreground">
             {collective && !canEdit(brain.role)
-              ? "Belum ada rekaman. Editor dan pemilik brain ini bisa memasukkan rekaman mereka."
-              : "Belum ada rekaman. Buka sebuah rekaman, lalu centang brain ini di bagian Brain."}
+              ? t("Belum ada rekaman. Editor dan pemilik brain ini bisa memasukkan rekaman mereka.")
+              : t("Belum ada rekaman. Buka sebuah rekaman, lalu centang brain ini di bagian Brain.")}
           </p>
         ) : (
           <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
@@ -107,8 +112,8 @@ export default async function BrainPage({ params }: { params: Promise<{ id: stri
                       <LinkPending>{rec.title}</LinkPending>
                     </span>
                     <span className="mt-0.5 block text-sm text-muted-foreground">
-                      {SESSION_LABEL[rec.sessionType]}, {formatDate(rec.recordedAt)}, {formatDuration(rec.durationMs)}
-                      {collective && (rec.mine ? ", rekamanmu" : rec.addedBy ? `, dari ${rec.addedBy}` : "")}
+                      {t(SESSION_LABEL[rec.sessionType])}, {formatDate(rec.recordedAt, t)}, {formatDuration(rec.durationMs, t)}
+                      {collective && (rec.mine ? t(", rekamanmu") : rec.addedBy ? t(", dari {v0}", { v0: rec.addedBy }) : "")}
                     </span>
                   </span>
                   <StatusBadge status={rec.status} className="self-start sm:self-auto" />

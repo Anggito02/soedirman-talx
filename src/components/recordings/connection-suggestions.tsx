@@ -6,12 +6,15 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { Suggestion } from "@/lib/connections/store";
+import { useT } from "@/lib/i18n/client";
+
 
 /**
  * Saran koneksi untuk pemilik rekaman (docs/PLAN.md bagian 11): "Rekaman ini membahas X yang juga ada di brain Y.
  * Hubungkan?" Menerima memasukkan rekaman ke brain itu; menolak disimpan supaya tidak disarankan lagi.
  */
 export function ConnectionSuggestions({ recordingId, initial }: { recordingId: string; initial: Suggestion[] }) {
+  const t = useT();
   const router = useRouter();
   const [items, setItems] = useState(initial);
   const [searching, setSearching] = useState(false);
@@ -27,11 +30,11 @@ export function ConnectionSuggestions({ recordingId, initial }: { recordingId: s
     const body = (await response?.json().catch(() => null)) as { suggestions?: Suggestion[]; error?: string } | null;
     setSearching(false);
     if (!response?.ok || !body?.suggestions) {
-      setError(body?.error ?? "Saran koneksi gagal dicari. Coba lagi.");
+      setError(t(body?.error ?? "Saran koneksi gagal dicari. Coba lagi."));
       return;
     }
     setItems(body.suggestions);
-    setNote(body.suggestions.length === 0 ? "Belum ada brain lain yang membahas hal yang sama." : null);
+    setNote(body.suggestions.length === 0 ? t("Belum ada brain lain yang membahas hal yang sama.") : null);
   }
 
   async function decide(item: Suggestion, status: "accepted" | "rejected") {
@@ -45,11 +48,11 @@ export function ConnectionSuggestions({ recordingId, initial }: { recordingId: s
     setDeciding(null);
     if (!response?.ok) {
       const body = (await response?.json().catch(() => null)) as { error?: string } | null;
-      setError(body?.error ?? "Saran gagal diputuskan. Coba lagi.");
+      setError(t(body?.error ?? "Saran gagal diputuskan. Coba lagi."));
       return;
     }
     setItems((current) => current.filter((i) => i.id !== item.id));
-    setNote(status === "accepted" ? `Rekaman dimasukkan ke brain ${item.brainName}.` : "Saran disembunyikan dan tidak akan muncul lagi.");
+    setNote(status === "accepted" ? t("Rekaman dimasukkan ke brain {v0}.", { v0: item.brainName }) : t("Saran disembunyikan dan tidak akan muncul lagi."));
     if (status === "accepted") router.refresh();
   }
 
@@ -58,15 +61,13 @@ export function ConnectionSuggestions({ recordingId, initial }: { recordingId: s
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="saran-koneksi" className="text-xl font-bold text-nila-pekat">
-            Saran koneksi
-          </h2>
+            {t("Saran koneksi")}</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Brain lain milikmu atau timmu yang membahas hal yang sama. Hanya kamu yang melihat saran ini.
-          </p>
+            {t("Brain lain milikmu atau timmu yang membahas hal yang sama. Hanya kamu yang melihat saran ini.")}</p>
         </div>
         <Button variant="outline" className="h-10 gap-2 bg-card px-4" onClick={() => void search()} disabled={searching || deciding !== null}>
           {searching ? <Spinner /> : <Search className="size-4" aria-hidden="true" />}
-          {searching ? "Mencari…" : "Cari saran koneksi"}
+          {searching ? t("Mencari…") : t("Cari saran koneksi")}
         </Button>
       </div>
 
@@ -75,16 +76,14 @@ export function ConnectionSuggestions({ recordingId, initial }: { recordingId: s
           {items.map((item) => (
             <li key={item.id} className="flex flex-col gap-3 rounded-xl border border-border bg-card px-5 py-4">
               <p className="leading-relaxed text-nila-pekat">
-                Rekaman ini membahas <span className="font-bold">{item.topic}</span> yang juga ada di brain{" "}
+                {t("Rekaman ini membahas")}{" "}<span className="font-bold">{item.topic}</span> {t("yang juga ada di brain")}{" "}
                 <span className="font-bold">{item.brainName}</span>
-                {item.brainType === "collective" ? " (bersama tim)" : ""}. Hubungkan?
-              </p>
+                {item.brainType === "collective" ? t(" (bersama tim)") : ""}{t(". Hubungkan?")}</p>
               <p className="text-sm leading-relaxed text-muted-foreground">{item.reason}</p>
               <div className="flex flex-wrap gap-2">
                 <Button className="h-9 gap-1.5 px-3.5" onClick={() => void decide(item, "accepted")} disabled={deciding !== null || searching}>
                   {deciding === item.id ? <Spinner /> : <Check className="size-4" aria-hidden="true" />}
-                  Hubungkan
-                </Button>
+                  {t("Hubungkan")}</Button>
                 <Button
                   variant="ghost"
                   className="h-9 gap-1.5 px-3 text-muted-foreground"
@@ -92,8 +91,7 @@ export function ConnectionSuggestions({ recordingId, initial }: { recordingId: s
                   disabled={deciding !== null || searching}
                 >
                   <X className="size-4" aria-hidden="true" />
-                  Tolak
-                </Button>
+                  {t("Tolak")}</Button>
               </div>
             </li>
           ))}
@@ -101,7 +99,7 @@ export function ConnectionSuggestions({ recordingId, initial }: { recordingId: s
       )}
 
       <p role="status" className="text-sm text-muted-foreground">
-        {note ?? (items.length === 0 && !searching ? "Saran muncul otomatis setelah rekaman selesai diproses." : "")}
+        {note ?? (items.length === 0 && !searching ? t("Saran muncul otomatis setelah rekaman selesai diproses.") : "")}
       </p>
       {error && (
         <p role="alert" className="text-sm text-destructive">

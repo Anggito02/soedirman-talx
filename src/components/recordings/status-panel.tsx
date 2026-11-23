@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { RecordingStatus } from "@/lib/recordings/queries";
+import { useT } from "@/lib/i18n/client";
+
 
 const WORKING: RecordingStatus[] = ["queued", "transcribing", "summarizing"];
 
@@ -23,6 +25,7 @@ export function StatusPanel({
   progress: string | null;
   error: string | null;
 }) {
+  const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -64,7 +67,7 @@ export function StatusPanel({
       });
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(body?.error ?? "Permintaan gagal.");
+        throw new Error(t(body?.error ?? "Permintaan gagal."));
       }
       router.refresh();
     } catch (cause) {
@@ -85,38 +88,33 @@ export function StatusPanel({
         <div className="flex items-center gap-4">
           <Spinner className="size-6 text-nila" />
           <div>
-            <p className="font-bold text-nila-pekat">{progress ?? "Sedang diproses"}</p>
+            <p className="font-bold text-nila-pekat">{progress ?? t("Sedang diproses")}</p>
             <p className="text-sm text-muted-foreground">
-              Biasanya beberapa menit untuk rekaman satu jam. Halaman ini diperbarui sendiri; boleh ditinggal.
-            </p>
+              {t("Biasanya beberapa menit untuk rekaman satu jam. Halaman ini diperbarui sendiri; boleh ditinggal.")}</p>
           </div>
         </div>
       )}
       {status === "failed" && (
         <>
           <div>
-            <p className="font-bold text-destructive">{error ?? "Pemrosesan gagal."}</p>
-            <p className="text-sm text-muted-foreground">Tahap yang sudah selesai disimpan, jadi mengulang tidak memulai dari nol.</p>
+            <p className="font-bold text-destructive">{error ?? t("Pemrosesan gagal.")}</p>
+            <p className="text-sm text-muted-foreground">{t("Tahap yang sudah selesai disimpan, jadi mengulang tidak memulai dari nol.")}</p>
           </div>
           <Button className="h-11 shrink-0 gap-2 px-5" onClick={() => act("retry")} disabled={busy}>
             {busy && <Spinner />}
-            Proses ulang
-          </Button>
+            {t("Proses ulang")}</Button>
         </>
       )}
       {status === "uploading" && (
         <>
           <div>
-            <p className="font-bold text-nila-pekat">Upload belum ditandai selesai</p>
+            <p className="font-bold text-nila-pekat">{t("Upload belum ditandai selesai")}</p>
             <p className="text-sm text-muted-foreground">
-              Bila semua bagian rekaman sudah ter-upload, proses sekarang. Bila belum, buka halaman Rekam di perangkat yang
-              dipakai merekam untuk mengupload sisanya.
-            </p>
+              {t("Bila semua bagian rekaman sudah ter-upload, proses sekarang. Bila belum, buka halaman Rekam di perangkat yang dipakai merekam untuk mengupload sisanya.")}</p>
           </div>
           <Button className="h-11 shrink-0 gap-2 px-5" onClick={() => act("finish")} disabled={busy}>
             {busy && <Spinner />}
-            Proses sekarang
-          </Button>
+            {t("Proses sekarang")}</Button>
         </>
       )}
       {actionError && (

@@ -1,18 +1,22 @@
 import { Recorder } from "@/components/recordings/recorder";
 import { requirePageUser } from "@/lib/auth/page";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Rekam — Soedirman-Talx" };
+
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("Rekam")} — Soedirman-Talx` };
+}
 
 export default async function RekamPage() {
+  const t = await getT();
   await requirePageUser();
   return (
     <>
       <main className="mx-auto w-full max-w-3xl px-5 py-10 sm:px-8 lg:py-14">
-        <h1 className="text-3xl font-extrabold tracking-[-0.025em] text-nila-pekat">Rekam sesi</h1>
+        <h1 className="text-3xl font-extrabold tracking-[-0.025em] text-nila-pekat">{t("Rekam sesi")}</h1>
         <p className="mt-2 max-w-xl text-muted-foreground">
-          Rekaman disimpan per 5 menit dan langsung di-upload, jadi sesi panjang tetap aman walau koneksi sempat putus.
-          Di iPhone, layar harus tetap menyala selama merekam.
-        </p>
+          {t("Rekaman disimpan per 5 menit dan langsung di-upload, jadi sesi panjang tetap aman walau koneksi sempat putus. Di iPhone, layar harus tetap menyala selama merekam.")}</p>
         <div className="mt-8">
           <Recorder />
         </div>

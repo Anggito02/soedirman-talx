@@ -1,3 +1,4 @@
+import { ID_T, type Translate } from "@/lib/i18n/locales";
 import type { BrainItem, BrainRole } from "./queries";
 
 /** Teks tampilan untuk jenis brain dan peran anggota (bahasa antarmuka: Indonesia). */
@@ -21,10 +22,16 @@ export const ROLE_NOTE: Record<BrainRole, string> = {
 };
 
 /** "Main Brain, 5 rekaman, dilihat oleh: hanya kamu" atau "Collective Brain, 3 rekaman, 4 orang, peranmu: Editor". */
-export function brainMeta(brain: Pick<BrainItem, "type" | "recordingCount" | "memberCount" | "role">): string {
-  const base = `${TYPE_LABEL[brain.type]}, ${brain.recordingCount} rekaman`;
-  if (brain.type !== "collective") return `${base}, dilihat oleh: hanya kamu`;
-  return `${base}, ${brain.memberCount} orang, peranmu: ${ROLE_LABEL[brain.role]}`;
+export function brainMeta(brain: Pick<BrainItem, "type" | "recordingCount" | "memberCount" | "role">, t: Translate = ID_T): string {
+  if (brain.type !== "collective") {
+    return t("{jenis}, {n} rekaman, dilihat oleh: hanya kamu", { jenis: TYPE_LABEL[brain.type], n: brain.recordingCount });
+  }
+  return t("{jenis}, {n} rekaman, {orang} orang, peranmu: {peran}", {
+    jenis: TYPE_LABEL[brain.type],
+    n: brain.recordingCount,
+    orang: brain.memberCount,
+    peran: t(ROLE_LABEL[brain.role]),
+  });
 }
 
 export const canEdit = (role: BrainRole) => role === "owner" || role === "editor";

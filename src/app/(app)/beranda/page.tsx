@@ -9,10 +9,16 @@ import { requirePageUser } from "@/lib/auth/page";
 import { listBrains } from "@/lib/brains/queries";
 import { formatDate, formatDuration } from "@/lib/recordings/format";
 import { listRecordings, SESSION_LABEL } from "@/lib/recordings/queries";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Beranda — Soedirman-Talx" };
+
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("Beranda")} — Soedirman-Talx` };
+}
 
 export default async function BerandaPage() {
+  const t = await getT();
   const { user, databaseUrl } = await requirePageUser();
   const [account, recordings, brainList] = await Promise.all([
     getAccount(databaseUrl, user),
@@ -26,26 +32,24 @@ export default async function BerandaPage() {
       <main className="mx-auto w-full max-w-5xl px-5 py-10 sm:px-8 lg:py-14">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-extrabold tracking-[-0.025em] text-nila-pekat sm:text-4xl">Halo, {firstName}</h1>
+            <h1 className="text-3xl font-extrabold tracking-[-0.025em] text-nila-pekat sm:text-4xl">{t("Halo, {nama}", { nama: firstName })}</h1>
             <p className="mt-2 text-muted-foreground sm:hidden">{user.email}</p>
           </div>
           <div className="flex gap-2">
             <Button className="h-11 gap-2 px-5" render={<Link href="/rekam" />}>
               <LinkPending>
                 <span aria-hidden="true" className="size-2.5 rounded-full bg-kunyit" />
-                Rekam
-              </LinkPending>
+                {t("Rekam")}</LinkPending>
             </Button>
             <Button variant="outline" className="h-11 bg-card px-5" render={<Link href="/unggah" />}>
-              <LinkPending>Upload file</LinkPending>
+              <LinkPending>{t("Upload file")}</LinkPending>
             </Button>
           </div>
         </div>
 
         <section aria-labelledby="rekaman" className="mt-8">
           <h2 id="rekaman" className="sr-only">
-            Rekaman
-          </h2>
+            {t("Rekaman")}</h2>
           {recordings.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-input bg-card px-6 py-10 sm:px-10">
               <div className="flex h-10 items-center gap-1" aria-hidden="true">
@@ -53,11 +57,9 @@ export default async function BerandaPage() {
                   <span key={i} style={{ height: `${h}%` }} className={i === 4 ? "w-1.5 rounded-full bg-kunyit" : "w-1.5 rounded-full bg-input"} />
                 ))}
               </div>
-              <p className="mt-5 text-xl font-bold text-nila-pekat">Belum ada rekaman</p>
+              <p className="mt-5 text-xl font-bold text-nila-pekat">{t("Belum ada rekaman")}</p>
               <p className="mt-2 max-w-xl leading-relaxed text-muted-foreground">
-                Rekam sesi langsung dari perangkat ini, atau upload file rekaman yang sudah ada. Beberapa menit setelah
-                selesai, transkrip, ringkasan, dan peta pengetahuannya muncul di sini.
-              </p>
+                {t("Rekam sesi langsung dari perangkat ini, atau upload file rekaman yang sudah ada. Beberapa menit setelah selesai, transkrip, ringkasan, dan peta pengetahuannya muncul di sini.")}</p>
             </div>
           ) : (
             <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
@@ -72,7 +74,7 @@ export default async function BerandaPage() {
                         <LinkPending>{rec.title}</LinkPending>
                       </span>
                       <span className="mt-0.5 block text-sm text-muted-foreground">
-                        {SESSION_LABEL[rec.sessionType]}, {formatDate(rec.recordedAt)}, {formatDuration(rec.durationMs)}
+                        {t(SESSION_LABEL[rec.sessionType])}, {formatDate(rec.recordedAt, t)}, {formatDuration(rec.durationMs, t)}
                       </span>
                     </span>
                     <StatusBadge status={rec.status} className="self-start sm:self-auto" />
@@ -85,8 +87,7 @@ export default async function BerandaPage() {
 
         <section aria-labelledby="brain" className="mt-12">
           <h2 id="brain" className="text-xl font-bold text-nila-pekat">
-            Brain kamu
-          </h2>
+            {t("Brain kamu")}</h2>
           <ul className="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
             {brainList.map((brain) => (
               <li key={brain.id}>
@@ -98,14 +99,14 @@ export default async function BerandaPage() {
                     <span className="flex items-center gap-2 font-bold text-nila-pekat">
                       <LinkPending>{brain.name}</LinkPending>
                     </span>
-                    <span className="mt-0.5 block text-sm text-muted-foreground">{brainMeta(brain)}</span>
+                    <span className="mt-0.5 block text-sm text-muted-foreground">{brainMeta(brain, t)}</span>
                   </span>
                   <span className="leading-relaxed text-foreground/85">
                     {brain.type === "main"
-                      ? "Semua rekamanmu masuk ke sini."
+                      ? t("Semua rekamanmu masuk ke sini.")
                       : brain.topic ||
                         brain.description ||
-                        (brain.type === "collective" ? "Brain bersama tim." : "Brain per topik.")}
+                        (brain.type === "collective" ? t("Brain bersama tim.") : t("Brain per topik."))}
                   </span>
                 </Link>
               </li>

@@ -4,9 +4,12 @@ import { ConceptMap } from "@/components/recordings/concept-map";
 import { FollowUpHeading } from "@/components/recordings/follow-up-heading";
 import type { BrainGraph } from "@/lib/concepts/queries";
 import type { BrainSummary } from "@/lib/pipeline/schemas";
+import { getT } from "@/lib/i18n/server";
+
 
 /** Chip rekaman sumber sebuah butir; nomor rujukan (mulai 1) mengikuti urutan `recordings`. */
-function Sources({ refs, recordings }: { refs: number[]; recordings: Array<{ id: string; title: string }> }) {
+async function Sources({ refs, recordings }: { refs: number[]; recordings: Array<{ id: string; title: string }> }) {
+  const t = await getT();
   return (
     <span className="inline-flex shrink-0 flex-wrap gap-1.5">
       {refs.map((n) => {
@@ -18,7 +21,7 @@ function Sources({ refs, recordings }: { refs: number[]; recordings: Array<{ id:
             title={rec.title}
             className="rounded-md bg-accent px-1.5 py-0.5 text-xs font-bold text-accent-foreground hover:bg-kunyit hover:text-kunyit-foreground"
           >
-            Rekaman {n}
+            {t("Rekaman")}{" "}{n}
           </Link>
         ) : null;
       })}
@@ -38,7 +41,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 }
 
 /** Summary gabungan sebuah brain: inti, tema, poin kunci, peta, dan tindak lanjut, dengan rujukan ke rekamannya. */
-export function BrainSummaryView({
+export async function BrainSummaryView({
   layers,
   recordings,
   graph,
@@ -48,19 +51,19 @@ export function BrainSummaryView({
   /** Peta dari konsep gabungan (tahap 5); bila belum ada, peta buatan AI dipakai. */
   graph?: BrainGraph | null;
 }) {
+  const t = await getT();
   const peta = graph?.peta ?? layers.peta;
   const kinds = (["keputusan", "tugas", "pertanyaan"] as const).filter((k) => layers.tindakLanjut.some((t) => t.jenis === k));
   return (
     <div className="flex flex-col gap-10">
       <section aria-labelledby="inti-brain" className="rounded-2xl bg-nila-latar px-6 py-6 text-white sm:px-8 sm:py-7">
         <h2 id="inti-brain" className="text-sm font-bold text-kunyit">
-          Inti
-        </h2>
+          {t("Inti")}</h2>
         <p className="mt-2 max-w-3xl text-lg leading-relaxed sm:text-xl">{layers.inti}</p>
       </section>
 
       {layers.tema.length > 0 && (
-        <Section id="tema-brain" title="Tema">
+        <Section id="tema-brain" title={t("Tema")}>
           <ul className="grid gap-3 md:grid-cols-2">
             {layers.tema.map((t, i) => (
               <li key={i} className="flex flex-col gap-2 rounded-xl border border-border bg-card px-5 py-4">
@@ -74,7 +77,7 @@ export function BrainSummaryView({
       )}
 
       {layers.poinKunci.length > 0 && (
-        <Section id="poin-brain" title="Poin kunci">
+        <Section id="poin-brain" title={t("Poin kunci")}>
           <ul className="flex flex-col gap-3">
             {layers.poinKunci.map((p, i) => (
               <li key={i} className="flex flex-col gap-1.5 sm:flex-row sm:gap-3">
@@ -87,12 +90,11 @@ export function BrainSummaryView({
       )}
 
       {peta.konsep.length > 0 && (
-        <Section id="peta-brain" title="Peta pengetahuan">
+        <Section id="peta-brain" title={t("Peta pengetahuan")}>
           {graph && (
             <p className="-mt-2 text-sm text-muted-foreground">
-              Konsep yang sama dari rekaman berbeda sudah disatukan.
-              {graph.totalConcepts > graph.peta.konsep.length &&
-                ` Menampilkan ${graph.peta.konsep.length} dari ${graph.totalConcepts} konsep yang paling sering disebut.`}
+              {t("Konsep yang sama dari rekaman berbeda sudah disatukan.")}{graph.totalConcepts > graph.peta.konsep.length &&
+                t(" Menampilkan {v0} dari {v1} konsep yang paling sering disebut.", { v0: graph.peta.konsep.length, v1: graph.totalConcepts })}
             </p>
           )}
           <ConceptMap peta={peta} />
@@ -100,7 +102,7 @@ export function BrainSummaryView({
       )}
 
       {kinds.length > 0 && (
-        <Section id="tindak-brain" title="Tindak lanjut">
+        <Section id="tindak-brain" title={t("Tindak lanjut")}>
           <div className="flex flex-col gap-4">
             {kinds.map((kind) => {
               const items = layers.tindakLanjut.filter((t) => t.jenis === kind);

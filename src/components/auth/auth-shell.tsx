@@ -1,6 +1,9 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
+import { LanguageToggle } from "@/components/app/language-switch";
 import { Logo } from "@/components/brand/logo";
+import { getT } from "@/lib/i18n/server";
+
 
 const BARS = 40;
 
@@ -10,11 +13,12 @@ function barHeight(i: number): number {
 }
 
 /** Kerangka halaman masuk dan daftar: panel nila di kiri (layar lebar), formulir di kanan. */
-export function AuthShell({ children }: { children: ReactNode }) {
+export async function AuthShell({ children }: { children: ReactNode }) {
+  const t = await getT();
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <aside className="relative hidden flex-col justify-between overflow-hidden bg-nila-latar p-10 text-white lg:flex xl:p-14">
-        <Link href="/" aria-label="Soedirman-Talx, halaman depan" className="w-fit">
+        <Link href="/" aria-label={t("Soedirman-Talx, halaman depan")} className="w-fit">
           <Logo inverted />
         </Link>
         <div>
@@ -28,15 +32,18 @@ export function AuthShell({ children }: { children: ReactNode }) {
             ))}
           </div>
           <p className="mt-10 max-w-md text-[2rem] leading-[1.15] font-extrabold tracking-[-0.03em]">
-            Setiap poin ringkasan menunjuk ke menit rekamannya.
-          </p>
+            {t("Setiap poin ringkasan menunjuk ke menit rekamannya.")}</p>
           <p className="mt-4 max-w-sm leading-relaxed text-white/70">
-            Kamu selalu bisa kembali mendengar sumbernya, jadi tidak perlu menebak apa yang sebenarnya dikatakan.
-          </p>
+            {t("Kamu selalu bisa kembali mendengar sumbernya, jadi tidak perlu menebak apa yang sebenarnya dikatakan.")}</p>
         </div>
-        <p className="text-sm text-white/55">Dibangun untuk tim internal.</p>
+        <p className="text-sm text-white/55">{t("Dibangun untuk tim internal.")}</p>
       </aside>
-      <main className="flex items-start justify-center px-5 py-8 sm:px-8 lg:items-center lg:py-12">{children}</main>
+      <main className="relative flex items-start justify-center px-5 py-8 sm:px-8 lg:items-center lg:py-12">
+        <div className="absolute top-4 right-4">
+          <LanguageToggle signedIn={false} />
+        </div>
+        {children}
+      </main>
     </div>
   );
 }

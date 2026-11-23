@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { DETAIL_LABEL, DETAIL_LEVELS, type DetailLevel, type SummaryPrefs } from "@/lib/prefs/schemas";
+import { useT } from "@/lib/i18n/client";
+
 
 const FOKUS_MAX = 300;
 const DIKUASAI_MAX = 600;
@@ -29,6 +31,7 @@ function Counter({ id, value, max }: { id: string; value: number; max: number })
 
 /** Preferensi summary di Main Brain: seberapa rinci dan apa yang diutamakan. Berlaku untuk summary yang disusun sesudahnya. */
 export function SummaryPrefsPanel({ brainId, prefs }: { brainId: string; prefs: SummaryPrefs }) {
+  const t = useT();
   const [saved, setSaved] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +56,7 @@ export function SummaryPrefsPanel({ brainId, prefs }: { brainId: string; prefs: 
     setPending(false);
     if (!response?.ok) {
       const body = (await response?.json().catch(() => null)) as { error?: string } | null;
-      setError(body?.error ?? "Preferensi tidak bisa disimpan. Coba lagi.");
+      setError(t(body?.error ?? "Preferensi tidak bisa disimpan. Coba lagi."));
       return;
     }
     setSaved(true);
@@ -63,12 +66,9 @@ export function SummaryPrefsPanel({ brainId, prefs }: { brainId: string; prefs: 
     <section aria-labelledby="preferensi-summary" className="flex flex-col gap-4">
       <div>
         <h2 id="preferensi-summary" className="text-xl font-bold text-nila-pekat">
-          Preferensi summary
-        </h2>
+          {t("Preferensi summary")}</h2>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          Berlaku untuk rekaman yang diproses dan summary brain yang disusun sesudah ini. Summary yang sudah ada tidak
-          berubah.
-        </p>
+          {t("Berlaku untuk rekaman yang diproses dan summary brain yang disusun sesudah ini. Summary yang sudah ada tidak berubah.")}</p>
       </div>
       <form
         onSubmit={save}
@@ -77,7 +77,7 @@ export function SummaryPrefsPanel({ brainId, prefs }: { brainId: string; prefs: 
       >
         <fieldset className="flex flex-col gap-3 px-5 pt-5 pb-6 sm:px-6">
           <legend className="contents">
-            <span className="font-bold text-nila-pekat">Tingkat detail</span>
+            <span className="font-bold text-nila-pekat">{t("Tingkat detail")}</span>
           </legend>
           <div className="grid gap-2.5 sm:grid-cols-3">
             {DETAIL_LEVELS.map((level: DetailLevel) => {
@@ -104,8 +104,7 @@ export function SummaryPrefsPanel({ brainId, prefs }: { brainId: string; prefs: 
         <div className="grid gap-5 border-t border-border px-5 py-6 sm:px-6 md:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="prefs-fokus" className="font-bold text-nila-pekat">
-              Yang ingin diutamakan
-            </Label>
+              {t("Yang ingin diutamakan")}</Label>
             <textarea
               id="prefs-fokus"
               name="fokus"
@@ -114,18 +113,17 @@ export function SummaryPrefsPanel({ brainId, prefs }: { brainId: string; prefs: 
               maxLength={FOKUS_MAX}
               aria-describedby="prefs-fokus-hint prefs-fokus-count"
               onInput={(event) => setFokusLength(event.currentTarget.value.length)}
-              placeholder="Contoh: keputusan dan angka anggaran"
+              placeholder={t("Contoh: keputusan dan angka anggaran")}
               className={textareaClass}
             />
             <div className="flex items-start justify-between gap-3 text-xs text-muted-foreground">
-              <p id="prefs-fokus-hint">Bagian yang dibahas lebih dulu dan lebih rinci. Boleh kosong.</p>
+              <p id="prefs-fokus-hint">{t("Bagian yang dibahas lebih dulu dan lebih rinci. Boleh kosong.")}</p>
               <Counter id="prefs-fokus-count" value={fokusLength} max={FOKUS_MAX} />
             </div>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="prefs-dikuasai" className="font-bold text-nila-pekat">
-              Yang sudah saya kuasai
-            </Label>
+              {t("Yang sudah saya kuasai")}</Label>
             <textarea
               id="prefs-dikuasai"
               name="dikuasai"
@@ -134,11 +132,11 @@ export function SummaryPrefsPanel({ brainId, prefs }: { brainId: string; prefs: 
               maxLength={DIKUASAI_MAX}
               aria-describedby="prefs-dikuasai-hint prefs-dikuasai-count"
               onInput={(event) => setDikuasaiLength(event.currentTarget.value.length)}
-              placeholder="Contoh: dasar machine learning, istilah anggaran desa, bahasa Jawa ngoko"
+              placeholder={t("Contoh: dasar machine learning, istilah anggaran desa, bahasa Jawa ngoko")}
               className={textareaClass}
             />
             <div className="flex items-start justify-between gap-3 text-xs text-muted-foreground">
-              <p id="prefs-dikuasai-hint">Istilah dan konsep ini tidak akan dijelaskan ulang di summary. Boleh kosong.</p>
+              <p id="prefs-dikuasai-hint">{t("Istilah dan konsep ini tidak akan dijelaskan ulang di summary. Boleh kosong.")}</p>
               <Counter id="prefs-dikuasai-count" value={dikuasaiLength} max={DIKUASAI_MAX} />
             </div>
           </div>
@@ -149,8 +147,7 @@ export function SummaryPrefsPanel({ brainId, prefs }: { brainId: string; prefs: 
             {saved && (
               <span className="inline-flex items-center gap-1.5 font-semibold text-daun">
                 <Check className="size-4" aria-hidden="true" />
-                Preferensi tersimpan.
-              </span>
+                {t("Preferensi tersimpan.")}</span>
             )}
           </p>
           {error && (
@@ -160,8 +157,7 @@ export function SummaryPrefsPanel({ brainId, prefs }: { brainId: string; prefs: 
           )}
           <Button type="submit" className="h-10 w-fit gap-2 px-5" disabled={pending}>
             {pending && <Spinner />}
-            Simpan preferensi
-          </Button>
+            {t("Simpan preferensi")}</Button>
         </div>
       </form>
     </section>

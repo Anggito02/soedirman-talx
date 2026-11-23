@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
+import { useT } from "@/lib/i18n/client";
+
 
 const KINDS = [
   { value: "private", title: "Private Brain", note: "Hanya untukmu, per topik." },
@@ -15,6 +17,7 @@ const KINDS = [
 
 /** Tombol dan isian untuk membuat Private Brain per topik atau Collective Brain bersama tim. */
 export function BrainCreate() {
+  const t = useT();
   const router = useRouter();
   const nameId = useId();
   const topicId = useId();
@@ -36,7 +39,7 @@ export function BrainCreate() {
     }).catch(() => null);
     if (!response?.ok) {
       const body = (await response?.json().catch(() => null)) as { error?: string } | null;
-      setError(body?.error ?? "Brain gagal dibuat. Coba lagi.");
+      setError(t(body?.error ?? "Brain gagal dibuat. Coba lagi."));
       setBusy(false);
       return;
     }
@@ -48,15 +51,14 @@ export function BrainCreate() {
     return (
       <Button variant="outline" className="h-10 w-fit gap-2 bg-card px-4" onClick={() => setOpen(true)}>
         <Plus className="size-4" aria-hidden="true" />
-        Brain baru
-      </Button>
+        {t("Brain baru")}</Button>
     );
   }
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4 rounded-2xl border border-border bg-card px-5 py-5">
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-semibold text-nila-pekat">Jenis brain</legend>
+        <legend className="mb-2 text-sm font-semibold text-nila-pekat">{t("Jenis brain")}</legend>
         <div className="grid gap-2.5 sm:grid-cols-2">
           {KINDS.map((kind) => (
             <label
@@ -71,15 +73,15 @@ export function BrainCreate() {
                 onChange={() => setType(kind.value)}
                 className="sr-only"
               />
-              <span className="font-bold text-nila-pekat">{kind.title}</span>
-              <span className="text-sm text-muted-foreground">{kind.note}</span>
+              <span className="font-bold text-nila-pekat">{t(kind.title)}</span>
+              <span className="text-sm text-muted-foreground">{t(kind.note)}</span>
             </label>
           ))}
         </div>
       </fieldset>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
-          <Label htmlFor={nameId}>Nama brain</Label>
+          <Label htmlFor={nameId}>{t("Nama brain")}</Label>
           <Input
             id={nameId}
             value={name}
@@ -87,18 +89,18 @@ export function BrainCreate() {
             maxLength={60}
             required
             autoFocus
-            placeholder={type === "collective" ? "Mis. Tim Pendamping Desa" : "Mis. Riset Desa"}
+            placeholder={type === "collective" ? t("Mis. Tim Pendamping Desa") : t("Mis. Riset Desa")}
             className="h-10 bg-card"
           />
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor={topicId}>Topik (boleh kosong)</Label>
+          <Label htmlFor={topicId}>{t("Topik (boleh kosong)")}</Label>
           <Input
             id={topicId}
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
             maxLength={120}
-            placeholder="Mis. Infrastruktur dan jalan desa"
+            placeholder={t("Mis. Infrastruktur dan jalan desa")}
             className="h-10 bg-card"
           />
         </div>
@@ -111,11 +113,9 @@ export function BrainCreate() {
       <div className="flex gap-2">
         <Button type="submit" className="h-10 gap-2 px-4" disabled={busy || !name.trim()}>
           {busy && <Spinner />}
-          Buat brain
-        </Button>
+          {t("Buat brain")}</Button>
         <Button type="button" variant="outline" className="h-10 px-4" onClick={() => setOpen(false)} disabled={busy}>
-          Batal
-        </Button>
+          {t("Batal")}</Button>
       </div>
     </form>
   );

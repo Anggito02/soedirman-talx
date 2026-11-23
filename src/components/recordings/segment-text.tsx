@@ -4,6 +4,8 @@ import { Pencil } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { useT } from "@/lib/i18n/client";
+
 
 /** Teks satu bagian transkrip yang bisa dikoreksi. Teks baru tampil setelah server menyimpannya. */
 export function SegmentText({
@@ -20,6 +22,7 @@ export function SegmentText({
   /** Hanya pemilik rekaman yang bisa mengoreksi; anggota Collective Brain hanya membaca. */
   editable?: boolean;
 }) {
+  const t = useT();
   const [shown, setShown] = useState(text);
   const [uncertain, setUncertain] = useState(isUncertain);
   const [editing, setEditing] = useState(false);
@@ -52,7 +55,7 @@ export function SegmentText({
     setPending(false);
     if (!response?.ok) {
       const body = (await response?.json().catch(() => null)) as { error?: string } | null;
-      setError(body?.error ?? "Koreksi tidak bisa disimpan. Coba lagi.");
+      setError(t(body?.error ?? "Koreksi tidak bisa disimpan. Coba lagi."));
       return;
     }
     const body = (await response.json().catch(() => ({}))) as { learned?: number };
@@ -66,8 +69,7 @@ export function SegmentText({
     return (
       <form onSubmit={save} className="flex min-w-0 flex-1 flex-col gap-2">
         <label className="sr-only" htmlFor={`segmen-${seq}`}>
-          Koreksi teks bagian ini
-        </label>
+          {t("Koreksi teks bagian ini")}</label>
         <textarea
           id={`segmen-${seq}`}
           name="text"
@@ -81,11 +83,9 @@ export function SegmentText({
         <div className="flex items-center gap-2">
           <Button type="submit" className="h-9 gap-2 px-3" disabled={pending}>
             {pending && <Spinner />}
-            Simpan koreksi
-          </Button>
+            {t("Simpan koreksi")}</Button>
           <Button type="button" variant="ghost" className="h-9 px-3" onClick={() => setEditing(false)} disabled={pending}>
-            Batal
-          </Button>
+            {t("Batal")}</Button>
         </div>
         {error && (
           <p role="alert" className="text-sm text-destructive">
@@ -100,7 +100,7 @@ export function SegmentText({
     <span className="min-w-0 flex-1">
       <span
         className={uncertain ? "underline decoration-kunyit decoration-dotted decoration-2 underline-offset-4" : undefined}
-        title={uncertain ? "Bagian ini mungkin salah dengar" : undefined}
+        title={uncertain ? t("Bagian ini mungkin salah dengar") : undefined}
       >
         {shown}
       </span>{" "}
@@ -110,16 +110,15 @@ export function SegmentText({
         type="button"
         onClick={() => setEditing(true)}
         className="inline-flex items-center gap-1 align-middle text-sm text-muted-foreground hover:text-nila-pekat focus-visible:text-nila-pekat"
-        aria-label="Koreksi teks bagian ini"
+        aria-label={t("Koreksi teks bagian ini")}
       >
         <Pencil className="size-3.5" aria-hidden="true" />
-        <span className="sr-only sm:not-sr-only">Koreksi</span>
+        <span className="sr-only sm:not-sr-only">{t("Koreksi")}</span>
       </button>
       )}
       {learned > 0 && (
         <span role="status" className="ml-2 text-sm text-muted-foreground">
-          {learned} istilah masuk kamus.
-        </span>
+          {t("{n} istilah masuk kamus.", { n: learned })}</span>
       )}
     </span>
   );

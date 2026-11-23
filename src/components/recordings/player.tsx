@@ -6,7 +6,8 @@ import { formatTime } from "@/lib/pipeline/parts";
 import { mergeRanges, type TimeRange } from "@/lib/recordings/speakers";
 
 export type { TimeRange };
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/utils";import { useT } from "@/lib/i18n/client";
+
 
 interface Chunk {
   seq: number;
@@ -42,6 +43,7 @@ export function PlayerProvider({
   durationMs: number | null;
   children: ReactNode;
 }) {
+  const t = useT();
   const audioRef = useRef<HTMLAudioElement>(null);
   const currentRef = useRef<Chunk | null>(null);
   const pendingOffsetRef = useRef<number | null>(null);
@@ -148,23 +150,21 @@ export function PlayerProvider({
           {onlyLabel && (
             <p className="flex items-center gap-2 text-sm text-nila-pekat" role="status">
               <span>
-                Memutar ucapan <span className="font-bold">{onlyLabel}</span> saja
-              </span>
+                {t("Memutar ucapan")}{" "}<span className="font-bold">{onlyLabel}</span> {t("saja")}</span>
               <button
                 type="button"
                 onClick={clearOnly}
                 className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold text-muted-foreground hover:bg-secondary hover:text-nila-pekat"
               >
                 <X className="size-3.5" aria-hidden="true" />
-                Putar semua
-              </button>
+                {t("Putar semua")}</button>
             </p>
           )}
           <div className="flex items-center gap-4">
             <button
               type="button"
               onClick={toggle}
-              aria-label={playing ? "Jeda" : "Putar rekaman"}
+              aria-label={playing ? t("Jeda") : t("Putar rekaman")}
               className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-nila-latar text-white hover:bg-nila-pekat"
             >
               {playing ? <Pause className="size-5" aria-hidden="true" /> : <Play className="size-5 translate-x-px" aria-hidden="true" />}
@@ -180,10 +180,10 @@ export function PlayerProvider({
               step={1000}
               value={Math.min(positionMs, total)}
               onChange={(e) => seek(Number(e.target.value))}
-              aria-label="Posisi rekaman"
+              aria-label={t("Posisi rekaman")}
               className="h-1.5 w-full cursor-pointer accent-[var(--nila)]"
             />
-            {loading && <span className="sr-only" role="status">Memuat audio</span>}
+            {loading && <span className="sr-only" role="status">{t("Memuat audio")}</span>}
           </div>
         </div>
         <audio
@@ -223,6 +223,7 @@ export function PlayerProvider({
 
 /** Cap waktu yang bisa diklik untuk mendengar bagian aslinya. */
 export function TimeButton({ ms, className }: { ms: number; className?: string }) {
+  const t = useT();
   const player = useContext(PlayerContext);
   const label = formatTime(ms);
   if (!player) {
@@ -232,7 +233,7 @@ export function TimeButton({ ms, className }: { ms: number; className?: string }
     <button
       type="button"
       onClick={() => player.seek(ms)}
-      aria-label={`Dengar dari menit ${label}`}
+      aria-label={t("Dengar dari menit {v0}", { v0: label })}
       className={cn(
         "rounded-md bg-accent px-1.5 py-0.5 text-xs font-bold tabular-nums text-accent-foreground hover:bg-kunyit hover:text-kunyit-foreground",
         className,

@@ -1,0 +1,966 @@
+/**
+ * Kamus bahasa Inggris. Kunci = teks bahasa Indonesia persis seperti di kode (termasuk `{nama}` untuk nilai yang
+ * diisi). Tes `i18n.test.ts` memastikan setiap teks yang dibungkus `t()` punya terjemahan di sini.
+ */
+export const EN: Record<string, string> = {
+  "Memuat beranda":
+    "Loading home",
+  "Beranda":
+    "Home",
+  "Halo, {nama}":
+    "Hi, {nama}",
+  "Rekam":
+    "Record",
+  "Upload file":
+    "Upload file",
+  "Rekaman":
+    "Recordings",
+  "Belum ada rekaman":
+    "No recordings yet",
+  "Rekam sesi langsung dari perangkat ini, atau upload file rekaman yang sudah ada. Beberapa menit setelah selesai, transkrip, ringkasan, dan peta pengetahuannya muncul di sini.":
+    "Record a session right from this device, or upload a recording you already have. A few minutes after it finishes, its transcript, summary, and knowledge map show up here.",
+  "Brain kamu":
+    "Your brains",
+  "Semua rekamanmu masuk ke sini.":
+    "All your recordings go here.",
+  "Brain bersama tim.":
+    "A brain shared with your team.",
+  "Brain per topik.":
+    "A brain for one topic.",
+  "Memuat brain":
+    "Loading brain",
+  "Brain":
+    "Brain",
+  ". Topik: {v0}":
+    ". Topic: {v0}",
+  "Rekaman di brain ini":
+    "Recordings in this brain",
+  "Belum ada rekaman. Editor dan pemilik brain ini bisa memasukkan rekaman mereka.":
+    "No recordings yet. Editors and owners of this brain can add their recordings.",
+  "Belum ada rekaman. Buka sebuah rekaman, lalu centang brain ini di bagian Brain.":
+    "No recordings yet. Open a recording, then tick this brain in its Brain section.",
+  ", rekamanmu":
+    ", your recording",
+  ", dari {v0}":
+    ", from {v0}",
+  "Pengaturan":
+    "Settings",
+  "Bahasa":
+    "Language",
+  "Bahasa menu, tombol, dan pesan.":
+    "The language of menus, buttons, and messages.",
+  "Tampilan":
+    "Appearance",
+  "Mode terang atau gelap.":
+    "Light or dark mode.",
+  "Memuat halaman rekam":
+    "Loading the record page",
+  "Rekam sesi":
+    "Record a session",
+  "Rekaman disimpan per 5 menit dan langsung di-upload, jadi sesi panjang tetap aman walau koneksi sempat putus. Di iPhone, layar harus tetap menyala selama merekam.":
+    "The recording is saved every 5 minutes and uploaded right away, so long sessions stay safe even if the connection drops. On iPhone, keep the screen on while recording.",
+  "Memuat rekaman":
+    "Loading recording",
+  "Inti":
+    "Gist",
+  "Poin kunci":
+    "Key points",
+  "Tindak lanjut":
+    "Follow-ups",
+  "Rincian per topik":
+    "Details by topic",
+  "Peta pengetahuan":
+    "Knowledge map",
+  "← Semua rekaman":
+    "← All recordings",
+  "Rekam langsung.":
+    "Recorded live.",
+  "Di-upload dari {v0}.":
+    "Uploaded from {v0}.",
+  "Rekaman milik anggota lain, dibagikan lewat Collective Brain. Kamu bisa membaca dan mendengarnya; hanya pemiliknya yang bisa mengubah transkrip dan nama pembicara.":
+    "This recording belongs to another member and is shared through a Collective Brain. You can read and listen to it; only its owner can edit the transcript and speaker names.",
+  "Versi summary":
+    "Summary version",
+  "Versi summary:":
+    "Summary version:",
+  "Klik cap waktu kuning untuk mendengar bagian aslinya.":
+    "Click a yellow timestamp to hear the original part.",
+  " Pemeriksaan otomatis mencatat {v0} hal yang mungkin kurang tepat; cocokkan dengan rekamannya.":
+    " The automatic check flagged {v0} {v0:point|points} that may be inaccurate; compare them with the recording.",
+  "Pembicara":
+    "Speakers",
+  "Transkrip":
+    "Transcript",
+  "Tampilkan transkrip lengkap ({n} bagian)":
+    "Show full transcript ({n} {n:part|parts})",
+  "Sembunyikan transkrip":
+    "Hide transcript",
+  "Teks bergaris titik mungkin salah dengar. Dengarkan bagian aslinya untuk memastikan.":
+    "Text with a dotted underline may be misheard. Listen to the original part to check.",
+  "Memuat halaman upload":
+    "Loading the upload page",
+  "Upload":
+    "Upload",
+  "Upload rekaman":
+    "Upload recordings",
+  "Dari perekam HP, alat perekam, Zoom, atau WhatsApp. Hasilnya sama dengan rekam langsung: transkrip, ringkasan, dan peta pengetahuan.":
+    "From a phone recorder, a voice recorder, Zoom, or WhatsApp. You get the same results as recording live: a transcript, a summary, and a knowledge map.",
+  "Brain tidak ditemukan.":
+    "Brain not found.",
+  "Summary brain ini belum selesai disusun.":
+    "This brain's summary isn't ready yet.",
+  "Istilah ini sudah ada di kamus.":
+    "This term is already in the glossary.",
+  "Istilah tidak ditemukan.":
+    "Term not found.",
+  "Pilih peran: editor atau viewer.":
+    "Choose a role: editor or viewer.",
+  "Hanya pemilik Collective Brain yang bisa membuat undangan.":
+    "Only the owner of a Collective Brain can create invites.",
+  "Undangan tidak ditemukan.":
+    "Invite not found.",
+  "Anggota tidak ditemukan.":
+    "Member not found.",
+  "Peran tidak dikenal.":
+    "Unknown role.",
+  "Anggota tidak ditemukan, atau hanya pemilik brain yang bisa mengubah peran.":
+    "Member not found, or only the brain's owner can change roles.",
+  "Main Brain tidak ditemukan.":
+    "Main Brain not found.",
+  "Brain atau rekaman tidak ditemukan.":
+    "Brain or recording not found.",
+  "Rekaman tidak bisa dikeluarkan dari brain ini (Main Brain, atau kamu bukan pemilik rekaman maupun brain-nya).":
+    "The recording can't be removed from this brain (it's the Main Brain, or you own neither the recording nor the brain).",
+  "Tidak ditemukan.":
+    "Not found.",
+  "Rekaman ini tidak ada di brain tersebut, atau kamu tidak boleh menyusunnya.":
+    "This recording isn't in that brain, or you aren't allowed to build it.",
+  "Summary versi brain ini sedang disusun.":
+    "This brain's version of the summary is being built.",
+  "Summary versi brain ini baru saja disusun. Tunggu satu menit sebelum menyusun ulang.":
+    "This brain's version of the summary was just built. Wait a minute before rebuilding it.",
+  "Penyusunan tidak bisa dimulai. Coba lagi.":
+    "Couldn't start building. Try again.",
+  "Brain tidak ditemukan, atau Main Brain yang tidak bisa dihapus.":
+    "Brain not found, or it's the Main Brain, which can't be deleted.",
+  "Ringkasan tidak ditemukan.":
+    "Summary not found.",
+  "Belum ada rekaman yang selesai diproses di brain ini.":
+    "No recording in this brain has finished processing yet.",
+  "Ringkasan sedang disusun.":
+    "The summary is being built.",
+  "Link undangan tidak valid.":
+    "Invalid invite link.",
+  "Undangan tidak berlaku lagi. Minta link baru ke pemilik brain.":
+    "This invite is no longer valid. Ask the brain's owner for a new link.",
+  "Bahasa tidak dikenal.":
+    "Unknown language.",
+  "Data rekaman tidak lengkap.":
+    "The recording details are incomplete.",
+  "Audio tidak ditemukan.":
+    "Audio not found.",
+  "Potongan tidak dikenal.":
+    "Unknown chunk.",
+  "Posisi potongan tidak sah.":
+    "Invalid chunk position.",
+  "Ukuran potongan tidak diketahui.":
+    "Unknown chunk size.",
+  "Potongan terlalu besar.":
+    "Chunk is too large.",
+  "Rekaman tidak ditemukan.":
+    "Recording not found.",
+  "Rekaman ini sudah selesai di-upload.":
+    "This recording has already finished uploading.",
+  "Potongan yang di-upload tidak lengkap.":
+    "The uploaded chunks are incomplete.",
+  "Jenis file ini tidak didukung. Pakai MP3, M4A, WAV, OGG, WebM, FLAC, AMR, atau MP4.":
+    "This file type isn't supported. Use MP3, M4A, WAV, OGG, WebM, FLAC, AMR, or MP4.",
+  "Summary rekaman ini belum ada.":
+    "This recording has no summary yet.",
+  "Durasi rekaman tidak sah.":
+    "Invalid recording duration.",
+  "Belum ada audio yang di-upload.":
+    "No audio has been uploaded yet.",
+  "Rekaman ini sudah diproses atau tidak ditemukan.":
+    "This recording has already been processed or wasn't found.",
+  "Rekap tidak ditemukan.":
+    "Recap not found.",
+  "Layanan suara belum disiapkan.":
+    "The voice service isn't set up yet.",
+  "Rekap bisa dibuat setelah ringkasan selesai.":
+    "A recap can be made once the summary is done.",
+  "Rekap sedang dibuat.":
+    "The recap is being made.",
+  "Hanya rekaman yang gagal yang bisa diproses ulang.":
+    "Only failed recordings can be processed again.",
+  "Bagian transkrip tidak ditemukan.":
+    "Transcript part not found.",
+  "Pembicara tidak ditemukan.":
+    "Speaker not found.",
+  "Nama paling panjang 60 huruf.":
+    "Names can be at most 60 characters.",
+  "Saran koneksi bisa dicari setelah rekaman selesai diproses.":
+    "Connection suggestions can be found once the recording has finished processing.",
+  "Saran koneksi gagal dicari. Coba lagi beberapa saat lagi.":
+    "Couldn't find connection suggestions. Try again in a moment.",
+  "Saran tidak ditemukan.":
+    "Suggestion not found.",
+  "Pilih terima atau tolak.":
+    "Choose accept or decline.",
+  "Rekaman tidak bisa dimasukkan ke brain itu lagi.":
+    "The recording can no longer be added to that brain.",
+  "Saran gagal diputuskan. Coba lagi.":
+    "Couldn't save your decision. Try again.",
+  "Saran tidak ditemukan atau sudah diputuskan.":
+    "Suggestion not found or already decided.",
+  "Memuat halaman daftar":
+    "Loading the sign-up page",
+  "Daftar":
+    "Sign up",
+  "Halaman ini gagal dimuat":
+    "This page failed to load",
+  "Terjadi gangguan saat mengambil data. Rekaman dan ringkasanmu tidak hilang. Coba muat ulang; bila masih gagal, tunggu beberapa menit.":
+    "Something went wrong while loading data. Your recordings and summaries are safe. Try reloading; if it still fails, wait a few minutes.",
+  "Coba lagi":
+    "Try again",
+  "Ke beranda":
+    "Go home",
+  "Memuat halaman masuk":
+    "Loading the sign-in page",
+  "Masuk":
+    "Sign in",
+  "Tidak ditemukan":
+    "Not found",
+  "Halaman tidak ditemukan":
+    "Page not found",
+  "Alamatnya mungkin salah, atau rekamannya sudah dihapus atau bukan milikmu.":
+    "The address may be wrong, or the recording was deleted or isn't yours.",
+  "Rekam atau upload":
+    "Record or upload",
+  "Rekam langsung dari HP atau laptop, atau upload file rekaman yang sudah ada. Sesi berjam-jam tetap bisa.":
+    "Record straight from your phone or laptop, or upload a recording you already have. Sessions lasting hours work too.",
+  "Aplikasi menyusun hasilnya":
+    "The app builds the results",
+  "Setelah rekaman selesai, kamu mendapat transkrip, ringkasan berlapis, dan peta konsepnya dalam bahasa Indonesia.":
+    "Once the recording ends, you get a transcript, a layered summary, and a concept map, in Indonesian.",
+  "Kumpulkan dalam brain":
+    "Collect them in a brain",
+  "Gabungkan beberapa rekaman dalam satu topik. Aplikasi menyarankan rekaman mana yang saling berhubungan.":
+    "Bring several recordings together under one topic. The app suggests which recordings are related.",
+  "Main Brain":
+    "Main Brain",
+  "Hanya kamu":
+    "Only you",
+  "Dasar pengetahuanmu: bidang, istilah, dan hal yang sudah kamu kuasai. Ringkasan menyesuaikan diri dengannya.":
+    "Your knowledge base: your field, terms, and what you already know. Summaries adapt to it.",
+  "Private Brain":
+    "Private Brain",
+  "Satu brain untuk satu topik pribadi, misalnya satu mata kuliah atau satu rangkaian interview.":
+    "One brain for one personal topic, such as a course or a series of interviews.",
+  "Collective Brain":
+    "Collective Brain",
+  "Anggota yang kamu undang":
+    "Members you invite",
+  "Pengetahuan bersama tim. Rekaman baru masuk ke sini kalau pemiliknya sendiri yang menambahkannya.":
+    "Shared team knowledge. A recording only goes in here when its owner adds it.",
+  "Soedirman-Talx, halaman depan":
+    "Soedirman-Talx, front page",
+  "Buat akun":
+    "Create account",
+  "Sesi dua jam, dipahami dalam dua menit.":
+    "A two-hour session, understood in two minutes.",
+  "Rekam sesi belajar, interview, atau rapat. Aplikasi menyusun ringkasan dan peta pengetahuannya, dan setiap poin menunjuk ke menit rekaman tempat hal itu dibicarakan.":
+    "Record a class, an interview, or a meeting. The app builds a summary and a knowledge map, and every point links to the minute of the recording where it was said.",
+  "Fitur rekam dan upload sedang dibangun. Akun yang dibuat sekarang langsung siap dipakai begitu rilis.":
+    "Recording and upload are being built. Accounts created now are ready to use as soon as they launch.",
+  "Dari tombol rekam sampai pengetahuan yang bisa dicari":
+    "From the record button to knowledge you can search",
+  "Langkah":
+    "Step",
+  "Tiga jenis brain, satu aturan privasi":
+    "Three kinds of brain, one privacy rule",
+  "Rekamanmu selalu milikmu dulu. Orang lain baru bisa melihatnya kalau kamu sendiri menaruhnya di brain bersama.":
+    "Your recordings are always yours first. Others can only see one if you put it in a shared brain yourself.",
+  "Dilihat:":
+    "Seen by:",
+  "Dibangun untuk tim internal.":
+    "Built for internal teams.",
+  "Undangan":
+    "Invite",
+  "Undangan tidak berlaku":
+    "Invite no longer valid",
+  "Link ini sudah dicabut, kedaluwarsa, atau tidak lengkap. Minta link baru ke pemilik brain.":
+    "This link was revoked, has expired, or is incomplete. Ask the brain's owner for a new link.",
+  "Undangan dari {nama}":
+    "Invite from {nama}",
+  "Collective Brain, peran lewat link ini: {peran}":
+    "Collective Brain, role through this link: {peran}",
+  "Collective Brain, peranmu: {peran}":
+    "Collective Brain, your role: {peran}",
+  "Anggota hanya melihat rekaman yang dimasukkan ke brain ini. Main Brain, Private Brain, dan rekamanmu yang lain tetap hanya untukmu.":
+    "Members only see the recordings added to this brain. Your Main Brain, Private Brains, and other recordings stay yours alone.",
+  "Kamu sudah anggota. Buka brain":
+    "You're already a member. Open the brain",
+  "Soedirman-Talx, beranda":
+    "Soedirman-Talx, home",
+  "Menu utama":
+    "Main menu",
+  "Bahasa: {bahasa}":
+    "Language: {bahasa}",
+  "Bahasa: {bahasa}. Ganti ke {lain}":
+    "Language: {bahasa}. Switch to {lain}",
+  "Bahasa gagal disimpan. Coba lagi.":
+    "Couldn't save the language. Try again.",
+  "Disimpan di akunmu, jadi ikut ke perangkat lain. Summary, peta, dan transkrip tetap berbahasa Indonesia.":
+    "Saved to your account, so it follows you to other devices. Summaries, maps, and transcripts stay in Indonesian.",
+  "Tema":
+    "Theme",
+  "Disimpan di perangkat ini saja, jadi HP dan laptop bisa berbeda. Sebelum memilih, tampilan mengikuti mode perangkat.":
+    "Saved on this device only, so your phone and laptop can differ. Until you choose, it follows your device's mode.",
+  "Tema: {tema}":
+    "Theme: {tema}",
+  "Tema: {tema}. Ganti ke {lain}":
+    "Theme: {tema}. Switch to {lain}",
+  "Masuk ke akunmu":
+    "Sign in to your account",
+  "Lanjutkan ke rekaman dan brain kamu.":
+    "Continue to your recordings and brains.",
+  "Sedang masuk…":
+    "Signing in…",
+  "Belum punya akun?":
+    "Don't have an account?",
+  "/daftar":
+    "/daftar",
+  "Akun baru langsung mendapat Main Brain dan workspace sendiri.":
+    "New accounts get their own Main Brain and workspace right away.",
+  "Membuat akun…":
+    "Creating account…",
+  "Sudah punya akun?":
+    "Already have an account?",
+  "/masuk":
+    "/masuk",
+  "Email atau password salah.":
+    "Wrong email or password.",
+  "Email ini sudah terdaftar. Coba masuk.":
+    "This email is already registered. Try signing in.",
+  "Password terlalu pendek. Pakai minimal 8 karakter.":
+    "Password is too short. Use at least 8 characters.",
+  "Email belum diverifikasi. Periksa kotak masuk email kamu.":
+    "Email not verified yet. Check your inbox.",
+  "Terjadi kesalahan. Coba lagi.":
+    "Something went wrong. Try again.",
+  "Nama tidak boleh kosong.":
+    "Name can't be empty.",
+  "Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.":
+    "Can't reach the server. Check your connection and try again.",
+  "Nama":
+    "Name",
+  "Email":
+    "Email",
+  "Password":
+    "Password",
+  "Minimal 8 karakter.":
+    "At least 8 characters.",
+  "Setiap poin ringkasan menunjuk ke menit rekamannya.":
+    "Every summary point links to its minute in the recording.",
+  "Kamu selalu bisa kembali mendengar sumbernya, jadi tidak perlu menebak apa yang sebenarnya dikatakan.":
+    "You can always go back and hear the source, so there's no guessing what was really said.",
+  "Keluar…":
+    "Signing out…",
+  "Keluar":
+    "Sign out",
+  "Sedang keluar":
+    "Signing out",
+  "Gagal keluar. Coba lagi.":
+    "Couldn't sign out. Try again.",
+  "Hanya untukmu, per topik.":
+    "Just for you, one topic each.",
+  "Dipakai bersama tim lewat link undangan.":
+    "Shared with your team through an invite link.",
+  "Brain gagal dibuat. Coba lagi.":
+    "Couldn't create the brain. Try again.",
+  "Brain baru":
+    "New brain",
+  "Jenis brain":
+    "Brain type",
+  "Nama brain":
+    "Brain name",
+  "Mis. Tim Pendamping Desa":
+    "E.g. Village Support Team",
+  "Mis. Riset Desa":
+    "E.g. Village Research",
+  "Topik (boleh kosong)":
+    "Topic (optional)",
+  "Mis. Infrastruktur dan jalan desa":
+    "E.g. Village roads and infrastructure",
+  "Buat brain":
+    "Create brain",
+  "Batal":
+    "Cancel",
+  "Pencarian gagal. Coba lagi.":
+    "Search failed. Try again.",
+  "Cari di brain ini":
+    "Search this brain",
+  "Cari kata di transkrip, judul, atau konsep brain ini":
+    "Search words in this brain's transcripts, titles, or concepts",
+  "Cari":
+    "Search",
+  "Tutup hasil pencarian":
+    "Close search results",
+  "{v0} bagian transkrip, {v1} rekaman, {v2} konsep ditemukan.":
+    "Found {v0} transcript {v0:part|parts}, {v1} {v1:recording|recordings}, {v2} {v2:concept|concepts}.",
+  "Tidak ada yang cocok dengan “{kata}” di brain ini. Coba kata lain atau awalan kata.":
+    "Nothing in this brain matches “{kata}”. Try another word or the start of a word.",
+  "Konsep":
+    "Concepts",
+  "Di transkrip ({n})":
+    "In transcripts ({n})",
+  "{judul}, menit {waktu}":
+    "{judul}, at {waktu}",
+  "Perubahan gagal disimpan. Coba lagi.":
+    "Couldn't save your changes. Try again.",
+  "Hapus brain \"{v0}\"? Rekamannya tetap ada di Main Brain; hanya brain ini dan summary-nya yang hilang.":
+    "Delete brain \"{v0}\"? Its recordings stay in your Main Brain; only this brain and its summary are removed.",
+  "Brain gagal dihapus. Coba lagi.":
+    "Couldn't delete the brain. Try again.",
+  "Ubah":
+    "Edit",
+  "Hapus brain":
+    "Delete brain",
+  "Topik":
+    "Topic",
+  "Deskripsi":
+    "Description",
+  "Simpan":
+    "Save",
+  "Penyusunan terlalu lama. Muat ulang halaman, lalu coba lagi bila belum selesai.":
+    "Building is taking too long. Reload the page, then try again if it isn't done.",
+  "Ringkasan brain tidak bisa dimulai. Coba lagi.":
+    "Couldn't start the brain summary. Try again.",
+  "Ringkasan brain":
+    "Brain summary",
+  "Sedang menyusun ringkasan dan peta gabungan. Biasanya selesai dalam satu sampai dua menit.":
+    "Building the combined summary and map. This usually takes one to two minutes.",
+  "Ringkasan bisa disusun setelah ada rekaman yang selesai diproses di brain ini.":
+    "A summary can be built once a recording in this brain has finished processing.",
+  "Menggabungkan {v0} rekaman menjadi satu ringkasan dan satu peta.":
+    "Combines {v0} {v0:recording|recordings} into one summary and one map.",
+  "Rekaman di brain ini sudah berubah sejak ringkasan disusun. Susun ulang supaya sesuai.":
+    "The recordings in this brain changed since the summary was built. Rebuild it to match.",
+  "Ringkasan gagal disusun.":
+    "Couldn't build the summary.",
+  "Menyusun…":
+    "Building…",
+  "Susun ulang":
+    "Rebuild",
+  "Susun ringkasan brain":
+    "Build brain summary",
+  "Konsep yang sama dari rekaman berbeda sudah disatukan.":
+    "Matching concepts from different recordings are merged.",
+  " Menampilkan {v0} dari {v1} konsep yang paling sering disebut.":
+    " Showing the {v0} most mentioned of {v1} concepts.",
+  "Summary versi brain":
+    "Brain version of the summary",
+  "Sedang menyusun dari hasil olahan rekaman ini, tanpa memproses ulang audio. Biasanya satu sampai dua menit.":
+    "Building from this recording's processed results, without reprocessing the audio. Usually one to two minutes.",
+  "Versi bersama tim: menekankan topik brain ini, tanpa preferensi pribadi siapa pun.":
+    "Team version: focuses on this brain's topic, without anyone's personal preferences.",
+  "Menekankan bagian rekaman yang berkaitan dengan topik brain ini.":
+    "Focuses on the parts of the recording related to this brain's topic.",
+  "Belum ada. Susun summary rekaman ini dengan penekanan sesuai topik brain ini.":
+    "Not built yet. Build a summary of this recording focused on this brain's topic.",
+  "Belum ada. Editor atau pemilik brain ini bisa menyusunnya.":
+    "Not built yet. Editors or owners of this brain can build it.",
+  "Summary versi brain gagal disusun.":
+    "Couldn't build the brain version of the summary.",
+  "Susun versi untuk brain ini":
+    "Build a version for this brain",
+  "Istilah tidak bisa disimpan. Coba lagi.":
+    "Couldn't save the term. Try again.",
+  "Istilah \"{v0}\" gagal dihapus. Coba lagi.":
+    "Couldn't delete the term \"{v0}\". Try again.",
+  "Kamus istilah":
+    "Glossary",
+  "Nama dan istilah yang sering salah dengar, dipakai sebagai petunjuk saat rekaman berikutnya di brain ini ditranskripsi. Mengoreksi transkrip juga menambah kamus Main Brain secara otomatis.":
+    "Names and terms that are often misheard, used as hints when the next recordings in this brain are transcribed. Correcting a transcript also adds to the Main Brain glossary automatically.",
+  "Tambah istilah":
+    "Add a term",
+  "Ejaan yang benar":
+    "Correct spelling",
+  "Soedirman-Talx":
+    "Soedirman-Talx",
+  "Sering terdengar sebagai":
+    "Often heard as",
+  "Sudirman Talk, Sudirman Tok":
+    "Sudirman Talk, Sudirman Tok",
+  "Pisahkan dengan koma. Boleh kosong.":
+    "Separate with commas. Optional.",
+  "Arti":
+    "Meaning",
+  "Penjelasan singkat untuk dibaca sendiri. Boleh kosong.":
+    "A short note for yourself. Optional.",
+  "Tambah ke kamus":
+    "Add to glossary",
+  "Belum ada istilah. Tambahkan nama orang, tempat, atau singkatan yang sering muncul di rekaman.":
+    "No terms yet. Add names of people, places, or abbreviations that often come up in recordings.",
+  "Terdengar:":
+    "Heard as:",
+  "Hapus istilah {v0}":
+    "Delete term {v0}",
+  "Gagal bergabung. Coba lagi.":
+    "Couldn't join. Try again.",
+  "Gabung ke brain ini":
+    "Join this brain",
+  "Turunkan peranmu sendiri? Kamu tidak bisa menaikkannya lagi tanpa pemilik lain.":
+    "Lower your own role? You can't raise it again without another owner.",
+  "Anggota":
+    "Members",
+  "Anggota melihat rekaman yang dimasukkan ke brain ini, beserta summary versi brain ini. Summary pribadi, rekap suara, dan rekaman lain tetap hanya untuk pemiliknya.":
+    "Members see the recordings added to this brain, along with this brain's version of their summaries. Personal summaries, audio recaps, and other recordings stay with their owners.",
+  "(kamu)":
+    "(you)",
+  "Pembuat brain. ":
+    "Created this brain. ",
+  "Peran":
+    "Role",
+  "Keluar dari brain ini":
+    "Leave this brain",
+  "Keluarkan {v0}":
+    "Remove {v0}",
+  "Keluarkan":
+    "Remove",
+  "Undang anggota":
+    "Invite members",
+  "Buat link, lalu kirim lewat pesan. Siapa pun yang membuka link dan masuk akan bergabung dengan peran yang dipilih. Berlaku 7 hari.":
+    "Create a link, then send it in a message. Anyone who opens the link and signs in joins with the chosen role. Valid for 7 days.",
+  "Link untuk {peran}":
+    "Link for {peran}",
+  "Link untuk {peran}. Copy sekarang; link ini hanya ditampilkan sekali.":
+    "Link for {peran}. Copy it now; this link is only shown once.",
+  "Link undangan":
+    "Invite link",
+  "Sudah di-copy":
+    "Copied",
+  "Copy":
+    "Copy",
+  "Link sudah di-copy.":
+    "Link copied.",
+  "Tidak bisa copy otomatis. Pilih link di atas lalu copy manual.":
+    "Couldn't copy automatically. Select the link above and copy it yourself.",
+  "Link untuk {peran}, berlaku sampai {tanggal}":
+    "Link for {peran}, valid until {tanggal}",
+  "Cabut link untuk {v0}, berlaku sampai {v1}":
+    "Revoke link for {v0}, valid until {v1}",
+  "Cabut":
+    "Revoke",
+  "Brain \"{v0}\" gagal diubah. Coba lagi.":
+    "Couldn't update brain \"{v0}\". Try again.",
+  "bersama tim":
+    "shared with team",
+  "Preferensi tidak bisa disimpan. Coba lagi.":
+    "Couldn't save preferences. Try again.",
+  "Preferensi summary":
+    "Summary preferences",
+  "Berlaku untuk rekaman yang diproses dan summary brain yang disusun sesudah ini. Summary yang sudah ada tidak berubah.":
+    "Applies to recordings processed and brain summaries built from now on. Existing summaries don't change.",
+  "Tingkat detail":
+    "Level of detail",
+  "Yang ingin diutamakan":
+    "What to focus on",
+  "Contoh: keputusan dan angka anggaran":
+    "E.g. decisions and budget figures",
+  "Bagian yang dibahas lebih dulu dan lebih rinci. Boleh kosong.":
+    "Covered first and in more detail. Optional.",
+  "Yang sudah saya kuasai":
+    "What I already know",
+  "Contoh: dasar machine learning, istilah anggaran desa, bahasa Jawa ngoko":
+    "E.g. machine learning basics, village budget terms, informal Javanese",
+  "Istilah dan konsep ini tidak akan dijelaskan ulang di summary. Boleh kosong.":
+    "These terms and concepts won't be explained again in summaries. Optional.",
+  "Preferensi tersimpan.":
+    "Preferences saved.",
+  "Simpan preferensi":
+    "Save preferences",
+  "Penilaian tidak bisa disimpan. Coba lagi.":
+    "Couldn't save your rating. Try again.",
+  "Apakah summary ini berguna?":
+    "Was this summary useful?",
+  "Nilai summary":
+    "Rate summary",
+  "Berguna":
+    "Useful",
+  "Kurang":
+    "Not quite",
+  "Apa yang kurang? (boleh kosong)":
+    "What was missing? (optional)",
+  "Kirim":
+    "Send",
+  "Terima kasih, penilaianmu tersimpan":
+    "Thanks, your rating is saved",
+  ", sedang memuat":
+    ", loading",
+  "Kembalikan susunan":
+    "Reset layout",
+  "Peta konsep. Geser konsep untuk mengatur ulang; dengan papan ketik, pakai tombol panah.":
+    "Concept map. Drag concepts to rearrange them; with a keyboard, use the arrow keys.",
+  "Tekan konsep untuk menyorot hubungannya, atau geser untuk mengatur susunan. Panah menunjukkan arah: “A menuju B” berarti panah dari A ke B.":
+    "Tap a concept to highlight its links, or drag to rearrange. Arrows show direction: “A to B” means an arrow from A to B.",
+  "Daftar konsep":
+    "Concept list",
+  "{n} hubungan":
+    "{n} {n:link|links}",
+  "hubungan dari konsep itu,":
+    "links from that concept,",
+  "hubungan menuju konsep itu.":
+    "links to that concept.",
+  "Konsep lain":
+    "Other concepts",
+  "Saran koneksi gagal dicari. Coba lagi.":
+    "Couldn't find connection suggestions. Try again.",
+  "Belum ada brain lain yang membahas hal yang sama.":
+    "No other brain covers the same thing yet.",
+  "Rekaman dimasukkan ke brain {v0}.":
+    "Recording added to brain {v0}.",
+  "Saran disembunyikan dan tidak akan muncul lagi.":
+    "Suggestion hidden; it won't show up again.",
+  "Saran koneksi":
+    "Connection suggestions",
+  "Brain lain milikmu atau timmu yang membahas hal yang sama. Hanya kamu yang melihat saran ini.":
+    "Other brains of yours or your team's that cover the same thing. Only you see these suggestions.",
+  "Mencari…":
+    "Searching…",
+  "Cari saran koneksi":
+    "Find connection suggestions",
+  "Rekaman ini membahas":
+    "This recording covers",
+  "yang juga ada di brain":
+    "which also appears in the brain",
+  " (bersama tim)":
+    " (shared with team)",
+  ". Hubungkan?":
+    ". Connect them?",
+  "Hubungkan":
+    "Connect",
+  "Tolak":
+    "Decline",
+  "Saran muncul otomatis setelah rekaman selesai diproses.":
+    "Suggestions appear automatically once the recording has finished processing.",
+  "Hapus \"{v0}\"? Audio, transkrip, dan ringkasannya ikut terhapus dan tidak bisa dikembalikan.":
+    "Delete \"{v0}\"? Its audio, transcript, and summary are deleted too and can't be recovered.",
+  "Rekaman gagal dihapus.":
+    "Couldn't delete the recording.",
+  "Menghapus…":
+    "Deleting…",
+  "Hapus":
+    "Delete",
+  "Keputusan":
+    "Decisions",
+  "Tugas":
+    "Tasks",
+  "Pertanyaan yang masih terbuka":
+    "Open questions",
+  "Memutar ucapan":
+    "Playing only what",
+  "saja":
+    "said",
+  "Putar semua":
+    "Play all",
+  "Jeda":
+    "Pause",
+  "Putar rekaman":
+    "Play recording",
+  "Posisi rekaman":
+    "Recording position",
+  "Memuat audio":
+    "Loading audio",
+  "Dengar dari menit {v0}":
+    "Listen from {v0}",
+  "Rekap suara tidak bisa dimulai. Coba lagi.":
+    "Couldn't start the audio recap. Try again.",
+  "Rekap suara":
+    "Audio recap",
+  "{v0}, dibacakan dari ringkasan.":
+    "{v0}, read aloud from the summary.",
+  "Ringkasan ini dibacakan dalam 2 sampai 3 menit.":
+    "This summary read aloud in 2 to 3 minutes.",
+  "Sedang membuat rekap suara. Biasanya selesai dalam satu sampai dua menit.":
+    "Making the audio recap. This usually takes one to two minutes.",
+  "Buat rekap suara":
+    "Make audio recap",
+  "Rekap suara gagal dibuat.":
+    "Couldn't make the audio recap.",
+  "Browser ini tidak bisa memutar audio.":
+    "This browser can't play audio.",
+  "Kecepatan putar":
+    "Playback speed",
+  "Unduh":
+    "Download",
+  "Buat ulang":
+    "Make again",
+  "Ringkasan sudah berubah sejak rekap ini dibuat. Buat ulang supaya sesuai.":
+    "The summary changed since this recap was made. Make it again to match.",
+  "Isi judul rekaman dulu.":
+    "Enter a title for the recording first.",
+  "Izin mikrofon ditolak. Izinkan mikrofon untuk situs ini di pengaturan browser, lalu coba lagi.":
+    "Microphone access was denied. Allow the microphone for this site in your browser settings, then try again.",
+  "Perekaman tidak bisa dimulai.":
+    "Couldn't start recording.",
+  "Sebagian rekaman gagal di-upload dan tidak sempat tersimpan di perangkat ini, jadi bagian itu hilang. Periksa koneksi lalu rekam ulang.":
+    "Part of the recording failed to upload and wasn't saved on this device, so that part is lost. Check your connection and record again.",
+  "Sebagian rekaman belum ter-upload. Rekaman aman tersimpan di perangkat ini; upload ulang di bawah.":
+    "Part of the recording hasn't uploaded yet. It's safely stored on this device; upload it again below.",
+  "Rekaman tidak bisa diproses.":
+    "The recording can't be processed.",
+  "Upload ulang gagal. Coba lagi.":
+    "Re-upload failed. Try again.",
+  "Browser ini tidak bisa merekam. Rekam dengan aplikasi perekam bawaan HP, lalu":
+    "This browser can't record. Record with your phone's built-in recorder app, then",
+  "upload filenya":
+    "upload the file",
+  "Ada":
+    "There are",
+  "potongan rekaman":
+    "recording chunks of",
+  "tanpa judul":
+    "untitled",
+  "yang belum ter-upload di perangkat ini.":
+    "on this device that haven't been uploaded.",
+  "Mengupload…":
+    "Uploading…",
+  "Upload dan proses":
+    "Upload and process",
+  "Perekam":
+    "Recorder",
+  "Siap merekam. Biarkan layar tetap menyala selama merekam.":
+    "Ready to record. Keep the screen on while recording.",
+  "Meminta izin mikrofon…":
+    "Asking for microphone access…",
+  "Merekam. {v0} bagian tersimpan di server{v1}.":
+    "Recording. {v0} {v0:part|parts} saved to the server{v1}.",
+  "Menyimpan bagian terakhir…":
+    "Saving the last part…",
+  "Perekaman berhenti.":
+    "Recording stopped.",
+  "Selesai merekam":
+    "Stop recording",
+  "Menyimpan…":
+    "Saving…",
+  "Mulai merekam":
+    "Start recording",
+  "Koreksi tidak bisa disimpan. Coba lagi.":
+    "Couldn't save the correction. Try again.",
+  "Koreksi teks bagian ini":
+    "Correct the text of this part",
+  "Simpan koreksi":
+    "Save correction",
+  "Bagian ini mungkin salah dengar":
+    "This part may be misheard",
+  "Koreksi":
+    "Correct",
+  "{n} istilah masuk kamus.":
+    "{n} {n:term|terms} added to the glossary.",
+  "Judul":
+    "Title",
+  "Mis. Musyawarah Dusun Krajan":
+    "E.g. Krajan Hamlet Meeting",
+  "Jenis sesi":
+    "Session type",
+  "Bahasa yang dipakai":
+    "Language spoken",
+  "Pastikan narasumber sudah setuju direkam sebelum mulai.":
+    "Make sure everyone agrees to be recorded before you start.",
+  "Yang disampaikan":
+    "Main points",
+  "Kekhawatiran":
+    "Concerns",
+  "Usulan":
+    "Proposals",
+  "Pertanyaan":
+    "Questions",
+  "Nama untuk {nama}":
+    "Name for {nama}",
+  "Misalnya Pak Kades":
+    "E.g. the village head",
+  "Kosongkan untuk kembali ke {nama}.":
+    "Leave empty to go back to {nama}.",
+  "Nama gagal disimpan. Coba lagi.":
+    "Couldn't save the name. Try again.",
+  "Nama gagal disimpan.":
+    "Couldn't save the name.",
+  "Bicara sekitar {durasi}":
+    "Spoke for about {durasi}",
+  ", {v0} di transkrip":
+    ", {v0} in the transcript",
+  " dan ":
+    " and ",
+  "Ganti nama":
+    "Rename",
+  "Beri nama":
+    "Name",
+  "Sedang diputar":
+    "Playing",
+  "Dengar ucapannya saja":
+    "Hear only this speaker",
+  "Ringkasan pembicara ini sedang disusun.":
+    "This speaker's summary is being built.",
+  "Ucapannya terlalu sedikit untuk dirangkum.":
+    "Too little speech to summarize.",
+  "Pembicara dikenali otomatis dari suaranya.":
+    "Speakers are recognized automatically by their voices.",
+  " Beri nama supaya transkrip dan ringkasan memakai nama itu.":
+    " Name them so the transcript and summary use those names.",
+  " Rekaman ini terdiri dari beberapa potongan yang dikenali terpisah, jadi orang yang sama bisa muncul lebih dari sekali; beri nama yang sama untuk menyatukannya.":
+    " This recording is made of several parts recognized separately, so the same person may appear more than once; give them the same name to merge them.",
+  "Permintaan gagal.":
+    "Request failed.",
+  "Sedang diproses":
+    "Processing",
+  "Biasanya beberapa menit untuk rekaman satu jam. Halaman ini diperbarui sendiri; boleh ditinggal.":
+    "Usually a few minutes for a one-hour recording. This page updates by itself; feel free to leave.",
+  "Pemrosesan gagal.":
+    "Processing failed.",
+  "Tahap yang sudah selesai disimpan, jadi mengulang tidak memulai dari nol.":
+    "Finished steps are saved, so retrying doesn't start from scratch.",
+  "Proses ulang":
+    "Process again",
+  "Upload belum ditandai selesai":
+    "Upload not marked as finished",
+  "Bila semua bagian rekaman sudah ter-upload, proses sekarang. Bila belum, buka halaman Rekam di perangkat yang dipakai merekam untuk mengupload sisanya.":
+    "If every part of the recording is uploaded, process it now. If not, open the Record page on the device you recorded with to upload the rest.",
+  "Proses sekarang":
+    "Process now",
+  "Paling banyak {v0} file sekaligus.":
+    "At most {v0} files at once.",
+  "Lebih dari {v0}.":
+    "Larger than {v0}.",
+  "Membaca durasi…":
+    "Reading duration…",
+  "Mengupload":
+    "Uploading",
+  "Mengupload bagian {v0} dari {v1}":
+    "Uploading part {v0} of {v1}",
+  "Pilih minimal satu file yang bisa di-upload.":
+    "Choose at least one file that can be uploaded.",
+  "Gabung hanya untuk file sampai {v0}. Upload file besar secara terpisah.":
+    "Merging only works for files up to {v0}. Upload large files separately.",
+  "Durasi salah satu file tidak terbaca, jadi tidak bisa digabung. Upload secara terpisah.":
+    "One file's duration couldn't be read, so they can't be merged. Upload them separately.",
+  "Gabungan file lebih dari 4 jam.":
+    "The merged files are longer than 4 hours.",
+  "Menyiapkan":
+    "Preparing",
+  "Ter-upload, sedang diproses":
+    "Uploaded, processing",
+  "Gagal di-upload.":
+    "Upload failed.",
+  "Upload gagal. Coba lagi.":
+    "Upload failed. Try again.",
+  "Pilih file rekaman":
+    "Choose recording files",
+  "atau seret ke sini. MP3, M4A, WAV, OGG, WebM, FLAC, AMR, MP4, atau MOV.":
+    "or drag them here. MP3, M4A, WAV, OGG, WebM, FLAC, AMR, MP4, or MOV.",
+  "Sampai {n} file, masing-masing paling besar {ukuran} dan 4 jam.":
+    "Up to {n} files, each at most {ukuran} and 4 hours.",
+  "Lihat":
+    "View",
+  "Beberapa file ini":
+    "These files",
+  "Jadi rekaman terpisah.":
+    "As separate recordings.",
+  "Tiap file diproses sendiri dengan judul dari nama filenya.":
+    "Each file is processed on its own, titled by its file name.",
+  "Digabung berurutan jadi satu rekaman.":
+    "Merged in order into one recording.",
+  "Untuk alat perekam yang memecah satu sesi menjadi beberapa file.":
+    "For recorders that split one session into several files.",
+  "Upload {v0} rekaman":
+    "Upload {v0} {v0:recording|recordings}",
+  "Jangan tutup halaman ini sampai upload selesai.":
+    "Don't close this page until the upload is done.",
+  "Pemilik":
+    "Owner",
+  "Editor":
+    "Editor",
+  "Viewer":
+    "Viewer",
+  "Mengelola anggota, mengubah, dan menghapus brain.":
+    "Manages members, edits, and deletes the brain.",
+  "Menaruh rekamannya sendiri, menyusun summary, dan mengelola kamus istilah.":
+    "Adds their own recordings, builds summaries, and manages the glossary.",
+  "Membaca rekaman, transkrip, summary, dan peta.":
+    "Reads recordings, transcripts, summaries, and maps.",
+  "{jenis}, {n} rekaman, dilihat oleh: hanya kamu":
+    "{jenis}, {n} {n:recording|recordings}, seen by: only you",
+  "{jenis}, {n} rekaman, {orang} orang, peranmu: {peran}":
+    "{jenis}, {n} {n:recording|recordings}, {orang} {orang:person|people}, your role: {peran}",
+  "Model menyusun ringkasan dalam bentuk yang tidak dikenali. Coba lagi.":
+    "The model returned the summary in an unrecognized format. Try again.",
+  "Hasil summary brain tidak merujuk rekaman mana pun. Coba lagi.":
+    "The brain summary didn't refer to any recording. Try again.",
+  "Rekaman ini tidak ada di brain tersebut.":
+    "This recording isn't in that brain.",
+  "Rekaman ini belum selesai diproses.":
+    "This recording hasn't finished processing.",
+  "Model menyusun summary dalam bentuk yang tidak dikenali. Coba lagi.":
+    "The model returned the summary in an unrecognized format. Try again.",
+  "Ringkasan rekaman ini belum ada.":
+    "This recording has no summary yet.",
+  "Naskah rekap kosong. Coba buat ulang.":
+    "The recap script is empty. Try making it again.",
+  "Audio rekaman tidak ditemukan di penyimpanan.":
+    "The recording's audio wasn't found in storage.",
+  "Rekaman ini belum punya audio.":
+    "This recording has no audio yet.",
+  "Rekaman ini hanya bisa diproses dengan pemisahan pembicara.":
+    "This recording can only be processed with speaker separation.",
+  "Tidak ada ucapan yang terdengar di rekaman ini.":
+    "No speech could be heard in this recording.",
+  "Ringkas: hanya yang terpenting":
+    "Brief: only what matters most",
+  "Sedang: seimbang":
+    "Medium: balanced",
+  "Rinci: sebanyak mungkin yang dibahas":
+    "Detailed: as much as was discussed",
+  "Durasi belum diketahui":
+    "Duration unknown",
+  "{n} detik":
+    "{n} sec",
+  "{n} menit":
+    "{n} min",
+  "{h} jam":
+    "{h} hr",
+  "{h} jam {m} menit":
+    "{h} hr {m} min",
+  "Belum selesai di-upload":
+    "Upload unfinished",
+  "Menunggu giliran":
+    "Queued",
+  "Mentranskripsi":
+    "Transcribing",
+  "Menyusun ringkasan":
+    "Summarizing",
+  "Selesai":
+    "Done",
+  "Gagal":
+    "Failed",
+  "Rapat":
+    "Meeting",
+  "Pembelajaran":
+    "Learning",
+  "Interview":
+    "Interview",
+  "Lainnya":
+    "Other",
+  "Silakan masuk dulu.":
+    "Please sign in first.",
+  "Pembicara {n}":
+    "Speaker {n}",
+  "Terang":
+    "Light",
+  "Gelap":
+    "Dark",
+  "Latar terang, cocok di siang hari.":
+    "Light background, good for daytime.",
+  "Latar gelap, nyaman di malam hari.":
+    "Dark background, easy on the eyes at night.",
+};
