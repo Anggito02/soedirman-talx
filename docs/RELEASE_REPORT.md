@@ -1,80 +1,62 @@
 # Laporan Release Gate
 
-- **Tanggal:** 22 November 2026 (sebelum merge Fase 3 bagian 1 dan 2 ke `main`)
-- **Commit:** `b031f69` (cabang `fase-1`); `main` di `82f1250` (gate penutup Fase 2, GO dengan catatan).
-- **Cakupan:** perubahan `82f1250..b031f69`: Collective Brain, anggota, peran, tautan undangan (migrasi 0018, 0019),
-  saran koneksi (migrasi 0020), dan perbaikan halaman 500 saat Neon Auth memperbarui sesi.
+- **Tanggal:** 23 November 2026 (sebelum merge pencarian di dalam brain ke `main`)
+- **Commit:** `04ee57c` (cabang `fase-1`); `main` di `d26c8b7`.
+- **Cakupan:** `b4f65fb..04ee57c`, yang belum pernah diperiksa gate: perbaikan MEDIUM gate sebelumnya (migrasi 0021,
+  pengaman sesi, saran koneksi atomik, skema AI per butir), halaman depan yang langsung ke beranda, gaya bahasa
+  antarmuka yang lebih santai, dan pencarian di dalam brain (migrasi 0022).
 
 ## Vonis: GO dengan catatan
 
-Tahap 1 lulus seluruhnya. Tahap 2 (enam pemeriksa) tidak menemukan CRITICAL. Dua temuan HIGH dari pemeriksa performa
-diukur langsung di Neon dan diturunkan ke MEDIUM (lihat di bawah). Sisanya MEDIUM dan LOW. Aturan 1 sampai 7 dinyatakan
-terpenuhi oleh pemeriksa keamanan dan kode; aturan 8 tetap dijaga rute audio yang membaca lewat RLS.
+Tahap 1 lulus. Tahap 2 (enam pemeriksa) tanpa CRITICAL atau HIGH. Pemeriksa kode memastikan keenam perbaikan MEDIUM
+gate sebelumnya sudah benar. Pemeriksa keamanan: hanya LOW; pencarian aman dari injeksi dan dibatasi RLS.
 
 ## Tahap 1 — Kesehatan build
 
 | Pemeriksaan | Hasil |
 |---|---|
-| `npm run check` (tipe, lint, unit) | Lulus, 100 tes |
+| `npm run check` (tipe, lint, unit) | Lulus, 106 tes |
 | `npm run build` | Lulus |
-| `npm run test:db` (Neon) | Lulus, 85 tes (termasuk `collective.test.ts` dan `connections.test.ts`) |
+| `npm run test:db` (Neon) | 90 dari 91 lulus pada jalan pertama. Yang gagal (`rls.test.ts`, "membuat workspace atas nama orang lain") menerima galat tanpa pesan, tanda gangguan jaringan ke Neon; berkas itu tidak berubah, dan saat diulang dua kali lulus 25/25. |
 | `npx playwright test` | Lulus, 8 tes, pada dev server yang sudah dihangatkan |
 | `npm audit --omit=dev` | 13 moderate, tanpa high/critical (tetap sama) |
 | `git ls-files` file rahasia | Hanya `.env.example` |
 
 ## Tahap 2 — Temuan
 
-Pemeriksa: security-reviewer, database-reviewer, code-reviewer, typescript-reviewer, react-reviewer,
-performance-optimizer. Semuanya tanpa CRITICAL.
-
-### HIGH yang diturunkan setelah diukur
-
-Pemeriksa performa menandai fungsi `SECURITY DEFINER` di kebijakan RLS (`recording_shared_with_me` di
-`transcript_segments`, `can_read_brain` di `concepts`/`relations`) sebagai HIGH karena dipanggil per baris. Diukur dengan
-`EXPLAIN ANALYZE` sebagai `app_user` pada rekaman terpanjang (196 segmen): pemilik 0,75 ms (pemeriksaan pemilik
-dihitung sekali sebagai hashed subplan); anggota Collective Brain 4,8 ms, sekitar 24 µs per baris, kira-kira 70 ms untuk
-rekaman 3 jam. Masih wajar, jadi MEDIUM: ubah ke bentuk "hitung sekali per kueri" (`recording_id in (select
-shared_recording_ids())`, `brain_id in (select readable_brain_ids())`) sebelum data membesar.
+Pemeriksa: security-reviewer (2 LOW), code-reviewer (1 LOW), database-reviewer, typescript-reviewer, react-reviewer,
+performance-optimizer.
 
 ### MEDIUM
 
-1. **`remove_recording_from_brain` tidak memeriksa rekaman memang ada di brain itu** —
-   `db/migrations/0018_collective_brains.sql`. Pemilik rekaman bisa memanggilnya dengan brain lain yang ia ketahui UUID-nya
-   dan memangkas konsep yatim di brain itu. Saran: syaratkan `recording_in_brain(r, b)` dan pangkas hanya konsep yang
-   tautannya baru dihapus.
-2. **Tulis `recording_embeddings` terlalu longgar** — `0020`. Anggota mana pun, termasuk viewer, bisa menimpa embedding
-   rekaman orang lain dan merusak skor saran koneksi pemiliknya. Saran: INSERT untuk editor/owner bersama, UPDATE hanya
-   pemilik rekaman, dengan tes viewer ditolak.
-3. **Terima saran tidak atomik** — `src/app/api/suggestions/[id]/route.ts`. Status `accepted` dan keanggotaan di dua
-   transaksi; galat selain RLS dijawab 403. Saran: satu `withUser` untuk keduanya, bedakan galat RLS.
-4. **Pembaruan sesi tanpa pengaman putaran** — `src/lib/auth/server.ts`, `src/app/api/sesi/segarkan/route.ts`. Bila
-   cookie gagal diperbarui, halaman bisa mengalihkan berulang. Deteksi galat juga bergantung teks pesan. Saran: penanda
-   sekali pakai di `next`, dan tes unit deteksi galat.
-5. **Balasan AI saran koneksi dibuang seluruhnya bila satu butir menyimpang** — `connectionCheckSchema` (`terkait` null
-   atau 1/0, teks lebih panjang dari batas). Saran: baca null sebagai tidak terkait, potong teks, parse per butir.
-6. **Panjang hasil embedding tidak diperiksa** — `src/lib/connections/suggest.ts`. Saran: lempar galat jelas bila jumlah
-   vektor tidak sama dengan batch.
-7. **`RecordingBrains` dipasang ulang lewat `key` saat halaman diperbarui** — `src/app/(app)/rekaman/[id]/page.tsx`.
-   Permintaan yang masih berjalan untuk brain lain kehilangan status sibuknya.
-8. **Kinerja RLS per baris** (lihat bagian di atas).
+1. **Pilihan brain di halaman rekaman tidak dibersihkan setelah berhasil** —
+   `src/components/brains/recording-brains.tsx`. Entri `chosen` terus menimpa data server, jadi perubahan dari tempat
+   lain (saran koneksi diterima, tab lain) tidak tampil sampai halaman dimuat ulang. Saran: hapus entri saat data server
+   sudah sama dengan pilihan.
+2. **Peringkat pencarian menghitung ulang `to_tsvector` untuk setiap baris yang cocok** — `src/lib/search/brain-search.ts`.
+   Kata umum di brain besar (30 rekaman x 3.000 segmen) bisa mencocoki puluhan ribu baris. Saran: kolom `tsvector`
+   tersimpan, atau batasi kandidat sebelum diberi peringkat.
+3. **Awalan dua huruf membuat pencarian terlalu lebar** — `src/lib/search/query.ts`. "di" atau "me" diperluas ke banyak
+   kata. Saran: awalan minimal 3 huruf (kata 2 huruf dicari utuh).
+4. **Tes regresi pemangkasan konsep terbatas belum ada** — `tests/db/collective.test.ts`, migrasi 0021. Belum dibuktikan
+   bahwa konsep yatim lain di brain yang sama tidak ikut terhapus.
+5. **Tidak ada tes bahwa indeks GIN pencarian benar-benar dipakai** — `tests/db/search.test.ts`.
+6. **Penanda sorotan memakai karakter tak terlihat U+2063 yang ditulis mentah** — `src/lib/search/query.ts`. Mudah rusak
+   saat sunting. Saran: tulis sebagai escape `⁣`.
 
 ### LOW
 
-- Tes `forget_recording` untuk pemilik rekaman yang hanya viewer di Collective Brain belum ada.
-- Kebijakan DELETE `brain_recordings` membolehkan hapus langsung tanpa pembersihan aturan 5 (aplikasi memakai fungsi).
-- Anggota bisa menulis objek R2 yatim lewat PUT potongan pada rekaman bersama yang masih `uploading`.
-- `logUsage` saran koneksi bisa tercatat ganda saat langkah diulang, atau membuang hasil AI bila gagal; rute saran
-  menelan galat tanpa log; cast `env.AI as unknown as AiRunner`.
-- Backfill embedding (sampai 40 rekaman) dalam satu langkah Workflow; `findBrainCandidates` memakai `array_agg` per brain.
-- Panel anggota: "Tersalin" tidak diumumkan, tautan yang dicabut tetap tampil, tombol "Cabut" tanpa nama pembeda,
-  pemilik tambahan bisa menurunkan perannya sendiri tanpa konfirmasi.
-- Tombol "Gabung" tidak bekerja bila diklik sebelum hidrasi (terlihat saat uji dua akun).
-- Petunjuk "beri nama yang sama" tampil untuk pembaca di panel pembicara; saran lain ke brain yang sama tetap tampil
-  setelah satu diterima.
-- Nama brain dan konsep dari anggota lain masuk prompt saran koneksi (sudah dikutip JSON dan dibatasi Zod).
+- Jalur formulir terima undangan tanpa pemeriksaan `Origin`/`Sec-Fetch-Site`. Hanya bisa memaksa bergabung bila penyerang
+  punya token sah dan cookie sesi tidak `SameSite=Lax`.
+- Penanda `segar=1` bisa dipasang sendiri di alamat; akibatnya paling jauh diminta masuk ulang.
+- Rute pencarian tanpa try/catch (galat DB jadi 500 mentah); potong 200 karakter memakai UTF-16; regex kata tanpa `\p{M}`.
+- Pencarian konsep dan judul tanpa indeks (dibatasi per brain, murah sekarang); migrasi 0022 tanpa `CONCURRENTLY`.
+- Tes kasus positif `can_enrich_recording` dan `forgetOwnEmbedding` belum ada.
+- Pengguliran ke segmen bisa sedikit meleset pada transkrip sangat panjang (`content-visibility`); segmen yang disorot
+  belum diberi `aria-current`.
 
 ## Langkah berikutnya
 
-1. Merge `fase-1` ke `main` (membawa perbaikan sesi login ke produksi).
-2. Perbaiki MEDIUM 1, 2, dan 4 lebih dulu (hak akses dan login), lalu sisanya.
-3. Lanjut Fase 3 potongan ketiga: pencarian di dalam brain. Kalibrasi ambang saran koneksi saat ada rekaman bertopik sama.
+1. Merge `fase-1` ke `main` (pencarian ke produksi).
+2. Perbaiki MEDIUM 1, 3, dan 6 (kecil), lalu 2, 4, dan 5.
+3. Untuk menutup Fase 3: nilai relevansi saran koneksi pada rekaman yang benar bertopik sama, lalu release-gate penutup.
