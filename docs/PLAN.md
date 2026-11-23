@@ -585,8 +585,9 @@ Rincian di bagian 22. **Dimulai 23 November 2026 atas permintaan pemilik proyek*
 relevansi saran koneksi masih menunggu rekaman bertopik sama). Potongan pertama: mode terang/gelap; potongan kedua:
 bahasa antarmuka.
 
-**Status 23 November 2026:** kedua potongan selesai di branch `fase-1`, belum di-merge ke `main` (menunggu
-release-gate dan persetujuan pemilik proyek).
+**Status 23 November 2026:** kedua potongan selesai, release-gate GO dengan catatan (2 MEDIUM sudah diperbaiki),
+dan sudah di-merge ke `main` serta live di produksi (commit `ad32628`). Temuan LOW tercatat di
+`docs/RELEASE_REPORT.md`.
 - Teks bahasa Indonesia di kode menjadi kunci kamus (`t("…")`, gaya gettext); kamus Inggris di `src/lib/i18n/en.ts`.
   Bentuk jamak Inggris ditulis `{n:link|links}`. Tes `i18n.test.ts` mengumpulkan semua teks antarmuka dari kode dan
   gagal bila ada yang belum diterjemahkan, terjemahan yang tidak terpakai, atau `{nama}` yang berbeda.
