@@ -5,6 +5,8 @@
   +6.242 / −1.067 baris.
 - **Vonis: GO dengan catatan.** Tidak ada temuan CRITICAL atau HIGH. Ada 2 MEDIUM dan beberapa LOW.
 
+**Pembaruan sesudah gate (disetujui pemilik proyek):** kedua MEDIUM sudah diperbaiki, lihat bagian "Perbaikan".
+
 Sesudah pemeriksaan, satu perubahan kecil atas permintaan pemilik proyek ikut di-commit bersama laporan ini:
 tombol bahasa dikeluarkan dari header aplikasi, sehingga bahasa hanya diatur di Pengaturan. Halaman sebelum login
 tetap punya tombol bahasa.
@@ -81,9 +83,19 @@ tetap punya tombol bahasa.
 - Pembersihan perekam (MediaRecorder, Wake Lock, IndexedDB) tidak berubah dan tetap benar.
 - Tidak ada perubahan di `src/lib/ai/`. Keluaran AI tetap divalidasi Zod.
 
+## Perbaikan sesudah gate
+
+1. **Status perekam:** kalimat dijadikan kunci utuh, satu dengan bagian yang sedang di-upload dan satu tanpa. Kalimat
+   potongan yang belum ter-upload juga dijadikan satu kunci dengan `{n}` dan `{judul}`.
+2. **Kamus Inggris:** `locales.ts` tidak lagi mengimpor kamus. Kamus hanya dibaca server (`messagesFor` di
+   `src/lib/i18n/server.ts`) lalu dikirim lewat `I18nProvider` khusus untuk bahasa `en`. Sudah dicek di hasil build:
+   teks kamus hanya ada di bundle server, tidak ada di chunk browser mana pun.
+
+Sesudah perbaikan: `npm run check`, build, dan Playwright lulus. Tampilan Inggris (termasuk komponen klien) sudah
+dicek di browser. `test:db` tidak dijalankan ulang karena perbaikan tidak menyentuh database.
+
 ## Langkah berikutnya
 
-1. Perbaiki 2 MEDIUM (teks perekam dan kamus Inggris yang ikut terunduh) bila pemilik proyek setuju, lalu merge
-   `fase-1` ke `main`. Merge ke `main` sama dengan deploy produksi dan butuh persetujuan.
+1. Merge `fase-1` ke `main`. Merge ke `main` sama dengan deploy produksi dan butuh persetujuan.
 2. LOW bisa dikerjakan bersamaan atau ditunda. Yang paling murah: tes DB `profiles.locale` dan pin versi TypeScript.
 3. Fase 3 masih menunggu uji relevansi saran koneksi dengan rekaman bertopik sama, lalu release-gate penutup.

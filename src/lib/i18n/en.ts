@@ -717,14 +717,10 @@ export const EN: Record<string, string> = {
     "This browser can't record. Record with your phone's built-in recorder app, then",
   "upload filenya":
     "upload the file",
-  "Ada":
-    "There are",
-  "potongan rekaman":
-    "recording chunks of",
+  "Ada {n} potongan rekaman “{judul}” yang belum ter-upload di perangkat ini.":
+    "{n} {n:chunk|chunks} of the recording “{judul}” {n:hasn't|haven't} been uploaded from this device yet.",
   "tanpa judul":
     "untitled",
-  "yang belum ter-upload di perangkat ini.":
-    "on this device that haven't been uploaded.",
   "Mengupload…":
     "Uploading…",
   "Upload dan proses":
@@ -735,8 +731,10 @@ export const EN: Record<string, string> = {
     "Ready to record. Keep the screen on while recording.",
   "Meminta izin mikrofon…":
     "Asking for microphone access…",
-  "Merekam. {v0} bagian tersimpan di server{v1}.":
-    "Recording. {v0} {v0:part|parts} saved to the server{v1}.",
+  "Merekam. {n} bagian tersimpan di server, {m} sedang di-upload.":
+    "Recording. {n} {n:part|parts} saved to the server, {m} uploading.",
+  "Merekam. {n} bagian tersimpan di server.":
+    "Recording. {n} {n:part|parts} saved to the server.",
   "Menyimpan bagian terakhir…":
     "Saving the last part…",
   "Perekaman berhenti.":

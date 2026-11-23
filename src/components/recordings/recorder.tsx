@@ -382,8 +382,11 @@ export function Recorder() {
       {leftovers.length > 0 && phase !== "recording" && (
         <div className="flex flex-col gap-3 rounded-xl border border-kunyit/50 bg-accent px-5 py-4 text-accent-foreground sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm">
-            {t("Ada")}{" "}{leftovers.length} {t("potongan rekaman")}{" "}
-            <span className="font-bold">{leftovers[0].title || t("tanpa judul")}</span> {t("yang belum ter-upload di perangkat ini.")}</p>
+            {t("Ada {n} potongan rekaman “{judul}” yang belum ter-upload di perangkat ini.", {
+              n: leftovers.length,
+              judul: leftovers[0].title || t("tanpa judul"),
+            })}
+          </p>
           <Button className="h-10 shrink-0 gap-2 px-4" onClick={recover} disabled={recovering}>
             {recovering && <Spinner />}
             {recovering ? t("Mengupload…") : t("Upload dan proses")}
@@ -413,7 +416,9 @@ export function Recorder() {
           {phase === "setup" && t("Siap merekam. Biarkan layar tetap menyala selama merekam.")}
           {phase === "starting" && t("Meminta izin mikrofon…")}
           {recording &&
-            t("Merekam. {v0} bagian tersimpan di server{v1}.", { v0: saved, v1: waiting > 0 ? `, ${waiting} sedang di-upload` : "" })}
+            (waiting > 0
+              ? t("Merekam. {n} bagian tersimpan di server, {m} sedang di-upload.", { n: saved, m: waiting })
+              : t("Merekam. {n} bagian tersimpan di server.", { n: saved }))}
           {phase === "stopping" && t("Menyimpan bagian terakhir…")}
           {phase === "error" && t("Perekaman berhenti.")}
         </p>

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { EN } from "./en";
 import { fromAcceptLanguage, translate } from "./locales";
 
 describe("bahasa", () => {
@@ -12,15 +13,15 @@ describe("bahasa", () => {
   });
 
   it("teks tanpa terjemahan tetap tampil dalam bahasa Indonesia, dan nilai diisi", () => {
-    expect(translate("en", "Teks yang belum diterjemahkan {n}", { n: 3 })).toBe("Teks yang belum diterjemahkan 3");
-    expect(translate("id", "Rekaman {n}", { n: 2 })).toBe("Rekaman 2");
+    expect(translate(EN, "Teks yang belum diterjemahkan {n}", { n: 3 })).toBe("Teks yang belum diterjemahkan 3");
+    expect(translate(null, "Rekaman {n}", { n: 2 })).toBe("Rekaman 2");
   });
 });
 
 describe("bentuk jamak", () => {
   it("memilih bentuk tunggal hanya bila nilainya 1", () => {
-    expect(translate("en", "{n} hubungan", { n: 1 })).toBe("1 link");
-    expect(translate("en", "{n} hubungan", { n: 4 })).toBe("4 links");
-    expect(translate("id", "{n} hubungan", { n: 1 })).toBe("1 hubungan");
+    expect(translate(EN, "{n} hubungan", { n: 1 })).toBe("1 link");
+    expect(translate(EN, "{n} hubungan", { n: 4 })).toBe("4 links");
+    expect(translate(null, "{n} hubungan", { n: 1 })).toBe("1 hubungan");
   });
 });

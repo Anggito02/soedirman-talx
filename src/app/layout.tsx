@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import "./globals.css";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { I18nProvider } from "@/lib/i18n/client";
-import { getLocale } from "@/lib/i18n/server";
+import { getLocale, messagesFor } from "@/lib/i18n/server";
 import { readTheme, THEME_COOKIE, themeClass } from "@/lib/theme/theme";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +28,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang={locale} className={cn("font-sans", jakarta.variable, themeClass(theme))}>
       <body>
-        <I18nProvider locale={locale}>{children}</I18nProvider>
+        <I18nProvider locale={locale} messages={messagesFor(locale)}>
+          {children}
+        </I18nProvider>
       </body>
     </html>
   );

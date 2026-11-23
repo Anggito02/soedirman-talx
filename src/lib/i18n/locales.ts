@@ -1,5 +1,3 @@
-import { EN } from "./en";
-
 /**
  * Bahasa antarmuka (docs/PLAN.md bagian 22). Teks bahasa Indonesia di kode adalah kuncinya sendiri (gaya gettext); kamus
  * Inggris memetakannya. Bila terjemahan belum ada, teks Indonesia yang tampil, jadi tidak pernah kosong.
@@ -37,6 +35,12 @@ export function fromAcceptLanguage(header: string | null | undefined): Locale {
 }
 
 export type Vars = Record<string, string | number>;
+/**
+ * Kamus satu bahasa (kunci = teks Indonesia). `null` untuk bahasa Indonesia. Kamus hanya dibaca server
+ * (`server.ts`) dan dikirim ke browser lewat `I18nProvider` bila bahasanya Inggris, supaya pengguna bahasa Indonesia
+ * tidak ikut mengunduhnya.
+ */
+export type Messages = Readonly<Record<string, string>> | null;
 /** Penerjemah; `locale` ikut dibawa supaya fungsi pembantu (tanggal, durasi) memformat sesuai bahasa. */
 export type Translate = ((text: string, vars?: Vars) => string) & { locale: Locale };
 
@@ -44,8 +48,8 @@ export type Translate = ((text: string, vars?: Vars) => string) & { locale: Loca
  * Menerjemahkan teks Indonesia ke bahasa tujuan, lalu mengisi `{nama}` dengan nilai `vars`. Bahasa Inggris butuh
  * bentuk jamak: `{n:link|links}` menjadi "link" bila `n` bernilai 1, selain itu "links".
  */
-export function translate(locale: Locale, text: string, vars?: Vars): string {
-  const base = locale === "en" ? (EN[text] ?? text) : text;
+export function translate(messages: Messages, text: string, vars?: Vars): string {
+  const base = (messages && Object.hasOwn(messages, text) ? messages[text] : undefined) ?? text;
   if (!vars) return base;
   return base.replace(/\{(\w+)(?::([^|}]*)\|([^}]*))?\}/g, (match, key: string, one?: string, other?: string) => {
     if (!(key in vars)) return match;
@@ -54,9 +58,9 @@ export function translate(locale: Locale, text: string, vars?: Vars): string {
   });
 }
 
-export function translator(locale: Locale): Translate {
-  return Object.assign((text: string, vars?: Vars) => translate(locale, text, vars), { locale });
+export function translator(locale: Locale, messages: Messages): Translate {
+  return Object.assign((text: string, vars?: Vars) => translate(messages, text, vars), { locale });
 }
 
 /** Penerjemah bawaan (bahasa Indonesia) untuk fungsi pembantu yang dipanggil tanpa `t`. */
-export const ID_T: Translate = translator(DEFAULT_LOCALE);
+export const ID_T: Translate = translator(DEFAULT_LOCALE, null);
