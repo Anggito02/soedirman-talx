@@ -4,10 +4,14 @@
  */
 
 export const MAX_TERMS = 8;
-export const MIN_TERM = 2;
-/** Penanda kata cocok di potongan kalimat; dipecah tampilan menjadi sorotan. Dipilih yang jarang muncul di transkrip. */
-export const HIT_START = "⁣[[";
-export const HIT_END = "]]⁣";
+/** Kata 1–2 huruf dilewati: awalan sependek itu cocok dengan hampir semua kata dan memperberat kueri. */
+export const MIN_TERM = 3;
+/**
+ * Penanda kata cocok di potongan kalimat; dipecah tampilan menjadi sorotan. Diawali U+2063 (pemisah tak terlihat), yang
+ * hampir tidak pernah muncul di transkrip. Ditulis sebagai escape supaya terlihat di kode.
+ */
+export const HIT_START = "\u2063[[";
+export const HIT_END = "]]\u2063";
 
 /** Kata-kata pencarian yang dipakai, huruf kecil, tanpa duplikat. */
 export function searchTerms(input: string): string[] {

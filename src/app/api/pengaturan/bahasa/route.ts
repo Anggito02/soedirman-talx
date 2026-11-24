@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getAccount } from "@/lib/account/bootstrap";
 import { withUser } from "@/lib/db/client";
@@ -30,12 +30,15 @@ export async function POST(request: Request) {
   if (!parsed.success) return jsonError(400, "Bahasa tidak dikenal.");
   const db = databaseUrl();
   await getAccount(db, user);
-  const saved = await withUser(db, user.id, async (tx) => {
-    const [row] = await tx.select({ locale: profiles.locale }).from(profiles).where(eq(profiles.id, user.id));
-    const current = readLocale(row?.locale);
-    const target = parsed.data.locale ?? current ?? (await getLocale());
-    if (target !== current) await tx.update(profiles).set({ locale: target }).where(eq(profiles.id, user.id));
-    return target;
-  });
-  return withLocaleCookie(saved);
+  // Satu UPDATE: pilihan baru menimpa; tanpa pilihan, bahasa di profil dipertahankan dan bahasa perangkat hanya
+  // mengisi bila profil belum punya. Dua perangkat yang menyimpan bersamaan tidak saling menimpa diam-diam.
+  const device = await getLocale();
+  const [row] = await withUser(db, user.id, (tx) =>
+    tx
+      .update(profiles)
+      .set({ locale: parsed.data.locale ?? sql`coalesce(${profiles.locale}, ${device})` })
+      .where(eq(profiles.id, user.id))
+      .returning({ locale: profiles.locale }),
+  );
+  return withLocaleCookie(readLocale(row?.locale) ?? parsed.data.locale ?? device);
 }

@@ -1,6 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { getT } from "@/lib/i18n/server";
 import type { MindMap } from "@/lib/recordings/mindmap";
+import { MindMapControls } from "./mind-map-controls";
 import { TimeButton } from "./player";
 
 /**
@@ -10,8 +11,11 @@ import { TimeButton } from "./player";
 export async function MindMapTree({ map }: { map: MindMap }) {
   const t = await getT();
   return (
-    <div className="rounded-2xl border border-border bg-card px-4 py-5 sm:px-6">
-      <p className="w-fit max-w-full rounded-xl bg-nila-latar px-4 py-2.5 text-base font-bold leading-snug text-white">{map.center}</p>
+    <div data-mindmap className="rounded-2xl border border-border bg-card px-4 py-5 sm:px-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="w-fit max-w-full rounded-xl bg-nila-latar px-4 py-2.5 text-base font-bold leading-snug text-white">{map.center}</p>
+        <MindMapControls />
+      </div>
       <ul aria-label={t("Cabang mind map")} className="mt-1 ml-5 flex flex-col border-l-2 border-nila/30">
         {map.branches.map((branch, i) => (
           <li key={i} className="relative pt-3 pl-5 before:absolute before:top-[1.6rem] before:left-0 before:h-0.5 before:w-4 before:bg-nila/30">

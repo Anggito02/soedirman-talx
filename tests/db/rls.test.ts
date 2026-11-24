@@ -121,6 +121,17 @@ describe.skipIf(!url)("Row Level Security", () => {
       expect(rows.map((r) => r.id)).toEqual([budi]);
     });
 
+    it("bahasa antarmuka di profil: hanya milik sendiri yang bisa diubah, dan hanya id atau en (PLAN bagian 22)", async () => {
+      const setLocale = (userId: string, target: string, locale: string) =>
+        withUser(url, userId, (tx) => tx.update(profiles).set({ locale }).where(eq(profiles.id, target)).returning({ id: profiles.id }));
+      expect(await setLocale(alice, alice, "en")).toHaveLength(1);
+      // Profil orang lain tidak terlihat untuk diubah: 0 baris, bukan galat.
+      expect(await setLocale(budi, alice, "id")).toHaveLength(0);
+      await expectRejected(setLocale(alice, alice, "fr"), /profiles_locale_valid/);
+      const [row] = await withUser(url, alice, (tx) => tx.select({ locale: profiles.locale }).from(profiles).where(eq(profiles.id, alice)));
+      expect(row.locale).toBe("en");
+    });
+
     it("pengguna tidak bisa membuat brain atas nama orang lain", async () => {
       await expectRejected(
         withUser(url, budi, (tx) => tx.insert(brains).values({ type: "private", ownerId: alice, name: "Susupan" })),

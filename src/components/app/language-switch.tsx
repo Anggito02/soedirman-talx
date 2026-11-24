@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useLocale, useT } from "@/lib/i18n/client";
 import { LOCALE_COOKIE, LOCALE_LABEL, LOCALE_MAX_AGE, LOCALE_SHORT, LOCALES, type Locale } from "@/lib/i18n/locales";
+import { secureAttr } from "@/lib/theme/client";
 
 /**
  * Mengganti bahasa antarmuka. Bila masuk, pilihan disimpan di akun (ikut ke perangkat lain); bila belum, hanya di
@@ -19,7 +20,7 @@ export async function chooseLocale(locale: Locale, signedIn: boolean): Promise<b
     }).catch(() => null);
     return Boolean(response?.ok);
   }
-  document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=${LOCALE_MAX_AGE}; samesite=lax`;
+  document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=${LOCALE_MAX_AGE}; samesite=lax${secureAttr()}`;
   return true;
 }
 

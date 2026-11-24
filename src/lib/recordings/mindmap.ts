@@ -22,10 +22,17 @@ export interface MindMap {
 const MAX_LEAVES = 6;
 const MAX_FOLLOW_UPS = 8;
 
-/** Memecah paragraf menjadi kalimat. Titik pada angka ("1.500") dan singkatan pendek tidak memotong kalimat. */
+/** Singkatan yang diakhiri titik tetapi bukan akhir kalimat ("Dr. Budi", "Pak. Carik"). */
+const ABBREVIATIONS = ["Dr", "Prof", "Ir", "Bpk", "Pak", "Bu", "Ibu", "Sdr", "Hj", "Tn", "Ny", "Jl", "No", "St", "dll", "dsb", "dkk", "dst"];
+const SENTENCE_BREAK = new RegExp(`(?<=[.!?])(?<!\\b(?:${ABBREVIATIONS.join("|")})\\.)\\s+(?=[A-ZÀ-Ý0-9"“(])`);
+
+/**
+ * Memecah paragraf menjadi kalimat: setelah titik, tanda tanya, atau seru yang diikuti huruf kapital, angka, atau
+ * kutipan. Titik di dalam angka ("1.500") dan sesudah singkatan umum tidak memotong kalimat.
+ */
 export function sentences(text: string): string[] {
   return text
-    .split(/(?<=[.!?])\s+(?=[A-ZÀ-Ý0-9"“(])/)
+    .split(SENTENCE_BREAK)
     .map((s) => s.trim())
     .filter(Boolean);
 }

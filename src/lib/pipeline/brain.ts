@@ -4,7 +4,7 @@ import { AiProviderError, WorkersAiEmbedder, WorkersAiJsonGenerator, type AiRunn
 import { mergeBrainConcepts } from "@/lib/concepts/store";
 import { DEFAULT_PREFS } from "@/lib/prefs/schemas";
 import { loadBrainSource, saveBrainSummary, updateBrainSummary } from "./brain-store";
-import { buildKhusus, hasFormat } from "./format";
+import { buildKhusus, hasFormat, loadKhusus } from "./format";
 import { formatTime } from "./parts";
 import { cleanBrainSummary, cleanSummary } from "./postprocess";
 import { loadBrainFocus, updateSummaryJob } from "./brain-recording";
@@ -178,6 +178,10 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
           if (built) {
             await logUsage(db, ownerId, { recordingId, stage: "format-jenis", model: built.model, usage: built.usage });
             layers = { ...layers, khusus: built.khusus };
+          } else {
+            // Bagian khusus versi sebelumnya dipertahankan daripada hilang karena penyusunan ulang ini gagal.
+            const previous = await loadKhusus(db, ownerId, { recordingId, brainId });
+            if (previous) layers = { ...layers, khusus: previous };
           }
         }
         await saveSummary(db, ownerId, { recordingId, brainId, layers, quality: null, model: result.model });

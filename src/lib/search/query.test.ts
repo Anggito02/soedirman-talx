@@ -11,6 +11,9 @@ describe("kueri pencarian", () => {
     expect(toTsQuery("a & b | !c <-> 'x':* (")).toBeNull();
     expect(toTsQuery("jalan' | !rusak")).toBe("jalan:* & rusak:*");
     expect(toTsQuery("   ")).toBeNull();
+    // Kata 1–2 huruf dilewati.
+    expect(toTsQuery("di RT 05 jalan")).toBe("jalan:*");
+    expect(toTsQuery("di")).toBeNull();
   });
 
   it("dibatasi jumlah kata", () => {

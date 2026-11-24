@@ -14,6 +14,10 @@ const layers: SummaryLayers = {
 };
 
 describe("mind map", () => {
+  it("tidak memotong kalimat setelah singkatan", () => {
+    expect(sentences("Dr. Budi dan Pak. Carik hadir. Prof. Ani menjelaskan.")).toEqual(["Dr. Budi dan Pak. Carik hadir.", "Prof. Ani menjelaskan."]);
+  });
+
   it("memecah penjelasan topik menjadi kalimat tanpa memotong angka", () => {
     expect(sentences("Dana 95 juta. Butuh 1.500 meter. Sisanya diajukan.")).toEqual([
       "Dana 95 juta.",

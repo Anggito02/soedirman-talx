@@ -431,8 +431,8 @@ export const EN: Record<string, string> = {
     "Close search results",
   "{v0} bagian transkrip, {v1} rekaman, {v2} konsep ditemukan.":
     "Found {v0} transcript {v0:part|parts}, {v1} {v1:recording|recordings}, {v2} {v2:concept|concepts}.",
-  "Tidak ada yang cocok dengan “{kata}” di brain ini. Coba kata lain atau awalan kata.":
-    "Nothing in this brain matches “{kata}”. Try another word or the start of a word.",
+  "Tidak ada yang cocok dengan “{kata}” di brain ini. Coba kata lain atau awalan kata, minimal 3 huruf.":
+    "Nothing in this brain matches “{kata}”. Try another word or the start of a word, at least 3 letters.",
   "Konsep":
     "Concepts",
   "Di transkrip ({n})":
@@ -697,6 +697,10 @@ export const EN: Record<string, string> = {
     "Mind map",
   "Tampilan peta pengetahuan":
     "Knowledge map view",
+  "Buka semua":
+    "Expand all",
+  "Tutup semua":
+    "Collapse all",
   "Cabang mind map":
     "Mind map branches",
   "Memutar ucapan":

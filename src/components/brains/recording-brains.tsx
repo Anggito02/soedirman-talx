@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { BrainItem } from "@/lib/brains/queries";import { useT } from "@/lib/i18n/client";
+import type { BrainItem } from "@/lib/brains/queries";
+import { useT } from "@/lib/i18n/client";
 
 
 /**
@@ -61,8 +62,9 @@ export function RecordingBrains({
       setError(t("Brain \"{v0}\" gagal diubah. Coba lagi.", { v0: brain.name }));
       return;
     }
-    // Collective Brain langsung menyusun versi bersamanya; pilihan versi di halaman perlu diperbarui.
-    if (brain.type === "collective") router.refresh();
+    // Data server dimuat ulang; halaman memasang ulang komponen ini (key dari daftar brain), jadi pilihan sementara
+    // tidak menimpa data server lagi. Collective Brain juga langsung menyusun versi bersamanya.
+    router.refresh();
   }
 
   return (

@@ -106,7 +106,7 @@ export function BrainSearch({ brainId }: { brainId: string }) {
 
       {empty && (
         <p className="rounded-xl border border-dashed border-input bg-card px-5 py-4 text-sm text-muted-foreground">
-          {t("Tidak ada yang cocok dengan “{kata}” di brain ini. Coba kata lain atau awalan kata.", { kata: result.query })}</p>
+          {t("Tidak ada yang cocok dengan “{kata}” di brain ini. Coba kata lain atau awalan kata, minimal 3 huruf.", { kata: result.query })}</p>
       )}
 
       {result && !empty && (

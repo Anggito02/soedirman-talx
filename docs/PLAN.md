@@ -706,7 +706,7 @@ Status: **dikerjakan 15 November 2026** (branch `fase-1`), diuji lokal dengan re
 | Penyedia | **Deepgram nova-3 lewat API Deepgram langsung** (bukan lewat Workers AI, yang tidak mendukung bahasa Indonesia). Bahasa Indonesia didukung, pemisahan pembicara termasuk harga. |
 | Biaya | Kredit gratis $200 tanpa kartu dan tanpa kedaluwarsa, sekitar 775 jam audio. Setelah itu $0,0043 per menit (sekitar Rp4.300 per jam). Dicek dari halaman harga Deepgram, 15 November 2026. |
 | Bahasa Jawa dan Sunda | Tidak didukung Deepgram. Rekaman yang bahasanya dipilih Jawa atau Sunda tetap ditranskripsi Whisper, tanpa label pembicara; pengguna bisa menandai pembicara manual. |
-| Kebijakan data | Selama uji coba dengan rekaman contoh, kuota gratis dipakai apa adanya. **Sebelum memproses rekaman asli yang sensitif**, panggilan Deepgram wajib memakai opsi keluar dari program peningkatan model (`mip_opt_out`). |
+| Kebijakan data | **Diubah 24 November 2026 atas permintaan pemilik proyek:** semua panggilan Deepgram memakai opsi keluar dari program peningkatan model (`mip_opt_out=true`), jadi audio rekaman tidak dipakai Deepgram untuk melatih modelnya. (Sebelumnya: ikut program selama uji coba, wajib keluar sebelum rekaman asli yang sensitif.) Bila harga Deepgram berbeda untuk yang keluar dari program, perbedaan itu diterima. |
 | Kunci API | `DEEPGRAM_API_KEY` sebagai secret Worker, dibuat pemilik proyek di akun Deepgram. |
 
 Pemilihan penyedia per rekaman: bahasa Indonesia atau "deteksi otomatis" memakai Deepgram; Jawa dan Sunda memakai

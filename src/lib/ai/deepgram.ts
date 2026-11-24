@@ -37,7 +37,7 @@ export function mapDeepgramOutput(output: unknown): Transcription {
   return { segments, durationMs: duration ? Math.round(duration * 1000) : null };
 }
 
-export function deepgramUrl(languageHint?: string, optOutOfImprovement = false): string {
+export function deepgramUrl(languageHint?: string, optOutOfImprovement = true): string {
   const params = new URLSearchParams({
     model: "nova-3",
     diarize: "true",
@@ -47,8 +47,7 @@ export function deepgramUrl(languageHint?: string, optOutOfImprovement = false):
   });
   if (languageHint) params.set("language", languageHint);
   else params.set("detect_language", "true");
-  // Keputusan 15 Nov 2026: selama uji coba boleh ikut program peningkatan model; wajib keluar sebelum
-  // rekaman asli yang sensitif (docs/PLAN.md bagian 19).
+  // Keputusan 24 Nov 2026 (docs/PLAN.md bagian 19): audio tidak dipakai Deepgram untuk melatih modelnya.
   if (optOutOfImprovement) params.set("mip_opt_out", "true");
   return `https://api.deepgram.com/v1/listen?${params}`;
 }
@@ -65,7 +64,7 @@ export class DeepgramTranscriber implements Transcriber {
     const fetcher = this.options.fetcher ?? fetch;
     let response: Response;
     try {
-      response = await fetcher(deepgramUrl(input.languageHint, this.options.optOutOfImprovement), {
+      response = await fetcher(deepgramUrl(input.languageHint, this.options.optOutOfImprovement ?? true), {
         method: "POST",
         headers: { Authorization: `Token ${this.apiKey}`, "Content-Type": input.contentType },
         body: input.audio,

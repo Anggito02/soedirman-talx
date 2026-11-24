@@ -17,11 +17,18 @@ export function KnowledgeViews({ conceptMap, mindMap }: { conceptMap: ReactNode;
   const id = useId();
   const [view, setView] = useState<View>("peta");
 
-  // Pola tablist: panah kiri/kanan berpindah tab.
+  // Pola tablist WAI-ARIA: panah kiri/kanan berpindah tab, Home/End ke tab pertama/terakhir.
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    const index = VIEWS.indexOf(view);
+    const target: Record<string, number> = {
+      ArrowRight: (index + 1) % VIEWS.length,
+      ArrowLeft: (index + VIEWS.length - 1) % VIEWS.length,
+      Home: 0,
+      End: VIEWS.length - 1,
+    };
+    if (!(event.key in target)) return;
     event.preventDefault();
-    const next = VIEWS[(VIEWS.indexOf(view) + (event.key === "ArrowRight" ? 1 : VIEWS.length - 1)) % VIEWS.length];
+    const next = VIEWS[target[event.key]];
     setView(next);
     document.getElementById(`${id}-${next}-tab`)?.focus();
   }
@@ -49,10 +56,10 @@ export function KnowledgeViews({ conceptMap, mindMap }: { conceptMap: ReactNode;
           </button>
         ))}
       </div>
-      <div id={`${id}-peta`} role="tabpanel" aria-labelledby={`${id}-peta-tab`} hidden={view !== "peta"}>
+      <div id={`${id}-peta`} role="tabpanel" tabIndex={0} aria-labelledby={`${id}-peta-tab`} hidden={view !== "peta"}>
         {conceptMap}
       </div>
-      <div id={`${id}-mindmap`} role="tabpanel" aria-labelledby={`${id}-mindmap-tab`} hidden={view !== "mindmap"}>
+      <div id={`${id}-mindmap`} role="tabpanel" tabIndex={0} aria-labelledby={`${id}-mindmap-tab`} hidden={view !== "mindmap"}>
         {mindMap}
       </div>
     </div>

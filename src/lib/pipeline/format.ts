@@ -4,7 +4,7 @@ import { withUser } from "@/lib/db/client";
 import { summaries } from "@/lib/db/schema";
 import { keepSupported } from "./postprocess";
 import { formatPrompt, type FormatSessionType, type SessionType } from "./prompts";
-import { selfTestSchema, tasksSchema, themesSchema, type Extraction, type Khusus, type SummaryLayers } from "./schemas";
+import { khususSchema, selfTestSchema, tasksSchema, themesSchema, type Extraction, type Khusus, type SummaryLayers } from "./schemas";
 
 /**
  * Tahap 6b: bagian khusus per jenis sesi (docs/PLAN.md bagian 23): uji pemahaman untuk pembelajaran, tema dan
@@ -120,6 +120,18 @@ export async function claimKhusus(databaseUrl: string, userId: string, target: T
       .returning({ id: summaries.id }),
   );
   return claimed.length > 0;
+}
+
+/** Bagian khusus yang sudah tersimpan untuk summary itu, atau `null`. */
+export async function loadKhusus(databaseUrl: string, userId: string, target: Target): Promise<Khusus | null> {
+  const [row] = await withUser(databaseUrl, userId, (tx) =>
+    tx
+      .select({ khusus: sql<unknown>`${summaries.layers} -> 'khusus'` })
+      .from(summaries)
+      .where(sameSummary(target)),
+  );
+  const parsed = khususSchema.safeParse(row?.khusus);
+  return parsed.success ? parsed.data : null;
 }
 
 /** Melepas klaim bila penyusunan gagal, supaya pemilik bisa langsung mencoba lagi. */

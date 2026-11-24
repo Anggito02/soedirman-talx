@@ -35,14 +35,14 @@ describe("Deepgram", () => {
     expect(() => mapDeepgramOutput({ results: { channels: [] } })).toThrow();
   });
 
-  it("meminta pemisahan pembicara, bahasa, dan keluar dari program data bila diminta", () => {
-    const withLang = new URL(deepgramUrl("id", true));
+  it("meminta pemisahan pembicara dan bahasa, dan selalu keluar dari program data (PLAN bagian 19)", () => {
+    const withLang = new URL(deepgramUrl("id"));
     expect(withLang.searchParams.get("diarize")).toBe("true");
     expect(withLang.searchParams.get("language")).toBe("id");
     expect(withLang.searchParams.get("mip_opt_out")).toBe("true");
     const auto = new URL(deepgramUrl());
     expect(auto.searchParams.get("detect_language")).toBe("true");
-    expect(auto.searchParams.has("mip_opt_out")).toBe(false);
+    expect(auto.searchParams.get("mip_opt_out")).toBe("true");
   });
 
   it("mengirim kunci di header dan mengalirkan audio", async () => {

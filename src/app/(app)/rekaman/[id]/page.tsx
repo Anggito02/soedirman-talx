@@ -304,6 +304,7 @@ export default async function RekamanPage({ params, searchParams }: Props) {
           {owner && (
             <Section title={t("Brain")} id="brain">
               <RecordingBrains
+                key={memberOf.join(",")}
                 recordingId={recording.id}
                 brains={placeable}
                 memberOf={memberOf}
