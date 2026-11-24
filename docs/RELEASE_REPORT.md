@@ -28,6 +28,17 @@ merge ke `main`, terutama M1 (batas 30 hari bisa dilewati) dan M2–M3 (risiko p
 
 ### MEDIUM
 
+> **Status 24 November 2026:** keenam temuan sudah diperbaiki di `fase-1`, atas persetujuan pemilik. Ringkasan:
+> - M1: aturan baris `share_links_create` menghitung batas dari `now()` (migrasi `0025`, sudah berlaku di database).
+>   Saran GRANT per kolom tidak dipakai karena Drizzle selalu menulis semua kolom.
+> - M2: ambang "macet" menjadi 45 menit.
+> - M3: id instance lanjutan `<id instance pertama>-h<hop>`; bila sudah ada, instance itu dipakai lagi.
+> - M4: segmen, catatan pemakaian, dan progres per potongan disimpan dalam satu transaksi.
+> - M5: versi Collective Brain paling banyak 5 per instance.
+> - M6: respons API panel Bagikan divalidasi dengan skema Zod bersama (`src/lib/share/api.ts`).
+>
+> Perbaikan ini belum diperiksa ulang oleh `release-gate`.
+
 1. **Batas 30 hari link berbagi bisa dilewati lewat `created_at`.**
    - Lokasi: `db/migrations/0024_share_links.sql:14,35` (database-reviewer).
    - Masalah: `GRANT INSERT` berlaku untuk semua kolom. CHECK `expires_at <= created_at + 30 hari` bisa diakali dengan

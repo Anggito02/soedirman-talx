@@ -870,10 +870,13 @@ export const shareLinks = pgTable(
     check("share_links_snapshot_size", sql`pg_column_size(snapshot) <= 262144`),
     pgPolicy("share_links_read", { for: "select", using: manageShare(t) }),
     // Summary dasar hanya oleh pemilik rekaman; versi brain hanya Collective Brain yang memuat rekaman itu dan boleh
-    // disunting pembuatnya (aturan 7: tanpa konteks pribadi).
+    // disunting pembuatnya (aturan 7: tanpa konteks pribadi). Batas waktu dihitung dari `now()`, bukan dari
+    // `created_at` yang bisa diisi pembuat link sendiri.
     pgPolicy("share_links_create", {
       for: "insert",
-      withCheck: sql`created_by = ${currentUser} and revoked_at is null and view_count = 0 and (
+      withCheck: sql`created_by = ${currentUser} and revoked_at is null and view_count = 0
+        and created_at between now() - interval '1 minute' and now() + interval '1 minute'
+        and expires_at <= now() + interval '30 days 1 minute' and (
         (brain_id is null and ${ownsRecording(t.recordingId)})
         or (brain_id is not null
             and exists (select 1 from brains b where b.id = brain_id and b.type = 'collective')

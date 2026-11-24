@@ -8,7 +8,7 @@ import { useT } from "@/lib/i18n/client";
 import type { Translate } from "@/lib/i18n/locales";
 import { formatDateTime } from "@/lib/recordings/format";
 import { DEFAULT_SHARE_DURATION, SHARE_DURATION_KEYS, type ShareDuration } from "@/lib/share/durations";
-import type { ShareLinkItem } from "@/lib/share/store";
+import { apiErrorSchema, createdShareLinkSchema, shareLinkListSchema, type ShareLinkItem } from "@/lib/share/api";
 
 /** Versi summary yang boleh dibagikan pengguna: `null` = summary dasar (pemilik rekaman), selain itu Collective Brain. */
 export interface ShareOption {
@@ -36,14 +36,21 @@ function durationLabel(key: ShareDuration, t: Translate): string {
   }
 }
 
+/** Badan JSON respons, atau `null` bila tidak ada atau bukan JSON. */
+async function bodyOf(response: Response | null): Promise<unknown> {
+  return response ? response.json().catch(() => null) : null;
+}
+
 async function errorOf(response: Response | null): Promise<string | null> {
-  const body = (await response?.json().catch(() => null)) as { error?: string } | null;
-  return body?.error ?? null;
+  const body = apiErrorSchema.safeParse(await bodyOf(response));
+  return body.success ? body.data.error : null;
 }
 
 async function fetchLinks(recordingId: string): Promise<ShareLinkItem[] | null> {
   const response = await fetch(`/api/recordings/${recordingId}/shares`, { cache: "no-store" }).catch(() => null);
-  return response?.ok ? ((await response.json()) as ShareLinkItem[]) : null;
+  if (!response?.ok) return null;
+  const list = shareLinkListSchema.safeParse(await bodyOf(response));
+  return list.success ? list.data : null;
 }
 
 /**
@@ -85,7 +92,13 @@ export function SharePanel({ recordingId, options }: { recordingId: string; opti
       setError(t((await errorOf(response)) ?? "Link gagal dibuat. Coba lagi."));
       return;
     }
-    const link = (await response.json()) as { id: string; token: string; expiresAt: string };
+    const parsed = createdShareLinkSchema.safeParse(await bodyOf(response));
+    if (!parsed.success) {
+      setError(t("Link gagal dibuat. Coba lagi."));
+      load();
+      return;
+    }
+    const link = parsed.data;
     setCreated({ id: link.id, url: `${window.location.origin}/bagikan/${link.token}`, expiresAt: link.expiresAt });
     load();
   }

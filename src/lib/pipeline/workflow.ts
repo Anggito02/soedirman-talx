@@ -23,7 +23,7 @@ import {
   type Part,
 } from "./parts";
 import { buildKhusus, hasFormat, saveKhusus } from "./format";
-import { continuation, MAX_HOPS, nextSpeakerUnit, nextUnitBeforeSpeakers, type ChainParams } from "./chain";
+import { BRAINS_PER_HOP, continuation, MAX_HOPS, nextInstanceId, nextSpeakerUnit, nextUnitBeforeSpeakers, type ChainParams } from "./chain";
 import { cleanExtraction, cleanSpeakerSummary } from "./postprocess";
 import { summarizeWithCheck } from "./summarize";
 import { extractionPrompt, PROMPT_VERSION, speakerPrompt } from "./prompts";
@@ -115,11 +115,21 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
     const hop = params.hop ?? 0;
     const db = this.env.DATABASE_URL;
     const ai = this.env.AI as unknown as AiRunner;
-    /** Memulai instance lanjutan; instance baru berjalan di pemanggilan baru dengan jatah permintaan yang segar. */
+    /**
+     * Memulai instance lanjutan; instance baru berjalan di pemanggilan baru dengan jatah permintaan yang segar. Id-nya
+     * pasti per hop, jadi bila langkah ini diulang setelah instance sempat dibuat, instance itu dipakai lagi.
+     */
     const handOff = (patch: Partial<PipelineParams> = {}) =>
       step.do("lanjutkan", DB_STEP, async () => {
-        const next = await this.env.PIPELINE.create({ id: `${recordingId}-${Date.now()}`, params: continuation(params, patch) });
-        return next.id;
+        const id = nextInstanceId(params, event.instanceId);
+        try {
+          const next = await this.env.PIPELINE.create({ id, params: continuation(params, event.instanceId, patch) });
+          return next.id;
+        } catch (cause) {
+          const existing = await this.env.PIPELINE.get(id).catch(() => null);
+          if (existing) return existing.id;
+          throw cause;
+        }
       });
     try {
       if (hop >= MAX_HOPS) throw new UserFacingError("Pemrosesan rekaman ini terlalu panjang. Coba proses ulang.");
@@ -205,9 +215,8 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
                   const segments = transcription.segments.map((seg) =>
                     seg.speaker === undefined ? seg : { ...seg, speaker: base + Math.min(seg.speaker, SPEAKER_STRIDE - 1) },
                   );
-                  await saveChunkSegments(db, ownerId, recordingId, chunk.seq, placeChunkSegments(chunk, next, segments, previous));
-                  await logUsage(db, ownerId, { recordingId, stage: "transkripsi", model, audioMs: transcription.durationMs });
-                  await updateRecording(db, ownerId, recordingId, {
+                  await saveChunkSegments(db, ownerId, recordingId, chunk.seq, placeChunkSegments(chunk, next, segments, previous), {
+                    usage: { stage: "transkripsi", model, audioMs: transcription.durationMs },
                     progress: `Mentranskripsi bagian ${i + 1} dari ${job.chunks.length}`,
                   });
                   return { durationMs: transcription.durationMs ?? 0 };
@@ -386,15 +395,23 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
       await step.do("selesai", DB_STEP, () => updateRecording(db, ownerId, recordingId, { status: "done", progress: null, error: null }));
 
       // Collective Brain yang dipilih sebelum rekaman selesai (mis. saat mulai merekam) menyusun versinya sekarang.
-      // Kegagalannya tidak menggagalkan rekaman; versinya bisa disusun dari halaman rekaman.
+      // Kegagalannya tidak menggagalkan rekaman; versinya bisa disusun dari halaman rekaman. Paling banyak
+      // BRAINS_PER_HOP per instance; sisanya di instance lanjutan (brain yang sudah dimulai tidak terdaftar lagi).
+      let moreBrains = false;
       try {
-        await step.do("versi-brain", DB_STEP, async () => {
-          for (const brainId of await collectiveBrainsToBuild(db, ownerId, recordingId)) {
+        moreBrains = await step.do("versi-brain", DB_STEP, async () => {
+          const pending = await collectiveBrainsToBuild(db, ownerId, recordingId);
+          for (const brainId of pending.slice(0, BRAINS_PER_HOP)) {
             await startBrainVersion(db, ownerId, brainId, recordingId);
           }
+          return pending.length > BRAINS_PER_HOP;
         });
       } catch (cause) {
         console.error("versi-brain gagal", { recordingId, error: cause instanceof Error ? cause.name : "unknown" });
+      }
+      if (moreBrains) {
+        await handOff();
+        return;
       }
 
       // Saran koneksi (bagian 11) dihitung setelah rekaman selesai; kegagalannya tidak menggagalkan rekaman.

@@ -111,15 +111,28 @@ export async function updateRecording(
   await withUser(databaseUrl, ownerId, (tx) => tx.update(recordings).set(patch).where(eq(recordings.id, recordingId)));
 }
 
-/** Mengganti transkrip satu potongan; aman diulang bila langkahnya dicoba lagi. */
+/**
+ * Mengganti transkrip satu potongan; aman diulang bila langkahnya dicoba lagi. Catatan pemakaian dan progres rekaman
+ * ikut disimpan di transaksi yang sama, supaya satu potongan hanya memakai satu permintaan ke database (batas 50
+ * permintaan keluar per pemanggilan, docs/PLAN.md bagian 26).
+ */
 export async function saveChunkSegments(
   databaseUrl: string,
   ownerId: string,
   recordingId: string,
   chunkSeq: number,
   segments: PlacedSegment[],
+  after: { usage: { stage: string; model: string; audioMs?: number | null }; progress: string },
 ): Promise<void> {
   await withUser(databaseUrl, ownerId, async (tx) => {
+    await tx.insert(usageLog).values({
+      ownerId,
+      recordingId,
+      stage: after.usage.stage,
+      model: after.usage.model,
+      audioMs: after.usage.audioMs ?? null,
+    });
+    await tx.update(recordings).set({ progress: after.progress }).where(eq(recordings.id, recordingId));
     await tx
       .delete(transcriptSegments)
       .where(and(eq(transcriptSegments.recordingId, recordingId), eq(transcriptSegments.chunkSeq, chunkSeq)));

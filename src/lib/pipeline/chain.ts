@@ -11,6 +11,8 @@
 export const CHUNKS_PER_HOP = 6;
 export const PARTS_PER_HOP = 3;
 export const SPEAKERS_PER_HOP = 3;
+/** Collective Brain yang mulai menyusun versinya per instance (tiap brain ±3 permintaan keluar). */
+export const BRAINS_PER_HOP = 5;
 /** Pengaman dari rantai yang tidak berujung. */
 export const MAX_HOPS = 100;
 
@@ -20,6 +22,8 @@ export interface ChainParams {
   ownerId: string;
   /** Urutan instance dalam rantai ini, mulai 0. */
   hop?: number;
+  /** Id instance pertama rantai ini; dasar id instance lanjutan. */
+  chainId?: string;
   /** Potongan audio yang sudah ditranskripsi di rantai ini (termasuk yang tidak berisi ucapan). */
   chunksDone?: number[];
   /** Pembicara yang sudah dirangkum atau dilewati di rantai ini. */
@@ -79,12 +83,21 @@ export function nextSpeakerUnit(candidates: number[], params: ChainParams): Extr
   return pending.length > 0 ? { kind: "speakers", speakers: pending.slice(0, SPEAKERS_PER_HOP) } : { kind: "finish" };
 }
 
+/**
+ * Id instance lanjutan. Selalu sama untuk hop yang sama dalam satu rantai, sehingga langkah "lanjutkan" yang diulang
+ * tidak membuat rantai kedua. Rantai baru dari "Proses ulang" punya instance pertama lain, jadi id-nya tidak bertabrakan.
+ */
+export function nextInstanceId(params: ChainParams, currentInstanceId: string): string {
+  return `${params.chainId ?? currentInstanceId}-h${(params.hop ?? 0) + 1}`;
+}
+
 /** Parameter instance lanjutan. */
-export function continuation(params: ChainParams, patch: Partial<ChainParams> = {}): ChainParams {
+export function continuation(params: ChainParams, currentInstanceId: string, patch: Partial<ChainParams> = {}): ChainParams {
   return {
     recordingId: params.recordingId,
     ownerId: params.ownerId,
     hop: (params.hop ?? 0) + 1,
+    chainId: params.chainId ?? currentInstanceId,
     chunksDone: params.chunksDone ?? [],
     speakersDone: params.speakersDone ?? [],
     skipped: params.skipped ?? [],

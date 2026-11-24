@@ -5,6 +5,7 @@ import { callAsAnonymous, readAsUser, withUser } from "@/lib/db/client";
 import { shareLinks } from "@/lib/db/schema";
 import type { SummaryLayers } from "@/lib/pipeline/schemas";
 import { getBrainVersion, getRecordingDetail } from "@/lib/recordings/queries";
+import type { CreatedShareLink, ShareLinkItem } from "./api";
 import { MAX_ACTIVE_LINKS, SHARE_DURATIONS, SHARE_TOKEN_PATTERN, type ShareDuration } from "./durations";
 import { buildShareSnapshot, MAX_SNAPSHOT_CHARS, shareSnapshotSchema, type ShareSnapshot } from "./snapshot";
 
@@ -24,17 +25,7 @@ export class ShareError extends Error {
   }
 }
 
-export interface ShareLinkItem {
-  id: string;
-  brainId: string | null;
-  brainName: string | null;
-  anonymized: boolean;
-  expiresAt: string;
-  createdAt: string;
-  viewCount: number;
-  /** Dibuat pengguna yang sedang melihat. */
-  mine: boolean;
-}
+export type { ShareLinkItem } from "./api";
 
 const brainRow = z.object({ name: z.string(), type: z.enum(["main", "private", "collective"]) });
 
@@ -42,7 +33,7 @@ export async function createShareLink(
   db: string,
   userId: string,
   input: { recordingId: string; brainId: string | null; duration: ShareDuration; anonymize: boolean },
-): Promise<{ id: string; token: string; expiresAt: string }> {
+): Promise<CreatedShareLink> {
   const detail = await getRecordingDetail(db, userId, input.recordingId);
   if (!detail) throw new ShareError("Rekaman tidak ditemukan.", 404);
   if (detail.recording.status !== "done") throw new ShareError("Rekaman ini belum selesai diproses.", 409);

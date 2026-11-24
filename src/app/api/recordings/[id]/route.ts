@@ -20,10 +20,10 @@ export async function GET(_request: Request, { params }: Context) {
   const rows = await readAsUser(
     databaseUrl(),
     user.id,
-    // `stale`: masih "diproses" tetapi tidak berubah lebih dari 30 menit; alur pemrosesan kemungkinan berhenti
-    // (docs/PLAN.md bagian 26), jadi pemilik boleh memproses ulang.
+    // `stale`: masih "diproses" tetapi tidak berubah lebih dari 45 menit; alur pemrosesan kemungkinan berhenti
+    // (docs/PLAN.md bagian 26), jadi pemilik boleh memproses ulang. Ambangnya sama dengan `retry/route.ts`.
     (sql) => sql`select status, progress, error,
-                        status in ('queued', 'transcribing', 'summarizing') and updated_at < now() - interval '30 minutes' as stale
+                        status in ('queued', 'transcribing', 'summarizing') and updated_at < now() - interval '45 minutes' as stale
                  from recordings where id = ${id}`,
   );
   const row = statusRow.safeParse(rows[0]);

@@ -30,7 +30,7 @@ export function StatusPanel({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  // Masih "diproses" tetapi tidak berubah lebih dari 30 menit (docs/PLAN.md bagian 26).
+  // Masih "diproses" tetapi tidak berubah lebih dari 45 menit (docs/PLAN.md bagian 26).
   const [stale, setStale] = useState(false);
   const lastSeen = useRef(`${status}|${progress}`);
 
@@ -97,7 +97,7 @@ export function StatusPanel({
             <p className="font-bold text-nila-pekat">{progress ? progressText(progress, t) : t("Sedang diproses")}</p>
             <p className="text-sm text-muted-foreground">
               {stale
-                ? t("Pemrosesan tidak bergerak lebih dari 30 menit dan kemungkinan berhenti. Proses ulang melanjutkan dari tahap terakhir yang tersimpan.")
+                ? t("Pemrosesan tidak bergerak lebih dari 45 menit dan kemungkinan berhenti. Proses ulang melanjutkan dari tahap terakhir yang tersimpan.")
                 : t("Biasanya beberapa menit untuk rekaman satu jam. Halaman ini diperbarui sendiri; boleh ditinggal.")}
             </p>
           </div>

@@ -25,11 +25,9 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
 - Bagian 27: link berbagi publik berbatas waktu.
 
 **Belum selesai, urut prioritas:**
-1. **6 temuan MEDIUM release-gate** di `docs/RELEASE_REPORT.md`. Belum diperbaiki dan sudah ikut ke produksi atas
-   izin pemilik. Yang terpenting:
-   - batas 30 hari link berbagi bisa diakali lewat `created_at`;
-   - pemrosesan ganda: ambang "macet" 30 menit, dan id instance lanjutan yang tidak deterministik.
-   Perbaiki hanya setelah pemilik setuju.
+1. **6 temuan MEDIUM release-gate** di `docs/RELEASE_REPORT.md`: sudah diperbaiki di `fase-1`, tapi belum di
+   produksi. Migrasi `0025` (aturan baris link berbagi) sudah berlaku di database. Langkah berikutnya:
+   `release-gate`, lalu merge ke `main` atas izin pemilik.
 2. **Cek setelah deploy:** Cron Trigger `17 3 * * *` terdaftar di dasbor Cloudflare (Worker `soedirman-talx`).
 3. **Rekaman 53 menit:** "Pengarahan Komandan Martin" berstatus gagal karena jatah AI harian habis. Pemilik akan
    menekan "Proses ulang" setelah jatahnya pulih. Pemrosesan akan langsung lanjut ke tahap summary.
@@ -1163,7 +1161,14 @@ Disepakati dengan pemilik proyek lewat tanya jawab, 24 November 2026.
    yang sama. Setiap instance memeriksa dulu apa yang sudah selesai di database dan melewatinya.
 2. Koneksi database per langkah dikurangi: penyimpanan ekstraksi, catatan pemakaian, dan progres digabung dalam satu
    transaksi.
-3. Rekaman yang statusnya tidak berubah lebih dari 30 menit dianggap macet. Pemilik melihat tombol "Proses ulang".
+3. Rekaman yang statusnya tidak berubah lebih dari 45 menit dianggap macet. Pemilik melihat tombol "Proses ulang".
+   Ambangnya lebih lama dari langkah terpanjang yang tidak memperbarui rekaman (transkripsi satu berkas, 30 menit per
+   percobaan), supaya rekaman yang masih diproses tidak diproses dua kali. Semula 30 menit; dinaikkan setelah
+   release-gate 24 November 2026.
+5. Id instance lanjutan pasti per hop: `<id instance pertama>-h<hop>`. Langkah "lanjutkan" yang diulang memakai lagi
+   instance yang sudah dibuat, tidak membuat rantai kedua. Rantai baru dari "Proses ulang" punya instance pertama lain.
+6. Transkripsi per potongan menyimpan segmen, catatan pemakaian, dan progres dalam satu transaksi. Versi Collective
+   Brain dimulai paling banyak 5 per instance, dan sisanya dikerjakan di instance lanjutan.
 4. Proses ulang memakai transkrip yang sudah tersimpan bila ada, jadi Deepgram tidak dibayar dua kali, dan hanya
    menyusun ulang tahap yang belum selesai.
 
@@ -1223,6 +1228,8 @@ waktu supaya data tidak menumpuk.
     `token_hash`, `snapshot` (jsonb), `anonymized`, `expires_at`, `revoked_at`, `view_count`, `created_at`;
   - Row Level Security: baca dan cabut oleh pembuat, pemilik rekaman, dan pemilik brain. Membuat hanya bila pengguna
     boleh membagikan sumbernya (lihat "Pembuat"). Diberi `GRANT` ke `app_user` dan punya tes di `tests/db/`.
+  - Batas 30 hari dihitung dari `now()` saat link dibuat, dan `created_at` harus waktu sekarang. Dengan begitu,
+    pembuat link tidak bisa mengisi `created_at` di masa depan untuk memperpanjang masa berlaku (migrasi `0025`).
 - **Token**:
   - 32 bita acak, ditulis base64url di URL `/bagikan/<token>`;
   - database hanya menyimpan hash SHA-256, jadi isi database yang bocor tidak bisa dipakai membuka link;

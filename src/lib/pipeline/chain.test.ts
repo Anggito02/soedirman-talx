@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHUNKS_PER_HOP, continuation, nextSpeakerUnit, nextUnitBeforeSpeakers, PARTS_PER_HOP, type ChainInput } from "./chain";
+import { CHUNKS_PER_HOP, continuation, nextInstanceId, nextSpeakerUnit, nextUnitBeforeSpeakers, PARTS_PER_HOP, type ChainInput } from "./chain";
 
 const base: ChainInput = {
   layout: "stream",
@@ -61,13 +61,29 @@ describe("alur pemrosesan berantai", () => {
   });
 
   it("instance lanjutan membawa kemajuan rantai dan menaikkan nomor hop", () => {
-    expect(continuation({ ...base.params, hop: 4, speakersDone: [1] }, { skipped: ["format"] })).toEqual({
+    expect(continuation({ ...base.params, hop: 4, speakersDone: [1], chainId: "r-1" }, "r-1-h4", { skipped: ["format"] })).toEqual({
       recordingId: "r",
       ownerId: "u",
       hop: 5,
+      chainId: "r-1",
       chunksDone: [],
       speakersDone: [1],
       skipped: ["format"],
     });
+  });
+
+  it("id instance lanjutan pasti per hop dan berbeda antarrantai", () => {
+    // Instance pertama menjadi dasar id seluruh rantainya.
+    const first = { ...base.params };
+    expect(nextInstanceId(first, "r-1000")).toBe("r-1000-h1");
+    const second = continuation(first, "r-1000");
+    expect(second.chainId).toBe("r-1000");
+    // Langkah yang diulang menghasilkan id yang sama.
+    expect(nextInstanceId(second, "r-1000-h1")).toBe("r-1000-h2");
+    expect(nextInstanceId(second, "r-1000-h1")).toBe("r-1000-h2");
+    // "Proses ulang" memulai rantai baru dengan instance pertama lain.
+    expect(nextInstanceId(first, "r-2000")).toBe("r-2000-h1");
+    // Rantai lama yang dimulai sebelum `chainId` ada tetap mendapat id unik.
+    expect(nextInstanceId({ ...base.params, hop: 4 }, "r-1500")).toBe("r-1500-h5");
   });
 });

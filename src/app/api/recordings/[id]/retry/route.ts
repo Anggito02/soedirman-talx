@@ -6,8 +6,12 @@ import { databaseUrl, isUuid, jsonError, requireUser, startPipeline } from "@/li
 type Context = { params: Promise<{ id: string }> };
 
 /**
- * Mengulang pemrosesan rekaman yang gagal, atau yang macet (masih "diproses" tanpa perubahan lebih dari 30 menit).
+ * Mengulang pemrosesan rekaman yang gagal, atau yang macet (masih "diproses" tanpa perubahan lebih dari 45 menit).
  * Alur berantai melewati tahap yang sudah tersimpan, jadi pekerjaan tidak diulang dari nol (docs/PLAN.md bagian 26).
+ *
+ * Ambangnya harus lebih lama dari langkah terpanjang yang tidak memperbarui rekaman: transkripsi satu berkas boleh
+ * berjalan 30 menit per percobaan. Kalau lebih pendek, rekaman yang masih diproses tampil macet, dan "Proses ulang"
+ * menjalankan rantai kedua.
  */
 export async function POST(_request: Request, { params }: Context) {
   const user = await requireUser();
@@ -25,7 +29,7 @@ export async function POST(_request: Request, { params }: Context) {
             eq(recordings.status, "failed"),
             and(
               inArray(recordings.status, ["queued", "transcribing", "summarizing"]),
-              lt(recordings.updatedAt, sql`now() - interval '30 minutes'`),
+              lt(recordings.updatedAt, sql`now() - interval '45 minutes'`),
             ),
           ),
         ),

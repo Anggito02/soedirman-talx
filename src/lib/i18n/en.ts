@@ -977,8 +977,8 @@ export const EN: Record<string, string> = {
     "Request failed.",
   "Sedang diproses":
     "Processing",
-  "Pemrosesan tidak bergerak lebih dari 30 menit dan kemungkinan berhenti. Proses ulang melanjutkan dari tahap terakhir yang tersimpan.":
-    "Processing hasn't moved for more than 30 minutes and has probably stopped. Processing again continues from the last saved step.",
+  "Pemrosesan tidak bergerak lebih dari 45 menit dan kemungkinan berhenti. Proses ulang melanjutkan dari tahap terakhir yang tersimpan.":
+    "Processing hasn't moved for more than 45 minutes and has probably stopped. Processing again continues from the last saved step.",
   "Biasanya beberapa menit untuk rekaman satu jam. Halaman ini diperbarui sendiri; boleh ditinggal.":
     "Usually a few minutes for a one-hour recording. This page updates by itself; feel free to leave.",
   "Proses ulang":

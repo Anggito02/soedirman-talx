@@ -146,6 +146,16 @@ describe.skipIf(!url)("link berbagi", { timeout: 120_000 }, () => {
       () => "ditolak",
     );
     expect(tooLong).toBe("ditolak");
+    // `created_at` di masa depan tidak bisa dipakai untuk memperpanjang batas 30 hari, dan `created_at` palsu ditolak.
+    const backdated = (createdAt: Date, expiresAt: Date, hash: string) =>
+      withUser(url, ayu.id, (tx) =>
+        tx.insert(shareLinks).values({ recordingId: rec, createdBy: ayu.id, tokenHash: hash.repeat(64), snapshot: {}, createdAt, expiresAt }),
+      ).then(
+        () => "ok",
+        () => "ditolak",
+      );
+    expect(await backdated(new Date(Date.now() + 365 * 86_400_000), new Date(Date.now() + 380 * 86_400_000), "c")).toBe("ditolak");
+    expect(await backdated(new Date(Date.now() - 3 * 86_400_000), new Date(Date.now() - 2 * 86_400_000), "d")).toBe("ditolak");
     // Selain mencabut, kolom lain tidak bisa diubah (mis. memperpanjang masa berlaku).
     const extend = await withUser(url, ayu.id, (tx) =>
       tx.update(shareLinks).set({ expiresAt: new Date(Date.now() + 86_400_000) }).where(eq(shareLinks.recordingId, rec)),
@@ -179,6 +189,7 @@ describe.skipIf(!url)("link berbagi", { timeout: 120_000 }, () => {
     await revokeShareLink(url, ayu.id, link.id);
     expect(await openShareLink(url, link.token)).toBeNull();
 
+    // Pengguna tidak bisa membuat link yang sudah kedaluwarsa, jadi tanggalnya dimundurkan lewat koneksi pemilik tabel.
     const expiredToken = newInviteToken();
     const [expired] = await withUser(url, ayu.id, async (tx) =>
       tx
@@ -188,11 +199,11 @@ describe.skipIf(!url)("link berbagi", { timeout: 120_000 }, () => {
           createdBy: ayu.id,
           tokenHash: await hashInviteToken(expiredToken),
           snapshot: {},
-          createdAt: new Date(Date.now() - 3 * 86_400_000),
-          expiresAt: new Date(Date.now() - 2 * 86_400_000),
+          expiresAt: new Date(Date.now() + 60_000),
         })
         .returning({ id: shareLinks.id }),
     );
+    await neon(url)`update share_links set created_at = now() - interval '3 days', expires_at = now() - interval '2 days' where id = ${expired.id}`;
     expect(await openShareLink(url, expiredToken)).toBeNull();
     expect(await purgeShareLinks(url)).toBeGreaterThanOrEqual(1);
     const left = await withUser(url, ayu.id, (tx) => tx.select({ id: shareLinks.id }).from(shareLinks).where(eq(shareLinks.id, expired.id)));
