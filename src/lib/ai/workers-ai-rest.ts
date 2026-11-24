@@ -13,7 +13,7 @@ const responseSchema = z.object({
 });
 
 /** Nama model Workers AI, mis. "@cf/aisingapore/gemma-sea-lion-v4-27b-it". */
-const MODEL_NAME = /^@[\w-]+\/[\w.-]+(\/[\w.-]+)?$/;
+const MODEL_NAME = /^@[\w-]+\/\w[\w.-]*(\/\w[\w.-]*)?$/;
 
 export class RestAiRunner implements AiRunner {
   constructor(

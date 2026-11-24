@@ -69,9 +69,15 @@ export async function promptInstall(): Promise<boolean> {
   const event = deferred;
   if (!event) return false;
   deferred = null;
-  await event.prompt();
-  const { outcome } = await event.userChoice;
-  if (outcome === "accepted") markInstalled();
-  else notify();
-  return outcome === "accepted";
+  try {
+    await event.prompt();
+    const { outcome } = await event.userChoice;
+    if (outcome === "accepted") markInstalled();
+    return outcome === "accepted";
+  } catch {
+    // Event sudah dipakai atau tidak sah lagi; browser akan mengirim yang baru bila pemasangan masih mungkin.
+    return false;
+  } finally {
+    notify();
+  }
 }

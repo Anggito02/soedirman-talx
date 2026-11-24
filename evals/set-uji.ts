@@ -131,7 +131,12 @@ async function main() {
   const inner = new WorkersAiJsonGenerator(new RestAiRunner(env("SET_UJI_CF_ACCOUNT_ID"), env("SET_UJI_CF_API_TOKEN")));
   // Pemakaian dihitung supaya biaya satu jalan diketahui; jatah Workers AI dipakai bersama aplikasi produksi.
   const meter = { calls: 0, neurons: 0, inputTokens: 0, outputTokens: 0 };
-  const maxNeurons = Number(option(args, "--maks-neuron")) || DEFAULT_MAX_NEURONS;
+  const maxOption = option(args, "--maks-neuron");
+  const maxNeurons = maxOption === null ? DEFAULT_MAX_NEURONS : Number(maxOption);
+  if (!Number.isFinite(maxNeurons) || maxNeurons <= 0) {
+    console.error("--maks-neuron harus angka lebih dari 0.");
+    process.exit(1);
+  }
   let rateLimited = 0;
   const generator: JsonGenerator = {
     async generate(request) {
@@ -140,7 +145,8 @@ async function main() {
       }
       meter.calls++;
       const result = await inner.generate(request).catch((cause: unknown) => {
-        if (/\b429\b/.test(describe(cause)) && ++rateLimited >= MAX_RATE_LIMITED) {
+        if (!/\b429\b/.test(describe(cause))) rateLimited = 0;
+        else if (++rateLimited >= MAX_RATE_LIMITED) {
           throw new Error(`BATAS_PEMAKAIAN: ${MAX_RATE_LIMITED} kali beruntun ditolak 429 oleh Workers AI.`, { cause });
         }
         throw cause;

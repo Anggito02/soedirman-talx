@@ -45,8 +45,11 @@ export function InstallApp() {
         disabled={busy}
         onClick={async () => {
           setBusy(true);
-          await promptInstall();
-          setBusy(false);
+          try {
+            await promptInstall();
+          } finally {
+            setBusy(false);
+          }
         }}
       >
         <Download className="size-4" aria-hidden="true" />

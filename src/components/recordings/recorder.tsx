@@ -88,7 +88,13 @@ export function Recorder() {
   const requestWakeLock = useCallback(async () => {
     const nav = navigator as Navigator & { wakeLock?: { request(type: "screen"): Promise<WakeLockLike> } };
     try {
-      wakeLockRef.current = (await nav.wakeLock?.request("screen")) ?? null;
+      const lock = (await nav.wakeLock?.request("screen")) ?? null;
+      // Halaman bisa sudah ditinggalkan selama permintaan berjalan; jangan biarkan layar terus menyala.
+      if (lock && !mountedRef.current) {
+        void lock.release().catch(() => {});
+        return;
+      }
+      wakeLockRef.current = lock;
     } catch {
       wakeLockRef.current = null;
     }
@@ -197,11 +203,14 @@ export function Recorder() {
       recorder.onerror = () => interruptRef.current();
       const stopped = new Promise<void>((resolve) => {
         recorder.onstop = () => {
-          activeRef.current.delete(0);
-          // Berhenti tanpa diminta (mis. browser di latar belakang): sisa yang terekam diselamatkan.
-          if (!stoppingRef.current) interruptRef.current();
-          // Irisan terakhir dikirim sebelum onstop; tunggu sampai ikut tersimpan.
-          void saving.finally(resolve);
+          // Irisan terakhir dikirim sebelum onstop; tunggu sampai tersimpan dan masuk antrean unggah. Baru sesudah itu
+          // perekam dilepas dari daftar aktif, supaya stop() yang berjalan bersamaan selalu menunggunya.
+          void saving.finally(() => {
+            activeRef.current.delete(0);
+            resolve();
+            // Berhenti tanpa diminta (mis. browser di latar belakang): sisa yang terekam diselamatkan.
+            if (!stoppingRef.current) interruptRef.current();
+          });
         };
       });
       recorder.start(CHUNK_MS);
@@ -233,12 +242,15 @@ export function Recorder() {
             title: fields.title,
             savedAt: Date.now(),
           };
-          activeRef.current.delete(seq);
-          // Selesai hanya setelah potongan tersimpan dan masuk antrean unggah, supaya stop() tidak mendahuluinya.
+          // Selesai dan dilepas dari daftar aktif hanya setelah potongan tersimpan dan masuk antrean unggah, supaya stop()
+          // (termasuk karena gangguan) tidak mendahuluinya.
           void savePending(chunk)
             .catch(() => false)
             .then((persisted) => enqueueUpload(chunk, persisted))
-            .finally(resolve);
+            .finally(() => {
+              activeRef.current.delete(seq);
+              resolve();
+            });
         };
       });
       recorder.start();
@@ -349,7 +361,13 @@ export function Recorder() {
     interruptedRef.current = true;
     void stop();
   }
-  interruptRef.current = interrupt;
+  useEffect(() => {
+    interruptRef.current = interrupt;
+  });
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
 
   /** Memantau mikrofon: berakhir berarti perekaman terputus; dibisukan sistem berarti jeda tanpa suara. */
   function watchTrack(stream: MediaStream) {
@@ -365,6 +383,8 @@ export function Recorder() {
       mutedSinceRef.current = null;
       setMicMuted(false);
       if (since !== null && performance.now() - since >= NOTABLE_GAP_MS) {
+        // Terjemahan terbaru (bahasa bisa diganti selama merekam); bernama `t` supaya kuncinya terkumpul tes kamus.
+        const t = tRef.current;
         setGapNote(
           t("Mikrofon sempat tidak menerima suara sekitar {durasi}; bagian itu kosong di rekaman.", {
             durasi: formatDuration(performance.now() - since, t),
@@ -497,11 +517,17 @@ export function Recorder() {
             {t("Mikrofon sedang tidak menerima suara. Biasanya karena layar terkunci, ada panggilan masuk, atau aplikasi lain memakai mikrofon. Rekaman berlanjut begitu suara kembali.")}
           </p>
         )}
-        {recording && !micMuted && gapNote && (
-          <p role="status" className="w-full max-w-xl rounded-lg border border-border bg-background px-4 py-3 text-sm text-muted-foreground">
-            {gapNote}
-          </p>
-        )}
+        {/* Wadah pengumuman selalu ada supaya pembaca layar mengumumkan catatan jeda saat isinya muncul. */}
+        <p
+          role="status"
+          className={
+            recording && !micMuted && gapNote
+              ? "w-full max-w-xl rounded-lg border border-border bg-background px-4 py-3 text-sm text-muted-foreground"
+              : "sr-only"
+          }
+        >
+          {recording && !micMuted ? gapNote : null}
+        </p>
         {recording ? (
           <Button className="h-12 gap-2 bg-destructive px-8 text-base text-white hover:bg-destructive/90" onClick={stop}>
             <span aria-hidden="true" className="size-3 rounded-sm bg-white" />
