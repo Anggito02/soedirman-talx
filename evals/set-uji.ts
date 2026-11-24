@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { neon } from "@neondatabase/serverless";
 import { z } from "zod";
+import type { JsonGenerator } from "@/lib/ai/types";
 import { WorkersAiJsonGenerator } from "@/lib/ai/workers-ai";
 import { RestAiRunner } from "@/lib/ai/workers-ai-rest";
 import { readAsUser } from "@/lib/db/client";
@@ -120,7 +121,19 @@ async function main() {
     process.exit(1);
   }
 
-  const generator = new WorkersAiJsonGenerator(new RestAiRunner(env("CLOUDFLARE_ACCOUNT_ID"), env("CLOUDFLARE_API_TOKEN")));
+  const inner = new WorkersAiJsonGenerator(new RestAiRunner(env("CLOUDFLARE_ACCOUNT_ID"), env("CLOUDFLARE_API_TOKEN")));
+  // Pemakaian dihitung supaya biaya satu jalan diketahui; jatah Workers AI dipakai bersama aplikasi produksi.
+  const meter = { calls: 0, neurons: 0, inputTokens: 0, outputTokens: 0 };
+  const generator: JsonGenerator = {
+    async generate(request) {
+      meter.calls++;
+      const result = await inner.generate(request);
+      meter.neurons += result.usage.neurons ?? 0;
+      meter.inputTokens += result.usage.inputTokens ?? 0;
+      meter.outputTokens += result.usage.outputTokens ?? 0;
+      return result;
+    },
+  };
   const judge = async (
     layers: SummaryLayers,
     extracted: Array<{ partSeq: number; startMs: number; data: Extraction }>,
@@ -221,6 +234,9 @@ async function main() {
     "",
     `**Rata-rata: summary tersimpan ${lama ?? "–"}, summary baru ${baru ?? "–"}.**`,
     "",
+    `Pemakaian: ${meter.calls} panggilan AI, ${meter.inputTokens} token masuk, ${meter.outputTokens} token keluar` +
+      (meter.neurons ? `, ${Math.round(meter.neurons)} neuron.` : "."),
+    "",
     "| Rekaman | Jenis | Durasi | Versi lama | Skor lama | Skor baru | Tulis ulang | Gagal | Nilai manusia |",
     "|---|---|---|---|---|---|---|---|---|",
     ...rows
@@ -241,7 +257,7 @@ async function main() {
     "",
   ].join("\n");
   fs.mkdirSync(RESULT_DIR, { recursive: true });
-  fs.writeFileSync(path.join(RESULT_DIR, `${stamp}.json`), `${JSON.stringify({ promptVersion: PROMPT_VERSION, repeats, rataLama: lama, rataBaru: baru, rows }, null, 2)}\n`);
+  fs.writeFileSync(path.join(RESULT_DIR, `${stamp}.json`), `${JSON.stringify({ promptVersion: PROMPT_VERSION, repeats, rataLama: lama, rataBaru: baru, pemakaian: meter, rows }, null, 2)}\n`);
   fs.writeFileSync(path.join(RESULT_DIR, `${stamp}.md`), report);
   console.log(`\n${report}\nHasil: ${path.relative(ROOT, path.join(RESULT_DIR, `${stamp}.md`))}`);
 }
