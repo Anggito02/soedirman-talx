@@ -1070,4 +1070,7 @@ dipasang. Catat hasilnya per platform di bagian 21:
    rekaman?
 5. Matikan Wi-Fi dan data 30 detik selama merekam: apakah potongan terunggah setelah sinyal kembali?
 
+Bagian 1–3 lulus release-gate (GO dengan catatan; 1 HIGH perekam sudah diperbaiki dan diuji ulang), di-merge ke
+`main`, dan live di produksi 24 November 2026 (commit `90039da`) untuk diuji pemilik proyek di HP.
+
 Bagian 4 belum dikerjakan.
