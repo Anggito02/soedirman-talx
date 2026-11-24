@@ -533,8 +533,22 @@ export const EN: Record<string, string> = {
     "Couldn't join. Try again.",
   "Gabung ke brain ini":
     "Join this brain",
+  "Link undangan gagal dibuat. Coba lagi.":
+    "Couldn't create the invite link. Try again.",
   "Turunkan peranmu sendiri? Kamu tidak bisa menaikkannya lagi tanpa pemilik lain.":
     "Lower your own role? You can't raise it again without another owner.",
+  "Peran {nama} gagal diubah. Coba lagi.":
+    "Couldn't change {nama}'s role. Try again.",
+  "Keluar dari brain ini? Kamu tidak bisa melihatnya lagi sampai diundang ulang.":
+    "Leave this brain? You won't see it again until you're invited back.",
+  "Keluarkan {nama} dari brain ini?":
+    "Remove {nama} from this brain?",
+  "Gagal keluar dari brain. Coba lagi.":
+    "Couldn't leave the brain. Try again.",
+  "{nama} gagal dikeluarkan. Coba lagi.":
+    "Couldn't remove {nama}. Try again.",
+  "Undangan gagal dicabut. Coba lagi.":
+    "Couldn't revoke the invite. Try again.",
   "Anggota":
     "Members",
   "Anggota melihat rekaman yang dimasukkan ke brain ini, beserta summary versi brain ini. Summary pribadi, rekap suara, dan rekaman lain tetap hanya untuk pemiliknya.":

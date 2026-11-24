@@ -43,14 +43,15 @@ export function MembersPanel({
   const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
   const owner = myRole === "owner";
 
+  /** `failure` sudah diterjemahkan pemanggil; pesan dari server diterjemahkan di sini. */
   async function call(key: string, input: RequestInfo, init: RequestInit, failure: string): Promise<Response | null> {
     setError(null);
     setBusy(key);
     const response = await fetch(input, init).catch(() => null);
     setBusy(null);
     if (!response?.ok) {
-      const body = (await response?.json().catch(() => null)) as { error?: string } | null;
-      setError(t(body?.error ?? failure));
+      const body = (await response?.json().catch(() => null)) as { error?: unknown } | null;
+      setError(typeof body?.error === "string" ? t(body.error) : failure);
       return null;
     }
     return response;
@@ -61,7 +62,7 @@ export function MembersPanel({
       `invite-${role}`,
       `/api/brains/${brainId}/invites`,
       { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ role }) },
-      "Link undangan gagal dibuat. Coba lagi.",
+      t("Link undangan gagal dibuat. Coba lagi."),
     );
     if (!response) return;
     const body = (await response.json()) as { id: string; path: string };
@@ -88,7 +89,7 @@ export function MembersPanel({
       `role-${person.userId}`,
       `/api/brains/${brainId}/members/${encodeURIComponent(person.userId)}`,
       { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ role }) },
-      `Peran ${person.name} gagal diubah. Coba lagi.`,
+      t("Peran {nama} gagal diubah. Coba lagi.", { nama: person.name }),
     );
     if (response) router.refresh();
   }
@@ -96,14 +97,14 @@ export function MembersPanel({
   async function remove(person: BrainPerson) {
     const self = person.userId === meId;
     const question = self
-      ? "Keluar dari brain ini? Kamu tidak bisa melihatnya lagi sampai diundang ulang."
-      : `Keluarkan ${person.name} dari brain ini?`;
+      ? t("Keluar dari brain ini? Kamu tidak bisa melihatnya lagi sampai diundang ulang.")
+      : t("Keluarkan {nama} dari brain ini?", { nama: person.name });
     if (!window.confirm(question)) return;
     const response = await call(
       `remove-${person.userId}`,
       `/api/brains/${brainId}/members/${encodeURIComponent(person.userId)}`,
       { method: "DELETE" },
-      self ? "Gagal keluar dari brain. Coba lagi." : `${person.name} gagal dikeluarkan. Coba lagi.`,
+      self ? t("Gagal keluar dari brain. Coba lagi.") : t("{nama} gagal dikeluarkan. Coba lagi.", { nama: person.name }),
     );
     if (!response) return;
     if (self) router.push("/beranda");
@@ -111,7 +112,7 @@ export function MembersPanel({
   }
 
   async function revoke(item: BrainInvite) {
-    const response = await call(`revoke-${item.id}`, `/api/brains/${brainId}/invites/${item.id}`, { method: "DELETE" }, "Undangan gagal dicabut. Coba lagi.");
+    const response = await call(`revoke-${item.id}`, `/api/brains/${brainId}/invites/${item.id}`, { method: "DELETE" }, t("Undangan gagal dicabut. Coba lagi."));
     if (!response) return;
     // Tautan yang baru dibuat dan kini dicabut tidak boleh tetap tampil untuk disalin.
     if (created?.id === item.id) setCreated(null);

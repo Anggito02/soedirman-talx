@@ -816,6 +816,21 @@ terdengar seperti mesin, untuk didengar sambil berkendara atau berjalan.
 Rekap 2 sampai 3 menit sekitar 2.000 sampai 3.000 karakter. Dengan ElevenLabs itu sekitar $0,16 sampai $0,24
 (Rp2.600 sampai Rp4.000) per rekap; dengan Google atau Azure jauh lebih murah.
 
+### Kebijakan data Gemini (dicek 24 November 2026, belum diputuskan)
+
+Dari ketentuan Gemini API (berlaku 23 Maret 2026) dan halaman harganya:
+- **Tingkat gratis:** prompt dan respons, di sini naskah rekap yang disusun dari summary rekaman, dipakai Google untuk
+  meningkatkan produk. Data bisa dibaca peninjau manusia setelah dilepas dari akun dan API key. Ketentuannya meminta
+  agar informasi sensitif, rahasia, atau pribadi tidak dikirim ke tingkat gratis.
+- **Tingkat berbayar:** prompt dan respons tidak dipakai untuk meningkatkan produk. Data hanya dicatat sementara untuk
+  deteksi penyalahgunaan dan kewajiban hukum.
+- **Penentu berbayar:** project Google Cloud pemilik API key punya akun Cloud Billing yang aktif.
+- Tidak ada ketentuan khusus untuk text-to-speech.
+
+Selama uji coba dengan rekaman contoh, tingkat gratis masih sesuai keputusan awal bagian 17. **Sebelum rekap suara
+dipakai untuk rekaman asli yang sensitif**, pemilik proyek perlu mengaktifkan Cloud Billing pada project API key Gemini,
+atau menonaktifkan rekap suara untuk rekaman tersebut.
+
 ## 21. Catatan uji dari pemilik proyek
 
 - 15 November 2026: perekaman mikrofon di halaman Rekam sudah dicoba pemilik proyek dan berhasil.

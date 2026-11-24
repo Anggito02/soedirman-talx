@@ -23,6 +23,7 @@ import { summarizeWithCheck } from "@/lib/pipeline/summarize";
  *   npm run eval -- --hanya 3 hanya 3 rekaman pertama (untuk mencoba)
  *   npm run eval -- --ulang 3 tiap rekaman dijalankan 3 kali (maks 5) lalu dirata-rata; hasil AI berubah-ubah
  *   npm run eval -- --judul mk hanya rekaman yang judulnya memuat "mk"
+ *   npm run eval -- --maks-neuron 6000  batas pemakaian satu jalan (bawaan 4000; jatah gratis 10.000/hari)
  */
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -89,7 +90,11 @@ interface Row {
 }
 
 /** Jatah Workers AI habis (mis. jatah gratis harian): jalan berikutnya pasti gagal juga, jadi skrip berhenti. */
-const QUOTA_EXHAUSTED = /\b429\b.*(daily free allocation|neurons)/i;
+const QUOTA_EXHAUSTED = /\b429\b.*(daily free allocation|neurons)|BATAS_PEMAKAIAN/i;
+/** Batas neuron bawaan per jalan set uji: sisa jatah harian tetap cukup untuk aplikasi. */
+const DEFAULT_MAX_NEURONS = 4000;
+/** Berhenti setelah sekian galat 429 beruntun, walau bunyi pesannya berubah. */
+const MAX_RATE_LIMITED = 3;
 
 /** Pesan galat beserta penyebabnya (galat Zod atau penyedia), dipotong supaya laporan tetap terbaca. */
 function describe(cause: unknown): string {
@@ -126,10 +131,21 @@ async function main() {
   const inner = new WorkersAiJsonGenerator(new RestAiRunner(env("SET_UJI_CF_ACCOUNT_ID"), env("SET_UJI_CF_API_TOKEN")));
   // Pemakaian dihitung supaya biaya satu jalan diketahui; jatah Workers AI dipakai bersama aplikasi produksi.
   const meter = { calls: 0, neurons: 0, inputTokens: 0, outputTokens: 0 };
+  const maxNeurons = Number(option(args, "--maks-neuron")) || DEFAULT_MAX_NEURONS;
+  let rateLimited = 0;
   const generator: JsonGenerator = {
     async generate(request) {
+      if (meter.neurons >= maxNeurons) {
+        throw new Error(`BATAS_PEMAKAIAN: ${Math.round(meter.neurons)} neuron sudah terpakai (batas ${maxNeurons}; ubah dengan --maks-neuron).`);
+      }
       meter.calls++;
-      const result = await inner.generate(request);
+      const result = await inner.generate(request).catch((cause: unknown) => {
+        if (/\b429\b/.test(describe(cause)) && ++rateLimited >= MAX_RATE_LIMITED) {
+          throw new Error(`BATAS_PEMAKAIAN: ${MAX_RATE_LIMITED} kali beruntun ditolak 429 oleh Workers AI.`, { cause });
+        }
+        throw cause;
+      });
+      rateLimited = 0;
       meter.neurons += result.usage.neurons ?? 0;
       meter.inputTokens += result.usage.inputTokens ?? 0;
       meter.outputTokens += result.usage.outputTokens ?? 0;
@@ -227,7 +243,7 @@ async function main() {
       row.galat = describe(cause);
       console.error(`  gagal: ${row.galat}`);
       if (QUOTA_EXHAUSTED.test(row.galat)) {
-        console.error("Jatah Workers AI habis; set uji dihentikan. Coba lagi setelah jatah direset atau dengan paket Workers Paid.");
+        console.error("Batas pemakaian tercapai atau jatah Workers AI habis; set uji dihentikan.");
         row.lama = average(row.runsLama.map((r) => r.score.skor));
         row.baru = average(row.runsBaru.map((r) => r.score.skor));
         rows.push(row);

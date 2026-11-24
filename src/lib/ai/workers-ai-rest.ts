@@ -12,6 +12,9 @@ const responseSchema = z.object({
   errors: z.array(z.object({ message: z.string() })).default([]),
 });
 
+/** Nama model Workers AI, mis. "@cf/aisingapore/gemma-sea-lion-v4-27b-it". */
+const MODEL_NAME = /^@[\w-]+\/[\w.-]+(\/[\w.-]+)?$/;
+
 export class RestAiRunner implements AiRunner {
   constructor(
     private readonly accountId: string,
@@ -20,6 +23,8 @@ export class RestAiRunner implements AiRunner {
   ) {}
 
   async run(model: string, input: Record<string, unknown>): Promise<unknown> {
+    // Nama model masuk ke jalur URL apa adanya (mengandung "/"), jadi bentuknya dibatasi.
+    if (!MODEL_NAME.test(model)) throw new Error(`Nama model tidak sah: ${model}`);
     const response = await this.fetchImpl(
       `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(this.accountId)}/ai/run/${model}`,
       {

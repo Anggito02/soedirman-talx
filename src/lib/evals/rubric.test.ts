@@ -43,5 +43,15 @@ describe("Workers AI lewat REST", () => {
     );
     const error = await denied.run("@cf/model", {}).catch((e: Error) => e.message);
     expect(error).toBe("Workers AI REST 403: Authentication error");
+
+    // Nama model dengan "?" atau ".." tidak boleh mengarahkan panggilan ke jalur API lain.
+    let called = false;
+    const guarded = new RestAiRunner("akun", "rahasia", async () => {
+      called = true;
+      return Response.json({ success: true, result: {} });
+    });
+    await expect(guarded.run("@cf/model?x=1", {})).rejects.toThrow("Nama model tidak sah");
+    await expect(guarded.run("@cf/../../tokens", {})).rejects.toThrow("Nama model tidak sah");
+    expect(called).toBe(false);
   });
 });
