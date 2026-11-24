@@ -167,6 +167,9 @@ Dijaga oleh Row Level Security di database, tidak hanya di tampilan. Setiap atur
 6. Saran koneksi hanya dihitung dari data yang boleh diakses pengguna yang melihatnya.
 7. Summary di collective brain disusun dari konteks collective brain, tidak pernah dari Main Brain perorangan.
 8. File audio di storage hanya bisa diambil lewat tautan bertanda tangan berumur pendek.
+9. Link berbagi publik (bagian 27) hanya memuat salinan summary dan peta pikiran yang dibuat saat link dibuat,
+   tidak pernah transkrip, audio, atau isi Main Brain dan Private Brain. Link hanya bisa dibuka sebelum kedaluwarsa dan
+   selama belum dicabut. Isinya dibaca lewat satu fungsi database khusus, bukan dengan melonggarkan aturan 1–8.
 
 ## 7. Perekaman sesi panjang
 
@@ -632,6 +635,13 @@ data penyedia AI.
 
 - Bisa dipasang ke layar utama HP (PWA) dan tampilan yang nyaman di layar kecil.
 - Keputusan: perlu aplikasi native untuk perekaman latar belakang atau tidak, berdasarkan keluhan nyata tim.
+
+### Fase 6 — Link berbagi publik (usulan, setelah Fase 5)
+
+- Link view only berisi summary dan peta pikiran sebuah rekaman, dengan masa berlaku 1 jam sampai 30 hari.
+  Rinciannya di bagian 27.
+- Selesai jika: link bisa dibuat, dibuka tanpa login, dicabut, dan berhenti terbuka saat kedaluwarsa. Data yang
+  kedaluwarsa dibersihkan otomatis. Tes hak akses link lulus, dan release-gate GO.
 
 ## 15. Struktur folder
 
@@ -1153,3 +1163,54 @@ Disepakati dengan pemilik proyek lewat tanya jawab, 24 November 2026.
   saat dimasukkan, versi Collective Brain disusun di akhir pemrosesan (langkah `versi-brain`), hanya untuk brain yang
   belum pernah punya versi. Langkah ini belum diuji karena jatah AI habis.
 
+## 27. Link berbagi publik (view only, berbatas waktu)
+
+Disepakati dengan pemilik proyek lewat tanya jawab, 24 November 2026. Mirip berbagi artifact, tetapi link punya batas
+waktu supaya data tidak menumpuk.
+
+### Keputusan
+
+| Hal | Keputusan |
+|---|---|
+| Isi | Summary (poin-poin dan bagian khusus jenis sesi) dan peta pikiran. Tanpa transkrip, audio, kutipan bukti, dan ringkasan per pembicara. |
+| Pembuat | Pemilik rekaman membagikan summary dasar rekaman, atau versi Collective Brain yang memuatnya. Editor dan pemilik Collective Brain membagikan versi brain itu saja (aturan 7: tanpa konteks pribadi). |
+| Isi tetap | Salinan saat link dibuat. Proses ulang atau koreksi tidak mengubah link; untuk isi terbaru, buat link baru. |
+| Masa berlaku | Pilihan tetap: 1 jam, 6 jam, 24 jam, 3 hari, 7 hari, 30 hari. Tidak ada link tanpa batas. |
+| Kontrol | Link bisa dicabut lebih awal. Satu rekaman boleh punya beberapa link aktif. Pembuat melihat berapa kali tiap link dibuka. |
+| Pencabut | Pembuat link, pemilik rekaman, dan pemilik brain (untuk link versi brain). |
+| Rekaman dihapus | Semua link rekaman itu ikut mati. Rekaman dikeluarkan dari Collective Brain: link versi brain itu ikut mati. |
+| Nama pembicara | Saat membuat link ada pilihan "Samarkan nama pembicara". Nama diganti Pembicara 1, 2, … di salinan, termasuk di dalam teks summary dan peta pikiran. |
+
+### Rancangan teknis
+
+- **Tabel `share_links`**:
+  - kolom: `id`, `recording_id` (hapus berantai), `brain_id` (null untuk summary dasar; hapus berantai), `created_by`,
+    `token_hash`, `snapshot` (jsonb), `anonymized`, `expires_at`, `revoked_at`, `view_count`, `created_at`;
+  - Row Level Security: baca dan cabut oleh pembuat, pemilik rekaman, dan pemilik brain. Membuat hanya bila pengguna
+    boleh membagikan sumbernya (lihat "Pembuat"). Diberi `GRANT` ke `app_user` dan punya tes di `tests/db/`.
+- **Token**:
+  - 32 bita acak, ditulis base64url di URL `/bagikan/<token>`;
+  - database hanya menyimpan hash SHA-256, jadi isi database yang bocor tidak bisa dipakai membuka link;
+  - token hanya tampil sekali saat dibuat, dengan tombol salin (dan bagikan di HP).
+- **Membuka link**:
+  - halaman publik tanpa login lewat fungsi database `open_share_link(hash)` (`security definer`);
+  - fungsi itu mengembalikan salinan hanya bila belum kedaluwarsa dan belum dicabut, lalu menambah `view_count`;
+  - halaman memakai `noindex`, `Referrer-Policy: no-referrer`, dan `Cache-Control: no-store`;
+  - link yang kedaluwarsa, dicabut, atau tidak ada menampilkan pesan yang sama: "Link ini sudah tidak berlaku". Dengan
+    begitu penerima tidak bisa menebak link mana yang pernah ada.
+- **Salinan**:
+  - dibangun di server dari data yang tervalidasi Zod: lapisan summary, bagian khusus, dan pohon mind map;
+  - dibatasi ukurannya (mis. 200 KB);
+  - penyamaran nama dilakukan saat salinan dibuat, jadi nama asli tidak pernah tersimpan di link.
+- **Pembersihan otomatis**:
+  - Cron Trigger Worker harian (tersedia di paket gratis) menghapus link yang kedaluwarsa atau dicabut lebih dari 1 hari;
+  - `remove_recording_from_brain` ikut menghapus link versi brain itu.
+- **Tampilan**:
+  - di halaman rekaman, tombol "Bagikan" membuka panel berisi pilihan versi, masa berlaku, dan samarkan nama;
+  - panel itu juga menampilkan daftar link aktif dengan sisa waktu, jumlah dilihat, dan tombol cabut;
+  - halaman publik berisi judul, tanggal, jenis sesi, summary, dan mind map (hanya baca), serta keterangan "Berlaku
+    sampai …". Bahasa antarmukanya mengikuti browser penerima; isi summary tetap bahasa aslinya.
+- **Batas pemakaian**: paling banyak 20 link aktif per rekaman. Membuka link tidak memanggil AI sama sekali, jadi tidak
+  memakai jatah Workers AI.
+
+**Status 24 November 2026:** rancangan disepakati, belum dikerjakan.
