@@ -40,7 +40,7 @@ function env(name: string): string {
   const value = process.env[name];
   if (!value) {
     console.error(
-      `${name} belum diisi di .env.local. Set uji butuh DATABASE_URL, CLOUDFLARE_ACCOUNT_ID, dan CLOUDFLARE_API_TOKEN ` +
+      `${name} belum diisi di .env.local. Set uji butuh DATABASE_URL, SET_UJI_CF_ACCOUNT_ID, dan SET_UJI_CF_API_TOKEN ` +
         "(token API Cloudflare dengan izin Workers AI). Lihat docs/PLAN.md bagian 24.",
     );
     process.exit(1);
@@ -121,7 +121,9 @@ async function main() {
     process.exit(1);
   }
 
-  const inner = new WorkersAiJsonGenerator(new RestAiRunner(env("CLOUDFLARE_ACCOUNT_ID"), env("CLOUDFLARE_API_TOKEN")));
+  // Nama khusus, bukan CLOUDFLARE_*: alat Cloudflare (dev server) membaca .env.local dan akan memakai token itu untuk
+  // login, padahal token ini hanya berizin Workers AI, sehingga dev server gagal menyala.
+  const inner = new WorkersAiJsonGenerator(new RestAiRunner(env("SET_UJI_CF_ACCOUNT_ID"), env("SET_UJI_CF_API_TOKEN")));
   // Pemakaian dihitung supaya biaya satu jalan diketahui; jatah Workers AI dipakai bersama aplikasi produksi.
   const meter = { calls: 0, neurons: 0, inputTokens: 0, outputTokens: 0 };
   const generator: JsonGenerator = {
@@ -182,7 +184,15 @@ async function main() {
 
       for (let run = 0; run < repeats; run++) {
         // Summary tersimpan tetap sama; yang diulang hanya pemeriksaannya, karena pemeriksa AI juga berubah-ubah.
-        if (storedLayers?.success) row.runsLama.push(await judge(storedLayers.data, extracted, transcript));
+        // Pemeriksaan yang gagal (mis. jawaban model tidak sesuai bentuk) dilewati, tidak menghentikan rekaman ini.
+        if (storedLayers?.success) {
+          const judged = await judge(storedLayers.data, extracted, transcript).catch((cause: unknown) => {
+            if (QUOTA_EXHAUSTED.test(describe(cause))) throw cause;
+            console.error(`  pemeriksaan summary tersimpan, jalan ${run + 1}, gagal: ${describe(cause)}`);
+            return null;
+          });
+          if (judged) row.runsLama.push(judged);
+        }
         const fresh = await summarizeWithCheck(generator, {
           base: {
             sessionType: job.sessionType,
@@ -205,7 +215,13 @@ async function main() {
           continue;
         }
         // Dinilai ulang dengan pemeriksa yang sama seperti summary tersimpan, supaya perbandingannya adil.
-        row.runsBaru.push({ ...(await judge(fresh.layers, extracted, transcript)), ditulisUlang: fresh.rewritten });
+        const judged = await judge(fresh.layers, extracted, transcript).catch((cause: unknown) => {
+          if (QUOTA_EXHAUSTED.test(describe(cause))) throw cause;
+          row.gagalBaru.push(describe(cause));
+          console.error(`  pemeriksaan summary baru, jalan ${run + 1}, gagal: ${describe(cause)}`);
+          return null;
+        });
+        if (judged) row.runsBaru.push({ ...judged, ditulisUlang: fresh.rewritten });
       }
     } catch (cause) {
       row.galat = describe(cause);

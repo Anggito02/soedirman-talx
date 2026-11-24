@@ -122,8 +122,10 @@ export const qualitySchema = z.object({
   masalah: z.array(
     z.object({
       jenis: z.enum(["tidak_didukung", "topik_hilang", "sulit_dipahami"]),
-      butir: z.string(),
-      alasan: z.string(),
+      // Model kadang lupa mengisi salah satu kolom (set uji 24 Nov 2026). Masalahnya tetap dihitung; tanpa ini seluruh
+      // pemeriksaan ditolak dan langkah summary diulang dari awal.
+      butir: z.string().nullish().transform((v) => v ?? ""),
+      alasan: z.string().nullish().transform((v) => v ?? ""),
     }),
   ),
 });

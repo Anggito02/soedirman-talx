@@ -895,7 +895,9 @@ Disepakati dengan pemilik proyek 23 November 2026.
 
 - **Cara jalan:** skrip `evals/set-uji.ts` dijalankan dari laptop (`npm run eval`). Skrip memanggil Workers AI lewat
   REST API Cloudflare dengan token khusus Workers AI milik pemilik proyek, yang ia taruh sendiri di `.env.local`
-  (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`). Panggilan tetap lewat `src/lib/ai/` (adaptor REST untuk
+  (`SET_UJI_CF_ACCOUNT_ID`, `SET_UJI_CF_API_TOKEN`). Namanya sengaja bukan `CLOUDFLARE_*`, karena dev server
+  membaca `.env.local` dan akan memakai `CLOUDFLARE_API_TOKEN` untuk login. Token ini hanya berizin Workers AI, jadi
+  dev server gagal menyala (ditemukan 24 November 2026). Panggilan tetap lewat `src/lib/ai/` (adaptor REST untuk
   `AiRunner`), dan tidak ada yang ditambahkan ke aplikasi produksi.
 - **Set uji:** semua rekaman berstatus selesai yang berdurasi minimal 1 menit, dicatat di `evals/set-uji.json`
   (id rekaman dan judul). Rekaman baru bisa ditambahkan ke daftar itu.
@@ -948,3 +950,17 @@ Lanjutan 23 November 2026:
   bersama oleh aplikasi produksi, jadi rekaman baru gagal di tahap summary sampai jatah direset (00.00 UTC). Satu
   set uji tiga kali jalan butuh sekitar 90 panggilan AI, lebih dari jatah gratis. Ini butir "aktifkan paket Workers
   Paid" di Fase 4 dan menunggu keputusan pemilik proyek.
+
+Lanjutan 24 November 2026 (token REST di akun yang benar, dua kali jalan per rekaman, instruksi `2026-11-23.2`,
+48 panggilan, 4.615 neuron):
+- Rata-rata summary tersimpan 90,8, summary baru 85. Empat rekaman tetap 100. Turunnya rata-rata berasal dari dua
+  jalan yang pemeriksaannya gagal ("MK 1" dan "Musyawarah").
+- Kegagalan itu terjadi karena pemeriksa mutu kadang tidak mengisi `butir` atau `alasan`. Hal yang sama terjadi di
+  produksi: langkah summary diulang dari awal. Skema pemeriksaan kini menerima kolom kosong, dan pemeriksaan yang gagal
+  di set uji tidak lagi menghentikan rekaman itu.
+- **Batas set uji:** summary disusun ulang dari ekstraksi tersimpan. Kesalahan "MK 1" (generalisasi dari satu contoh)
+  sudah ada di ekstraksi lama, jadi aturan baru untuk tahap ekstraksi tidak teruji dengan cara ini. Mengujinya butuh
+  ekstraksi ulang (biaya beberapa kali lipat). Ini sebaiknya dilakukan saat membandingkan model frontier yang akan
+  menggantikan gemma.
+- Pemilik proyek berencana mengganti model AI sementara ini dengan model frontier. Penyetelan instruksi khusus untuk
+  gemma dihentikan; set uji dipakai untuk membandingkan model nanti.

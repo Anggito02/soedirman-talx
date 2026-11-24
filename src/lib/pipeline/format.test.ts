@@ -63,3 +63,14 @@ describe("bagian khusus per jenis sesi", () => {
     expect(khususSchema.safeParse({ jenis: "meeting", tugas: [] }).success).toBe(true);
   });
 });
+
+describe("pemeriksaan mutu", () => {
+  it("masalah tanpa butir atau alasan tetap dihitung, tidak menolak seluruh pemeriksaan", async () => {
+    const { qualitySchema } = await import("./schemas");
+    const parsed = qualitySchema.parse({ skorMudahDipahami: 4, masalah: [{ jenis: "tidak_didukung", butir: "x" }, { jenis: "topik_hilang", alasan: null }] });
+    expect(parsed.masalah).toEqual([
+      { jenis: "tidak_didukung", butir: "x", alasan: "" },
+      { jenis: "topik_hilang", butir: "", alasan: "" },
+    ]);
+  });
+});
