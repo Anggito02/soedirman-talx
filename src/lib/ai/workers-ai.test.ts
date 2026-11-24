@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
+  AI_QUOTA_MESSAGE,
   AiProviderError,
   callModel,
   extractJson,
@@ -121,6 +122,14 @@ describe("callModel", () => {
   it("menandai keluaran rusak sebagai tidak layak dicoba ulang", async () => {
     const error = await callModel(runner({ aneh: true }), "m", {}, mapTextOutput).catch((e: unknown) => e);
     expect(error).toMatchObject({ name: "AiProviderError", retryable: false });
+  });
+
+  it("jatah harian habis: pesan khas dan tidak dicoba ulang", async () => {
+    const ai: AiRunner = {
+      run: async () => Promise.reject(new Error("4006: you have used up your daily free allocation of 10,000 neurons")),
+    };
+    const error = await callModel(ai, "m", {}, mapTextOutput).catch((e: unknown) => e);
+    expect(error).toMatchObject({ name: "AiProviderError", message: AI_QUOTA_MESSAGE, retryable: false });
   });
 
   it("berhenti menunggu setelah batas waktu", async () => {

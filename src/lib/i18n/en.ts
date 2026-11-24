@@ -219,8 +219,8 @@ export const EN: Record<string, string> = {
     "A recap can be made once the summary is done.",
   "Rekap sedang dibuat.":
     "The recap is being made.",
-  "Hanya rekaman yang gagal yang bisa diproses ulang.":
-    "Only failed recordings can be processed again.",
+  "Hanya rekaman yang gagal atau macet yang bisa diproses ulang.":
+    "Only failed or stuck recordings can be processed again.",
   "Bagian transkrip tidak ditemukan.":
     "Transcript part not found.",
   "Pembicara tidak ditemukan.":
@@ -911,14 +911,16 @@ export const EN: Record<string, string> = {
     "Request failed.",
   "Sedang diproses":
     "Processing",
+  "Pemrosesan tidak bergerak lebih dari 30 menit dan kemungkinan berhenti. Proses ulang melanjutkan dari tahap terakhir yang tersimpan.":
+    "Processing hasn't moved for more than 30 minutes and has probably stopped. Processing again continues from the last saved step.",
   "Biasanya beberapa menit untuk rekaman satu jam. Halaman ini diperbarui sendiri; boleh ditinggal.":
     "Usually a few minutes for a one-hour recording. This page updates by itself; feel free to leave.",
+  "Proses ulang":
+    "Process again",
   "Pemrosesan gagal.":
     "Processing failed.",
   "Tahap yang sudah selesai disimpan, jadi mengulang tidak memulai dari nol.":
     "Finished steps are saved, so retrying doesn't start from scratch.",
-  "Proses ulang":
-    "Process again",
   "Upload belum ditandai selesai":
     "Upload not marked as finished",
   "Bila semua bagian rekaman sudah ter-upload, proses sekarang. Bila belum, buka halaman Rekam di perangkat yang dipakai merekam untuk mengupload sisanya.":
@@ -1003,12 +1005,18 @@ export const EN: Record<string, string> = {
     "The recap script is empty. Try making it again.",
   "Audio rekaman tidak ditemukan di penyimpanan.":
     "The recording's audio wasn't found in storage.",
+  "Pemrosesan rekaman ini terlalu panjang. Coba proses ulang.":
+    "Processing this recording took too many steps. Try processing it again.",
   "Rekaman ini belum punya audio.":
     "This recording has no audio yet.",
   "Rekaman ini hanya bisa diproses dengan pemisahan pembicara.":
     "This recording can only be processed with speaker separation.",
   "Tidak ada ucapan yang terdengar di rekaman ini.":
     "No speech could be heard in this recording.",
+  "Jatah AI harian sudah habis. Hasil yang sudah ada tersimpan; proses ulang lagi setelah jatahnya pulih (biasanya esok hari).":
+    "The daily AI allowance has run out. Results so far are saved; process again once the allowance resets (usually the next day).",
+  "Pemrosesan gagal. Coba lagi beberapa saat lagi.":
+    "Processing failed. Try again in a moment.",
   "Ringkas: hanya yang terpenting":
     "Brief: only what matters most",
   "Sedang: seimbang":

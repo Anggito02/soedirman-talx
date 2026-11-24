@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { CHUNKS_PER_HOP, continuation, nextSpeakerUnit, nextUnitBeforeSpeakers, PARTS_PER_HOP, type ChainInput } from "./chain";
+
+const base: ChainInput = {
+  layout: "stream",
+  chunkSeqs: [0, 1, 2],
+  segmentCount: 764,
+  transcribedChunks: [0, 1, 2],
+  partCount: 6,
+  extractedParts: [0, 1, 2, 3, 4, 5],
+  hasSummary: false,
+  hasKhusus: false,
+  formatApplicable: true,
+  params: { recordingId: "r", ownerId: "u" },
+};
+
+describe("alur pemrosesan berantai", () => {
+  it("rekaman 53 menit yang macet di summary: transkrip dan ekstraksi dilewati, langsung ke summary", () => {
+    expect(nextUnitBeforeSpeakers(base)).toEqual({ kind: "summary" });
+  });
+
+  it("transkrip satu aliran yang belum ada: transkripsi lebih dulu", () => {
+    expect(nextUnitBeforeSpeakers({ ...base, segmentCount: 0, transcribedChunks: [], partCount: null, extractedParts: [] })).toEqual({
+      kind: "transcribe-stream",
+    });
+  });
+
+  it("potongan berdiri sendiri: paling banyak CHUNKS_PER_HOP per instance, yang sudah ditranskripsi dilewati", () => {
+    const chunkSeqs = Array.from({ length: 20 }, (_, i) => i);
+    const first = nextUnitBeforeSpeakers({ ...base, layout: "standalone", chunkSeqs, transcribedChunks: [0, 1], partCount: null, extractedParts: [] });
+    expect(first).toEqual({ kind: "transcribe-chunks", chunkSeqs: [2, 3, 4, 5, 6, 7] });
+    expect(first?.kind === "transcribe-chunks" && first.chunkSeqs.length).toBe(CHUNKS_PER_HOP);
+    // Potongan tanpa ucapan (tidak punya segmen) tetap dianggap selesai lewat chunksDone, jadi tidak diulang terus.
+    const later = nextUnitBeforeSpeakers({
+      ...base,
+      layout: "standalone",
+      chunkSeqs,
+      transcribedChunks: [0, 1, 3],
+      params: { ...base.params, chunksDone: [2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] },
+      extractedParts: [],
+    });
+    expect(later).toEqual({ kind: "extract", partSeqs: [0, 1, 2] });
+  });
+
+  it("ekstraksi paling banyak PARTS_PER_HOP bagian, mulai dari yang belum ada", () => {
+    expect(nextUnitBeforeSpeakers({ ...base, extractedParts: [0, 2] })).toEqual({ kind: "extract", partSeqs: [1, 3, 4] });
+    expect(PARTS_PER_HOP).toBe(3);
+  });
+
+  it("bagian khusus disusun sekali; bila gagal dilewati di sisa rantai", () => {
+    expect(nextUnitBeforeSpeakers({ ...base, hasSummary: true })).toEqual({ kind: "format" });
+    expect(nextUnitBeforeSpeakers({ ...base, hasSummary: true, hasKhusus: true })).toBeNull();
+    expect(nextUnitBeforeSpeakers({ ...base, hasSummary: true, params: { ...base.params, skipped: ["format"] } })).toBeNull();
+    expect(nextUnitBeforeSpeakers({ ...base, hasSummary: true, formatApplicable: false })).toBeNull();
+  });
+
+  it("pembicara dirangkum bertahap lalu selesai", () => {
+    expect(nextSpeakerUnit([1, 2, 3, 4], base.params)).toEqual({ kind: "speakers", speakers: [1, 2, 3] });
+    expect(nextSpeakerUnit([1, 2, 3, 4], { ...base.params, speakersDone: [1, 2, 3] })).toEqual({ kind: "speakers", speakers: [4] });
+    expect(nextSpeakerUnit([1, 2], { ...base.params, speakersDone: [1, 2] })).toEqual({ kind: "finish" });
+  });
+
+  it("instance lanjutan membawa kemajuan rantai dan menaikkan nomor hop", () => {
+    expect(continuation({ ...base.params, hop: 4, speakersDone: [1] }, { skipped: ["format"] })).toEqual({
+      recordingId: "r",
+      ownerId: "u",
+      hop: 5,
+      chunksDone: [],
+      speakersDone: [1],
+      skipped: ["format"],
+    });
+  });
+});

@@ -837,6 +837,14 @@ atau menonaktifkan rekap suara untuk rekaman tersebut.
 
 - 15 November 2026: perekaman mikrofon di halaman Rekam sudah dicoba pemilik proyek dan berhasil.
 - Uji bahasa Jawa dan Sunda akan dilakukan pemilik proyek dengan rekaman asli.
+- 24 November 2026, uji di HP Android (daftar uji bagian 25):
+  - rekam 1 menit dengan layar menyala: aman;
+  - kunci layar 30 detik, pindah aplikasi, dan mematikan Wi-Fi serta data: perekaman tetap berjalan, dan tidak muncul
+    pemberitahuan "berhenti lebih awal" (sesuai harapan, karena perekaman memang tidak terputus);
+  - iPhone belum dicoba.
+- 24 November 2026: rekaman 53 menit macet di "Menyusun ringkasan: bagian 6 dari 6". Penyebab dan perbaikannya di
+  bagian 26.
+- 24 November 2026: tombol "Pasang aplikasi" tidak muncul. Penyebabnya manifest berada di `<body>` (lihat bagian 25).
 
 ## 22. Fitur baru: bahasa antarmuka dan mode terang/gelap
 
@@ -1081,3 +1089,61 @@ Bagian 1–3 lulus release-gate (GO dengan catatan; 1 HIGH perekam sudah diperba
 - Petunjuk khusus Android (menu ⋮ → "Instal aplikasi") tampil bila Chrome belum menawarkan tombol pasang.
 
 Bagian 4 belum dikerjakan.
+
+## 26. Rekaman panjang, jeda, dan pilih brain saat merekam
+
+Disepakati dengan pemilik proyek lewat tanya jawab, 24 November 2026.
+
+### Perbaikan rekaman panjang yang macet
+
+**Penyebab** (dari log instance Workflow):
+- Di paket gratis, satu pemanggilan Worker hanya boleh membuat 50 permintaan keluar. Koneksi Neon dan Deepgram
+  dihitung; Workers AI dan R2 punya batas terpisah.
+- Rekaman 53 menit (6 bagian) sudah membuat sekitar 40 permintaan. Saat langkah summary diulang karena satu panggilan
+  AI gagal, batas terlampaui.
+- Langkah "tandai gagal" juga tidak bisa menghubungi database, jadi status tertinggal di "menyusun ringkasan".
+
+**Keputusan:** diperbaiki di kode, tetap di paket gratis.
+1. **Alur pemrosesan berantai.** Setiap instance Workflow hanya mengerjakan satu unit kecil, lalu memulai instance
+   lanjutan. Unitnya:
+   - transkripsi dan potong bagian;
+   - beberapa bagian ekstraksi;
+   - summary;
+   - bagian khusus;
+   - ringkasan pembicara;
+   - penyelesaian.
+
+   Instance baru selalu berjalan dalam pemanggilan baru dengan jatah 50 permintaan yang segar. `step.sleep` tidak
+   dipakai: log rekaman yang macet menunjukkan percobaan ulang dengan jeda 15 dan 30 detik tetap berada di pemanggilan
+   yang sama. Setiap instance memeriksa dulu apa yang sudah selesai di database dan melewatinya.
+2. Koneksi database per langkah dikurangi: penyimpanan ekstraksi, catatan pemakaian, dan progres digabung dalam satu
+   transaksi.
+3. Rekaman yang statusnya tidak berubah lebih dari 30 menit dianggap macet. Pemilik melihat tombol "Proses ulang".
+4. Proses ulang memakai transkrip yang sudah tersimpan bila ada, jadi Deepgram tidak dibayar dua kali, dan hanya
+   menyusun ulang tahap yang belum selesai.
+
+### Jeda saat merekam
+
+- Tombol **Jeda** dan **Lanjutkan** di halaman Rekam: perekaman berhenti sementara lalu dilanjutkan ke rekaman yang
+  sama (`MediaRecorder.pause()`/`resume()`), dan hasilnya tetap satu rekaman utuh.
+- Bagian selama jeda tidak terekam, dan jam berhenti selama jeda. Durasi rekaman adalah waktu yang benar-benar terekam.
+
+### Pilih brain saat merekam dan upload
+
+- Di halaman **Rekam** dan **Upload** ada kotak centang brain: Private Brain milik sendiri dan Collective Brain tempat
+  pengguna menjadi editor atau pemilik. Boleh tidak memilih sama sekali, satu, atau beberapa. Main Brain selalu ikut.
+- Rekaman dimasukkan ke brain terpilih begitu dibuat, sama seperti mencentangnya di halaman rekaman. Versi
+  Collective Brain disusun otomatis seperti biasa setelah pemrosesan selesai.
+
+**Status 24 November 2026:**
+- Perbaikan rekaman panjang selesai di branch `fase-1` (`src/lib/pipeline/chain.ts`, `workflow.ts`):
+  - poin 1, 3, dan 4 dikerjakan; batas aman 100 instance per rekaman;
+  - poin 2 belum perlu: dengan alur berantai, jatah 50 permintaan berlaku per instance, dan keadaan tahap dibaca
+    dengan satu kueri (`loadPipelineState`).
+- Diuji lokal: proses ulang rekaman yang macet langsung lanjut ke summary tanpa transkripsi dan ekstraksi ulang. Bila
+  AI gagal, status berubah menjadi "gagal", tidak lagi tertinggal di "menyusun ringkasan".
+- **Pemicu pada rekaman 53 menit:** jatah harian Workers AI akun aplikasi (10.000 neuron, paket gratis) sudah habis
+  (galat 4006). Kini pesan gagalnya menyebut hal itu: "Jatah AI harian sudah habis…". Penyebab dari penyedia juga
+  dicatat di log Workers.
+- Jeda dan pilih brain belum dikerjakan.
+

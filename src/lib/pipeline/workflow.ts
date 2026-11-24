@@ -9,6 +9,7 @@ import {
   WorkersAiJsonGenerator,
   WorkersAiTranscriber,
   WORKERS_AI_MODELS,
+  AI_QUOTA_MESSAGE,
   type AiRunner,
 } from "@/lib/ai/workers-ai";
 import {
@@ -22,6 +23,7 @@ import {
   type Part,
 } from "./parts";
 import { buildKhusus, hasFormat, saveKhusus } from "./format";
+import { continuation, MAX_HOPS, nextSpeakerUnit, nextUnitBeforeSpeakers, type ChainParams } from "./chain";
 import { cleanExtraction, cleanSpeakerSummary } from "./postprocess";
 import { summarizeWithCheck } from "./summarize";
 import { extractionPrompt, PROMPT_VERSION, speakerPrompt } from "./prompts";
@@ -29,6 +31,8 @@ import { extractionSchema, speakerSummarySchema } from "./schemas";
 import {
   loadExtractions,
   loadJob,
+  loadPipelineState,
+  loadSummaryLayers,
   loadSegments,
   loadSegmentSeqs,
   loadSpeakers,
@@ -47,10 +51,8 @@ import {
   type Job,
 } from "./store";
 
-export interface PipelineParams {
-  recordingId: string;
-  ownerId: string;
-}
+/** Parameter instance; instance lanjutan membawa kemajuan rantai (docs/PLAN.md bagian 26). */
+export type PipelineParams = ChainParams;
 
 /** Langkah AI dicoba ulang dua kali dengan jeda bertambah sebelum rekaman ditandai gagal. */
 const AI_STEP: WorkflowStepConfig = {
@@ -100,206 +102,241 @@ function concatenatedAudio(
 }
 
 /**
- * Alur pemrosesan satu rekaman (docs/PLAN.md bagian 8, tahap 1 sampai 7). Setiap langkah menyimpan
- * hasilnya ke database dan aman diulang, sehingga mencoba lagi melanjutkan dari langkah yang gagal.
+ * Alur pemrosesan satu rekaman (docs/PLAN.md bagian 8, tahap 1 sampai 7), berantai (bagian 26): setiap instance
+ * mengerjakan satu unit kecil lalu memulai instance lanjutan, supaya tidak melewati batas 50 permintaan keluar per
+ * pemanggilan di paket gratis. Hasil setiap unit disimpan ke database, dan unit yang sudah selesai dilewati.
  */
 export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
   async run(event: WorkflowEvent<PipelineParams>, step: WorkflowStep) {
-    const { recordingId, ownerId } = event.payload;
+    const params = event.payload;
+    const { recordingId, ownerId } = params;
+    const hop = params.hop ?? 0;
     const db = this.env.DATABASE_URL;
     const ai = this.env.AI as unknown as AiRunner;
+    /** Memulai instance lanjutan; instance baru berjalan di pemanggilan baru dengan jatah permintaan yang segar. */
+    const handOff = (patch: Partial<PipelineParams> = {}) =>
+      step.do("lanjutkan", DB_STEP, async () => {
+        const next = await this.env.PIPELINE.create({ id: `${recordingId}-${Date.now()}`, params: continuation(params, patch) });
+        return next.id;
+      });
     try {
+      if (hop >= MAX_HOPS) throw new UserFacingError("Pemrosesan rekaman ini terlalu panjang. Coba proses ulang.");
       const job = await step.do("siapkan", DB_STEP, async () => {
         const loaded = await loadJob(db, ownerId, recordingId);
         if (loaded.chunks.length === 0) throw new UserFacingError("Rekaman ini belum punya audio.");
-        await updateRecording(db, ownerId, recordingId, {
-          status: "transcribing",
-          progress: "Mentranskripsi",
-          error: null,
-        });
         return loaded;
       });
-
-      // Tahap 1: transkripsi. Deepgram memisahkan pembicara; Whisper untuk bahasa Jawa dan Sunda.
+      const state = await step.do("periksa-tahap", DB_STEP, () => loadPipelineState(db, ownerId, recordingId, job.mainBrainId));
       const useDeepgram = Boolean(this.env.DEEPGRAM_API_KEY) && !WHISPER_ONLY_LANGUAGES.has(job.languageHint ?? "");
       const deepgram = () => new DeepgramTranscriber(this.env.DEEPGRAM_API_KEY);
       const model = useDeepgram ? DeepgramTranscriber.MODEL : WORKERS_AI_MODELS.transcribe;
-      await step.do("pilih-transkripsi", DB_STEP, () => setTranscriber(db, ownerId, recordingId, model));
-      let durationMs = 0;
 
-      if (job.layout === "stream") {
-        // Potongan adalah irisan berurutan dari satu berkas: ditranskripsi sekaligus supaya label
-        // pembicara konsisten di seluruh rekaman.
-        if (!useDeepgram) throw new UserFacingError("Rekaman ini hanya bisa diproses dengan pemisahan pembicara.");
-        const result = await step.do("transkripsi", LONG_AI_STEP, async () => {
-          await updateRecording(db, ownerId, recordingId, { progress: "Mentranskripsi dan mengenali pembicara" });
-          const audio = concatenatedAudio(this.env.AUDIO, job.chunks);
-          const [transcription] = await Promise.all([
-            deepgram().transcribe({
-              audio: audio.stream,
-              contentType: job.chunks[0].mimeType,
-              languageHint: job.languageHint ?? undefined,
-            }),
-            audio.done,
-          ]);
-          await replaceTranscript(db, ownerId, recordingId, placeStreamSegments(job.chunks, transcription.segments));
-          await logUsage(db, ownerId, { recordingId, stage: "transkripsi", model, audioMs: transcription.durationMs });
-          return { durationMs: transcription.durationMs ?? 0 };
-        });
-        durationMs = result.durationMs;
-      } else {
-        // Potongan berdiri sendiri. Dengan Deepgram, pembicara tiap potongan diberi nomor baru karena
-        // label antarpotongan tidak bisa dicocokkan; pengguna menyatukannya dengan memberi nama yang sama.
-        // Potongan diproses berkelompok secara paralel. Tiap potongan memakai basis nomor pembicara tetap
-        // (seq * SPEAKER_STRIDE) supaya tidak bergantung pada potongan sebelumnya; "rapikan-pembicara"
-        // memadatkan nomornya sesudah semua selesai.
-        for (let from = 0; from < job.chunks.length; from += TRANSCRIBE_CONCURRENCY) {
-          const batch = job.chunks.slice(from, from + TRANSCRIBE_CONCURRENCY);
-          const results = await Promise.all(
-            batch.map((chunk, offset) => {
-              const i = from + offset;
-              const next = job.chunks[i + 1];
-              const previous = job.chunks[i - 1];
-              const base = chunk.seq * SPEAKER_STRIDE;
-              return step.do(`transkripsi-${chunk.seq}`, AI_STEP, async () => {
-                const object = await this.env.AUDIO.get(chunk.r2Key);
-                if (!object) throw new UserFacingError("Audio rekaman tidak ditemukan di penyimpanan.");
-                const transcriber: Transcriber = useDeepgram ? deepgram() : new WorkersAiTranscriber(ai);
-                const transcription = await transcriber.transcribe({
-                  audio: object.body,
-                  contentType: chunk.mimeType,
-                  languageHint: job.languageHint ?? undefined,
-                  // Hanya Whisper yang memakainya (initial_prompt); Deepgram nova-3 mengabaikannya.
-                  glossary: job.glossary,
-                });
-                const segments = transcription.segments.map((seg) =>
-                  seg.speaker === undefined ? seg : { ...seg, speaker: base + Math.min(seg.speaker, SPEAKER_STRIDE - 1) },
-                );
-                const placed = placeChunkSegments(chunk, next, segments, previous);
-                await saveChunkSegments(db, ownerId, recordingId, chunk.seq, placed);
-                await logUsage(db, ownerId, { recordingId, stage: "transkripsi", model, audioMs: transcription.durationMs });
-                await updateRecording(db, ownerId, recordingId, {
-                  progress: `Mentranskripsi bagian ${i + 1} dari ${job.chunks.length}`,
-                });
-                return { durationMs: transcription.durationMs ?? 0 };
-              });
-            }),
-          );
-          for (const [offset, result] of results.entries()) {
-            durationMs = Math.max(durationMs, batch[offset].startMs + result.durationMs);
-          }
-        }
-        await step.do("rapikan-pembicara", DB_STEP, () => compactSpeakers(db, ownerId, recordingId));
-        await step.do("catat-pembicara", DB_STEP, () => recordSpeakers(db, ownerId, recordingId));
-      }
-
-      // Tahap 3: memotong transkrip menjadi bagian.
-      const parts: Part[] = await step.do("potong-bagian", DB_STEP, async () => {
-        const segments = await loadSegments(db, ownerId, recordingId);
-        if (segments.length === 0) {
-          throw new UserFacingError("Tidak ada ucapan yang terdengar di rekaman ini.");
-        }
-        const split = splitIntoParts(segments);
-        await pruneExtractions(db, ownerId, recordingId, split.length);
-        await updateRecording(db, ownerId, recordingId, {
-          status: "summarizing",
-          progress: "Menyusun ringkasan",
-          ...(job.durationMs ? {} : { durationMs: Math.max(durationMs, segments[segments.length - 1].endMs) }),
-        });
-        return split;
+      // Bagian transkrip dihitung ulang dari segmen (pasti sama selama transkrip tidak berubah).
+      const parts: Part[] | null =
+        state.segmentCount > 0 ? await step.do("potong-bagian", DB_STEP, async () => splitIntoParts(await loadSegments(db, ownerId, recordingId))) : null;
+      const extracted = parts ? await step.do("baca-ekstraksi", DB_STEP, () => loadExtractions(db, ownerId, recordingId)) : [];
+      const unit = nextUnitBeforeSpeakers({
+        layout: job.layout,
+        chunkSeqs: job.chunks.map((c) => c.seq),
+        segmentCount: state.segmentCount,
+        transcribedChunks: state.transcribedChunks,
+        partCount: parts?.length ?? null,
+        extractedParts: extracted.map((e) => e.partSeq),
+        hasSummary: state.hasSummary,
+        hasKhusus: state.hasKhusus,
+        formatApplicable: hasFormat(job.sessionType),
+        params,
       });
 
-      // Tahap 4: ekstraksi per bagian, dengan judul bagian sebelumnya sebagai konteks berjalan.
-      const titles: string[] = [];
-      for (const part of parts) {
-        const title = await step.do(`ekstraksi-${part.partSeq}`, AI_STEP, async () => {
-          const segments = await loadSegments(db, ownerId, recordingId, { fromSeq: part.fromSeq, toSeq: part.toSeq });
-          const { system, prompt } = extractionPrompt({
-            sessionType: job.sessionType,
-            title: job.title,
-            transcript: formatSegmentsForPrompt(segments),
-            previousTitles: titles,
-          });
-          const result = await new WorkersAiJsonGenerator(ai).generate({ system, prompt, schema: extractionSchema });
-          const data = cleanExtraction(result.data, seqSet(segments));
-          await saveExtraction(db, ownerId, {
-            recordingId,
-            partSeq: part.partSeq,
-            startMs: part.startMs,
-            endMs: part.endMs,
-            data,
-            model: result.model,
-          });
-          await logUsage(db, ownerId, { recordingId, stage: "ekstraksi", model: result.model, usage: result.usage });
-          await updateRecording(db, ownerId, recordingId, {
-            progress: `Menyusun ringkasan: bagian ${part.partSeq + 1} dari ${parts.length}`,
-          });
-          return data.judul;
+      // Tahap 1: transkripsi. Deepgram memisahkan pembicara; Whisper untuk bahasa Jawa dan Sunda.
+      if (unit?.kind === "transcribe-stream" || unit?.kind === "transcribe-chunks") {
+        await step.do("pilih-transkripsi", DB_STEP, async () => {
+          await setTranscriber(db, ownerId, recordingId, model);
+          await updateRecording(db, ownerId, recordingId, { status: "transcribing", progress: "Mentranskripsi", error: null });
         });
-        titles.push(title);
+        let durationMs = 0;
+        let chunksDone = params.chunksDone ?? [];
+        if (unit.kind === "transcribe-stream") {
+          // Potongan adalah irisan berurutan dari satu berkas: ditranskripsi sekaligus supaya label
+          // pembicara konsisten di seluruh rekaman.
+          if (!useDeepgram) throw new UserFacingError("Rekaman ini hanya bisa diproses dengan pemisahan pembicara.");
+          const result = await step.do("transkripsi", LONG_AI_STEP, async () => {
+            await updateRecording(db, ownerId, recordingId, { progress: "Mentranskripsi dan mengenali pembicara" });
+            const audio = concatenatedAudio(this.env.AUDIO, job.chunks);
+            const [transcription] = await Promise.all([
+              deepgram().transcribe({
+                audio: audio.stream,
+                contentType: job.chunks[0].mimeType,
+                languageHint: job.languageHint ?? undefined,
+              }),
+              audio.done,
+            ]);
+            await replaceTranscript(db, ownerId, recordingId, placeStreamSegments(job.chunks, transcription.segments));
+            await logUsage(db, ownerId, { recordingId, stage: "transkripsi", model, audioMs: transcription.durationMs });
+            return { durationMs: transcription.durationMs ?? 0 };
+          });
+          durationMs = result.durationMs;
+        } else {
+          // Potongan berdiri sendiri, paling banyak CHUNKS_PER_HOP per instance. Dengan Deepgram, pembicara tiap
+          // potongan diberi nomor baru (seq * SPEAKER_STRIDE) karena label antarpotongan tidak bisa dicocokkan;
+          // "rapikan-pembicara" memadatkan nomornya sesudah semua potongan selesai.
+          const batch = job.chunks.filter((c) => unit.chunkSeqs.includes(c.seq));
+          for (let from = 0; from < batch.length; from += TRANSCRIBE_CONCURRENCY) {
+            const group = batch.slice(from, from + TRANSCRIBE_CONCURRENCY);
+            const results = await Promise.all(
+              group.map((chunk) => {
+                const i = job.chunks.findIndex((c) => c.seq === chunk.seq);
+                const next = job.chunks[i + 1];
+                const previous = job.chunks[i - 1];
+                const base = chunk.seq * SPEAKER_STRIDE;
+                return step.do(`transkripsi-${chunk.seq}`, AI_STEP, async () => {
+                  const object = await this.env.AUDIO.get(chunk.r2Key);
+                  if (!object) throw new UserFacingError("Audio rekaman tidak ditemukan di penyimpanan.");
+                  const transcriber: Transcriber = useDeepgram ? deepgram() : new WorkersAiTranscriber(ai);
+                  const transcription = await transcriber.transcribe({
+                    audio: object.body,
+                    contentType: chunk.mimeType,
+                    languageHint: job.languageHint ?? undefined,
+                    // Hanya Whisper yang memakainya (initial_prompt); Deepgram nova-3 mengabaikannya.
+                    glossary: job.glossary,
+                  });
+                  const segments = transcription.segments.map((seg) =>
+                    seg.speaker === undefined ? seg : { ...seg, speaker: base + Math.min(seg.speaker, SPEAKER_STRIDE - 1) },
+                  );
+                  await saveChunkSegments(db, ownerId, recordingId, chunk.seq, placeChunkSegments(chunk, next, segments, previous));
+                  await logUsage(db, ownerId, { recordingId, stage: "transkripsi", model, audioMs: transcription.durationMs });
+                  await updateRecording(db, ownerId, recordingId, {
+                    progress: `Mentranskripsi bagian ${i + 1} dari ${job.chunks.length}`,
+                  });
+                  return { durationMs: transcription.durationMs ?? 0 };
+                });
+              }),
+            );
+            for (const [offset, result] of results.entries()) durationMs = Math.max(durationMs, group[offset].startMs + result.durationMs);
+          }
+          chunksDone = [...chunksDone, ...unit.chunkSeqs];
+          const remaining = job.chunks.some((c) => !chunksDone.includes(c.seq) && !state.transcribedChunks.includes(c.seq));
+          if (remaining) {
+            await handOff({ chunksDone });
+            return;
+          }
+          await step.do("rapikan-pembicara", DB_STEP, () => compactSpeakers(db, ownerId, recordingId));
+          await step.do("catat-pembicara", DB_STEP, () => recordSpeakers(db, ownerId, recordingId));
+        }
+        // Tahap 3: memastikan ada ucapan, merapikan ekstraksi lama, lalu lanjut ke tahap ringkasan di instance baru.
+        await step.do("transkrip-selesai", DB_STEP, async () => {
+          const segments = await loadSegments(db, ownerId, recordingId);
+          if (segments.length === 0) throw new UserFacingError("Tidak ada ucapan yang terdengar di rekaman ini.");
+          await pruneExtractions(db, ownerId, recordingId, splitIntoParts(segments).length);
+          await updateRecording(db, ownerId, recordingId, {
+            status: "summarizing",
+            progress: "Menyusun ringkasan",
+            ...(job.durationMs ? {} : { durationMs: Math.max(durationMs, segments[segments.length - 1].endMs) }),
+          });
+        });
+        await handOff({ chunksDone });
+        return;
+      }
+
+      // Tahap 4: ekstraksi per bagian, dengan judul bagian sebelumnya sebagai konteks berjalan.
+      if (unit?.kind === "extract" && parts) {
+        const titles = new Map(extracted.map((e) => [e.partSeq, e.data.judul]));
+        for (const partSeq of unit.partSeqs) {
+          const part = parts[partSeq];
+          const previousTitles = parts.slice(0, partSeq).flatMap((p) => titles.get(p.partSeq) ?? []);
+          const title = await step.do(`ekstraksi-${part.partSeq}`, AI_STEP, async () => {
+            const segments = await loadSegments(db, ownerId, recordingId, { fromSeq: part.fromSeq, toSeq: part.toSeq });
+            const { system, prompt } = extractionPrompt({
+              sessionType: job.sessionType,
+              title: job.title,
+              transcript: formatSegmentsForPrompt(segments),
+              previousTitles,
+            });
+            const result = await new WorkersAiJsonGenerator(ai).generate({ system, prompt, schema: extractionSchema });
+            const data = cleanExtraction(result.data, seqSet(segments));
+            await saveExtraction(db, ownerId, {
+              recordingId,
+              partSeq: part.partSeq,
+              startMs: part.startMs,
+              endMs: part.endMs,
+              data,
+              model: result.model,
+            });
+            await logUsage(db, ownerId, { recordingId, stage: "ekstraksi", model: result.model, usage: result.usage });
+            await updateRecording(db, ownerId, recordingId, {
+              status: "summarizing",
+              progress: `Menyusun ringkasan: bagian ${part.partSeq + 1} dari ${parts.length}`,
+            });
+            return data.judul;
+          });
+          titles.set(part.partSeq, title);
+        }
+        await handOff();
+        return;
       }
 
       // Tahap 6 dan 7: summary, pemeriksaan mutu, dan satu kali tulis ulang bila perlu.
-      const summaryLayers = await step.do("summary", AI_STEP, async () => {
-        const [extracted, segments] = await Promise.all([
-          loadExtractions(db, ownerId, recordingId),
-          loadSegments(db, ownerId, recordingId),
-        ]);
-        const base = {
-          sessionType: job.sessionType,
-          title: job.title,
-          durationText: formatTime(segments[segments.length - 1]?.endMs ?? 0),
-          context: { summary: job.brainSummary },
-          parts: extracted,
-          prefs: job.prefs,
-        };
-        const result = await summarizeWithCheck(new WorkersAiJsonGenerator(ai), {
-          base,
-          extracted,
-          transcript: new Map(segments.map((s) => [s.seq, s.text])),
-          validSeqs: seqSet(segments),
-          onUsage: (entry) => logUsage(db, ownerId, { recordingId, stage: entry.stage, model: entry.model, usage: entry.usage }),
-        });
-        await saveSummary(db, ownerId, {
-          recordingId,
-          brainId: job.mainBrainId,
-          layers: result.layers,
-          quality: { ...result.quality, dropped: result.dropped, rewritten: result.rewritten, promptVersion: PROMPT_VERSION },
-          model: result.model,
-        });
-        return result.layers;
-      });
-
-      // Tahap 6b: bagian khusus per jenis sesi (docs/PLAN.md bagian 23). Kegagalannya tidak menggagalkan rekaman;
-      // pemilik bisa menyusunnya lagi dari halaman rekaman.
-      const sessionType = job.sessionType;
-      if (hasFormat(sessionType)) {
-        try {
-          await step.do("format-jenis", AI_STEP, async () => {
-            await updateRecording(db, ownerId, recordingId, { progress: "Menyusun bagian khusus" });
-            const [extracted, validSeqs] = await Promise.all([
-              loadExtractions(db, ownerId, recordingId),
-              loadSegmentSeqs(db, ownerId, recordingId),
-            ]);
-            const built = await buildKhusus(new WorkersAiJsonGenerator(ai), {
-              sessionType,
+      if (unit?.kind === "summary") {
+        await step.do("summary", AI_STEP, async () => {
+          await updateRecording(db, ownerId, recordingId, { status: "summarizing", progress: "Menyusun ringkasan" });
+          const [all, segments] = await Promise.all([loadExtractions(db, ownerId, recordingId), loadSegments(db, ownerId, recordingId)]);
+          const result = await summarizeWithCheck(new WorkersAiJsonGenerator(ai), {
+            base: {
+              sessionType: job.sessionType,
               title: job.title,
-              parts: extracted,
-              summary: summaryLayers,
-              validSeqs,
-            });
-            await logUsage(db, ownerId, { recordingId, stage: "format-jenis", model: built.model, usage: built.usage });
-            await saveKhusus(db, ownerId, { recordingId, brainId: job.mainBrainId }, built.khusus);
+              durationText: formatTime(segments[segments.length - 1]?.endMs ?? 0),
+              context: { summary: job.brainSummary },
+              parts: all,
+              prefs: job.prefs,
+            },
+            extracted: all,
+            transcript: new Map(segments.map((s) => [s.seq, s.text])),
+            validSeqs: seqSet(segments),
+            onUsage: (entry) => logUsage(db, ownerId, { recordingId, stage: entry.stage, model: entry.model, usage: entry.usage }),
           });
-        } catch (cause) {
-          console.error("bagian khusus gagal disusun", recordingId, cause);
-        }
+          await saveSummary(db, ownerId, {
+            recordingId,
+            brainId: job.mainBrainId,
+            layers: result.layers,
+            quality: { ...result.quality, dropped: result.dropped, rewritten: result.rewritten, promptVersion: PROMPT_VERSION },
+            model: result.model,
+          });
+        });
+        await handOff();
+        return;
       }
 
-      // Ringkasan per pembicara (docs/PLAN.md bagian 19).
-      // Hanya pembicara yang cukup banyak bicara, dan paling banyak MAX_SUMMARIZED_SPEAKERS: pada rekaman
-      // standalone nomor pembicara dibuat baru per potongan, sehingga jumlahnya bisa ratusan.
-      const speakers = await step.do("daftar-pembicara", DB_STEP, async () => {
+      // Tahap 6b: bagian khusus per jenis sesi (docs/PLAN.md bagian 23). Kegagalannya tidak menggagalkan rekaman;
+      // unit ini dilewati di sisa rantai dan pemilik bisa menyusunnya lagi dari halaman rekaman.
+      if (unit?.kind === "format") {
+        const sessionType = job.sessionType;
+        let ok = false;
+        if (hasFormat(sessionType)) {
+          try {
+            await step.do("format-jenis", AI_STEP, async () => {
+              await updateRecording(db, ownerId, recordingId, { progress: "Menyusun bagian khusus" });
+              const [all, validSeqs, layers] = await Promise.all([
+                loadExtractions(db, ownerId, recordingId),
+                loadSegmentSeqs(db, ownerId, recordingId),
+                loadSummaryLayers(db, ownerId, recordingId, job.mainBrainId),
+              ]);
+              if (!layers) return;
+              const built = await buildKhusus(new WorkersAiJsonGenerator(ai), { sessionType, title: job.title, parts: all, summary: layers, validSeqs });
+              await logUsage(db, ownerId, { recordingId, stage: "format-jenis", model: built.model, usage: built.usage });
+              await saveKhusus(db, ownerId, { recordingId, brainId: job.mainBrainId }, built.khusus);
+            });
+            ok = true;
+          } catch (cause) {
+            console.error("bagian khusus gagal disusun", recordingId, cause);
+          }
+        }
+        await handOff(ok ? {} : { skipped: [...(params.skipped ?? []), "format"] });
+        return;
+      }
+
+      // Ringkasan per pembicara (docs/PLAN.md bagian 19): hanya pembicara yang cukup banyak bicara, paling banyak
+      // MAX_SUMMARIZED_SPEAKERS, dan SPEAKERS_PER_HOP per instance.
+      const candidates = await step.do("daftar-pembicara", DB_STEP, async () => {
         const known = new Set((await loadSpeakers(db, ownerId, recordingId)).map((s) => s.speaker));
         const wordsBy = new Map<number, number>();
         for (const seg of await loadSegments(db, ownerId, recordingId)) {
@@ -313,50 +350,62 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
           .map(([speaker]) => speaker)
           .sort((a, b) => a - b);
       });
-      for (const speaker of speakers) {
-        await step.do(`pembicara-${speaker}`, AI_STEP, async () => {
-          const own = (await loadSegments(db, ownerId, recordingId)).filter((s) => s.speaker === speaker);
-          const words = own.reduce((sum, s) => sum + countWords(s.text), 0);
-          if (words < MIN_SPEAKER_WORDS) {
-            await saveSpeakerSummary(db, ownerId, recordingId, speaker, null);
-            return;
-          }
-          let budget = MAX_SPEAKER_WORDS;
-          const included = own.filter((s) => (budget -= countWords(s.text)) >= 0);
-          await updateRecording(db, ownerId, recordingId, { progress: `Merangkum ${speakerLabel(speaker)}` });
-          const result = await new WorkersAiJsonGenerator(ai).generate({
-            ...speakerPrompt({
-              sessionType: job.sessionType,
-              title: job.title,
-              speaker: speakerLabel(speaker),
-              transcript: formatSegmentsForPrompt(included.map((s) => ({ ...s, speaker: null }))),
-            }),
-            schema: speakerSummarySchema,
-            maxTokens: 3000,
+      const speakerUnit = nextSpeakerUnit(candidates, params);
+      if (speakerUnit.kind === "speakers") {
+        for (const speaker of speakerUnit.speakers) {
+          await step.do(`pembicara-${speaker}`, AI_STEP, async () => {
+            const own = (await loadSegments(db, ownerId, recordingId)).filter((s) => s.speaker === speaker);
+            const words = own.reduce((sum, s) => sum + countWords(s.text), 0);
+            if (words < MIN_SPEAKER_WORDS) {
+              await saveSpeakerSummary(db, ownerId, recordingId, speaker, null);
+              return;
+            }
+            let budget = MAX_SPEAKER_WORDS;
+            const included = own.filter((s) => (budget -= countWords(s.text)) >= 0);
+            await updateRecording(db, ownerId, recordingId, { progress: `Merangkum ${speakerLabel(speaker)}` });
+            const result = await new WorkersAiJsonGenerator(ai).generate({
+              ...speakerPrompt({
+                sessionType: job.sessionType,
+                title: job.title,
+                speaker: speakerLabel(speaker),
+                transcript: formatSegmentsForPrompt(included.map((s) => ({ ...s, speaker: null }))),
+              }),
+              schema: speakerSummarySchema,
+              maxTokens: 3000,
+            });
+            await logUsage(db, ownerId, { recordingId, stage: "pembicara", model: result.model, usage: result.usage });
+            await saveSpeakerSummary(db, ownerId, recordingId, speaker, cleanSpeakerSummary(result.data, seqSet(included)));
           });
-          await logUsage(db, ownerId, { recordingId, stage: "pembicara", model: result.model, usage: result.usage });
-          await saveSpeakerSummary(db, ownerId, recordingId, speaker, cleanSpeakerSummary(result.data, seqSet(included)));
-        });
+        }
+        await handOff({ speakersDone: [...(params.speakersDone ?? []), ...speakerUnit.speakers] });
+        return;
       }
 
-      await step.do("selesai", DB_STEP, () =>
-        updateRecording(db, ownerId, recordingId, { status: "done", progress: null, error: null }),
-      );
+      await step.do("selesai", DB_STEP, () => updateRecording(db, ownerId, recordingId, { status: "done", progress: null, error: null }));
 
       // Saran koneksi (bagian 11) dihitung setelah rekaman selesai; kegagalannya tidak menggagalkan rekaman.
       try {
         await step.do("saran-koneksi", AI_STEP, async () => {
           // Embedding lama (sebelum rekaman diproses ulang) dihapus supaya dihitung dari ekstraksi terbaru.
           await forgetOwnEmbedding(db, ownerId, recordingId);
-          const result = await suggestConnections(db, ownerId, recordingId, workersAiSuggestDeps(ai, db, ownerId, recordingId));
-          return result;
+          return suggestConnections(db, ownerId, recordingId, workersAiSuggestDeps(ai, db, ownerId, recordingId));
         });
       } catch (cause) {
         console.error("saran-koneksi gagal", { recordingId, error: cause instanceof Error ? cause.name : "unknown" });
       }
     } catch (cause) {
-      const message =
-        cause instanceof UserFacingError ? cause.message : "Pemrosesan gagal. Coba lagi beberapa saat lagi.";
+      // Penyebab asli tercatat di log Workers; pengguna hanya melihat pesan umum.
+      const chain: string[] = [];
+      for (let c: unknown = cause; c instanceof Error && chain.length < 4; c = c.cause) chain.push(`${c.name}: ${c.message}`);
+      console.error("pemrosesan gagal", { recordingId, hop, error: chain.join(" <- ").slice(0, 1000) });
+      // Pesan disimpan dalam bahasa Indonesia lalu diterjemahkan di klien lewat `t(...)`.
+      const shown =
+        cause instanceof UserFacingError
+          ? cause
+          : chain.some((line) => line.includes(AI_QUOTA_MESSAGE))
+            ? new UserFacingError("Jatah AI harian sudah habis. Hasil yang sudah ada tersimpan; proses ulang lagi setelah jatahnya pulih (biasanya esok hari).")
+            : new UserFacingError("Pemrosesan gagal. Coba lagi beberapa saat lagi.");
+      const message = shown.message;
       await step.do("tandai-gagal", DB_STEP, () =>
         updateRecording(db, ownerId, recordingId, { status: "failed", progress: null, error: message }),
       );

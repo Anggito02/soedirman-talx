@@ -17,6 +17,7 @@ import { readPrefs, type SummaryPrefs } from "@/lib/prefs/schemas";
 import type { PlacedSegment, SegmentRef } from "./parts";
 import {
   extractionSchema,
+  summarySchema,
   type Extraction,
   type QualityReport,
   type SpeakerSummary,
@@ -264,6 +265,65 @@ export async function logUsage(
       audioMs: entry.audioMs ?? null,
     }),
   );
+}
+
+/** Lapis summary rekaman untuk brain tersebut, atau `null` bila belum ada atau tidak terbaca. */
+export async function loadSummaryLayers(
+  databaseUrl: string,
+  ownerId: string,
+  recordingId: string,
+  brainId: string,
+): Promise<SummaryLayers | null> {
+  const rows = await readAsUser(
+    databaseUrl,
+    ownerId,
+    (sql) => sql`select layers from summaries where recording_id = ${recordingId} and brain_id = ${brainId}`,
+  );
+  const [row] = z.array(z.object({ layers: z.unknown() })).parse(rows);
+  const parsed = row ? summarySchema.safeParse(row.layers) : null;
+  return parsed?.success ? parsed.data : null;
+}
+
+/** Hasil yang sudah tersimpan, untuk menentukan unit berikutnya pada alur berantai (docs/PLAN.md bagian 26). */
+export interface PipelineState {
+  segmentCount: number;
+  /** Potongan audio yang sudah punya segmen transkrip. */
+  transcribedChunks: number[];
+  hasSummary: boolean;
+  hasKhusus: boolean;
+}
+
+export async function loadPipelineState(
+  databaseUrl: string,
+  ownerId: string,
+  recordingId: string,
+  mainBrainId: string,
+): Promise<PipelineState> {
+  const rows = await readAsUser(
+    databaseUrl,
+    ownerId,
+    (sql) => sql`select
+        (select count(*) from transcript_segments where recording_id = ${recordingId})::int as segment_count,
+        coalesce((select array_agg(distinct chunk_seq) from transcript_segments where recording_id = ${recordingId}), '{}') as chunks,
+        exists (select 1 from summaries where recording_id = ${recordingId} and brain_id = ${mainBrainId}) as has_summary,
+        coalesce((select layers ? 'khusus' from summaries where recording_id = ${recordingId} and brain_id = ${mainBrainId}), false) as has_khusus`,
+  );
+  const [row] = z
+    .array(
+      z.object({
+        segment_count: z.number().int(),
+        chunks: z.array(z.number().int()),
+        has_summary: z.boolean(),
+        has_khusus: z.boolean(),
+      }),
+    )
+    .parse(rows);
+  return {
+    segmentCount: row.segment_count,
+    transcribedChunks: row.chunks,
+    hasSummary: row.has_summary,
+    hasKhusus: row.has_khusus,
+  };
 }
 
 /**

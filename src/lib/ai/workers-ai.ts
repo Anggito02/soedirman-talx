@@ -52,6 +52,11 @@ export class AiProviderError extends Error {
   }
 }
 
+/** Galat Workers AI saat jatah harian akun habis (mis. "4006: you have used up your daily free allocation"). */
+const QUOTA_EXHAUSTED = /\b4006\b|daily free allocation/i;
+/** Pesan galat penyedia saat jatah habis; dikenali alur pemrosesan untuk memberi tahu pengguna. */
+export const AI_QUOTA_MESSAGE = "Jatah harian Workers AI habis";
+
 /** Memanggil model dengan batas waktu, lalu memetakan keluarannya lewat `map`. */
 export async function callModel<T>(
   ai: AiRunner,
@@ -70,6 +75,12 @@ export async function callModel<T>(
       }),
     ]);
   } catch (cause) {
+    // Penyebab dari penyedia (mis. kuota, batas ukuran, jaringan) hilang saat galat melewati langkah Workflow,
+    // jadi dicatat di sini. Hanya pesan galatnya, tanpa isi instruksi.
+    const detail = cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause);
+    console.error("[ai] panggilan gagal", model, detail.slice(0, 300));
+    // Jatah harian habis: pesannya dibuat khas supaya tetap terbaca setelah melewati langkah Workflow.
+    if (QUOTA_EXHAUSTED.test(detail)) throw new AiProviderError(AI_QUOTA_MESSAGE, model, false, { cause });
     throw new AiProviderError(`Panggilan ke ${model} gagal`, model, true, { cause });
   } finally {
     clearTimeout(timer);

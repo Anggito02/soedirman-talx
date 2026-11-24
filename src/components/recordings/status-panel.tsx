@@ -30,6 +30,8 @@ export function StatusPanel({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  // Masih "diproses" tetapi tidak berubah lebih dari 30 menit (docs/PLAN.md bagian 26).
+  const [stale, setStale] = useState(false);
   const lastSeen = useRef(`${status}|${progress}`);
 
   useEffect(() => {
@@ -40,7 +42,8 @@ export function StatusPanel({
       try {
         const response = await fetch(`/api/recordings/${recordingId}`, { cache: "no-store" });
         if (!response.ok) return;
-        const now = (await response.json()) as { status: string; progress: string | null };
+        const now = (await response.json()) as { status: string; progress: string | null; stale?: boolean };
+        setStale(now.stale === true);
         const seen = `${now.status}|${now.progress}`;
         if (seen !== lastSeen.current) {
           lastSeen.current = seen;
@@ -50,6 +53,8 @@ export function StatusPanel({
         // Coba lagi pada putaran berikutnya.
       }
     };
+    // Diperiksa langsung saat halaman dibuka, supaya rekaman yang macet segera terlihat.
+    void poll();
     const timer = setInterval(poll, 5_000);
     return () => {
       stopped = true;
@@ -91,9 +96,18 @@ export function StatusPanel({
           <div>
             <p className="font-bold text-nila-pekat">{progress ? progressText(progress, t) : t("Sedang diproses")}</p>
             <p className="text-sm text-muted-foreground">
-              {t("Biasanya beberapa menit untuk rekaman satu jam. Halaman ini diperbarui sendiri; boleh ditinggal.")}</p>
+              {stale
+                ? t("Pemrosesan tidak bergerak lebih dari 30 menit dan kemungkinan berhenti. Proses ulang melanjutkan dari tahap terakhir yang tersimpan.")
+                : t("Biasanya beberapa menit untuk rekaman satu jam. Halaman ini diperbarui sendiri; boleh ditinggal.")}
+            </p>
           </div>
         </div>
+      )}
+      {WORKING.includes(status) && stale && (
+        <Button className="h-11 shrink-0 gap-2 px-5" onClick={() => act("retry")} disabled={busy}>
+          {busy && <Spinner />}
+          {t("Proses ulang")}
+        </Button>
       )}
       {status === "failed" && (
         <>

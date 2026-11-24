@@ -8,7 +8,7 @@ import { chunkPrefix, databaseUrl, isUuid, jsonError, requireUser } from "@/lib/
 
 type Context = { params: Promise<{ id: string }> };
 
-const statusRow = z.object({ status: z.string(), progress: z.string().nullable(), error: z.string().nullable() });
+const statusRow = z.object({ status: z.string(), progress: z.string().nullable(), error: z.string().nullable(), stale: z.boolean() });
 
 /** Status pemrosesan, untuk halaman rekaman yang memantau kemajuan. */
 export async function GET(_request: Request, { params }: Context) {
@@ -20,7 +20,11 @@ export async function GET(_request: Request, { params }: Context) {
   const rows = await readAsUser(
     databaseUrl(),
     user.id,
-    (sql) => sql`select status, progress, error from recordings where id = ${id}`,
+    // `stale`: masih "diproses" tetapi tidak berubah lebih dari 30 menit; alur pemrosesan kemungkinan berhenti
+    // (docs/PLAN.md bagian 26), jadi pemilik boleh memproses ulang.
+    (sql) => sql`select status, progress, error,
+                        status in ('queued', 'transcribing', 'summarizing') and updated_at < now() - interval '30 minutes' as stale
+                 from recordings where id = ${id}`,
   );
   const row = statusRow.safeParse(rows[0]);
   if (!row.success) return jsonError(404, "Rekaman tidak ditemukan.");
