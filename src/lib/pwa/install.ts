@@ -14,7 +14,7 @@ export interface InstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
-export type InstallState = "installed" | "prompt" | "ios" | "manual" | "unknown";
+export type InstallState = "installed" | "prompt" | "ios" | "android" | "manual" | "unknown";
 
 let deferred: InstallPromptEvent | null = null;
 let installedNow = false;
@@ -47,6 +47,8 @@ function currentState(): InstallState {
   if (installedNow || isStandalone()) return "installed";
   if (deferred) return "prompt";
   if (isIos()) return "ios";
+  // Chrome Android baru menawarkan tombol pasang setelah situs dipakai sebentar; menunya selalu bisa dipakai.
+  if (/Android/.test(navigator.userAgent)) return "android";
   return "manual";
 }
 

@@ -13,8 +13,6 @@ const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-sans",
 export const metadata: Metadata = {
   title: "Soedirman-Talx",
   description: "Rekam sesi, dapatkan ringkasan dan peta pengetahuannya.",
-  // Dipasang ke layar utama iPhone: terbuka tanpa bilah Safari (docs/PLAN.md bagian 25). Ikonnya src/app/apple-icon.png.
-  appleWebApp: { capable: true, title: "Soedirman-Talx", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
@@ -30,6 +28,18 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const locale = await getLocale();
   return (
     <html lang={locale} className={cn("font-sans", jakarta.variable, themeClass(theme))}>
+      {/*
+        Tag pemasangan ke layar utama (docs/PLAN.md bagian 25) ditulis langsung di <head>. Metadata Next di vinext
+        di-stream ke <body>, padahal Chrome hanya membaca manifest dari <head>; tanpa ini aplikasi tidak bisa dipasang.
+      */}
+      <head>
+        <link rel="manifest" href="/manifest.webmanifest" />
+        <link rel="apple-touch-icon" href="/apple-icon.png" sizes="180x180" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content="Soedirman-Talx" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+      </head>
       <body>
         <I18nProvider locale={locale} messages={messagesFor(locale)}>
           {children}

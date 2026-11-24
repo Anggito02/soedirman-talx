@@ -1073,4 +1073,11 @@ dipasang. Catat hasilnya per platform di bagian 21:
 Bagian 1–3 lulus release-gate (GO dengan catatan; 1 HIGH perekam sudah diperbaiki dan diuji ulang), di-merge ke
 `main`, dan live di produksi 24 November 2026 (commit `90039da`) untuk diuji pemilik proyek di HP.
 
+**Ditemukan pemilik proyek saat uji di HP (24 November 2026):** tombol "Pasang aplikasi" tidak muncul.
+- Penyebab: vinext men-stream metadata (`<link rel="manifest">`, ikon Apple, `<title>`) ke `<body>`, padahal Chrome
+  hanya membaca manifest dari `<head>`. Chrome melaporkan `no-manifest`, jadi aplikasi tidak dianggap bisa dipasang.
+- Perbaikan: tag manifest dan tag PWA ditulis langsung di `<head>` layout akar. Dicek dengan
+  `Page.getInstallabilityErrors` di Chrome: tanpa galat. Tes `e2e/pwa.spec.ts` menjaganya.
+- Petunjuk khusus Android (menu ⋮ → "Instal aplikasi") tampil bila Chrome belum menawarkan tombol pasang.
+
 Bagian 4 belum dikerjakan.

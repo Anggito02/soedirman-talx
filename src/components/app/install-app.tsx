@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Download, Share, SquarePlus } from "lucide-react";
+import { Check, Download, EllipsisVertical, Share, SquarePlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n/client";
@@ -67,6 +67,20 @@ export function InstallApp() {
         <li className="flex items-start gap-3">
           <SquarePlus className="mt-0.5 size-4 shrink-0 text-nila" aria-hidden="true" />
           <span>{t("Pilih “Tambahkan ke Layar Utama”, lalu ketuk Tambah.")}</span>
+        </li>
+      </ol>
+    );
+  }
+  if (state === "android") {
+    return (
+      <ol className="flex flex-col gap-2.5 text-[15px] leading-snug">
+        <li className="flex items-start gap-3">
+          <EllipsisVertical className="mt-0.5 size-4 shrink-0 text-nila" aria-hidden="true" />
+          <span>{t("Di Chrome, ketuk menu ⋮ di pojok kanan atas.")}</span>
+        </li>
+        <li className="flex items-start gap-3">
+          <SquarePlus className="mt-0.5 size-4 shrink-0 text-nila" aria-hidden="true" />
+          <span>{t("Pilih “Instal aplikasi” atau “Tambahkan ke layar utama”.")}</span>
         </li>
       </ol>
     );

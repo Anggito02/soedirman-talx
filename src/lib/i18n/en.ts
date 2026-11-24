@@ -341,6 +341,10 @@ export const EN: Record<string, string> = {
     "In Safari, tap the Share button (the square with an arrow pointing up).",
   "Pilih “Tambahkan ke Layar Utama”, lalu ketuk Tambah.":
     "Choose “Add to Home Screen”, then tap Add.",
+  "Di Chrome, ketuk menu ⋮ di pojok kanan atas.":
+    "In Chrome, tap the ⋮ menu in the top-right corner.",
+  "Pilih “Instal aplikasi” atau “Tambahkan ke layar utama”.":
+    "Choose “Install app” or “Add to Home screen”.",
   "Buka Soedirman-Talx di Chrome (Android) atau Safari (iPhone), lalu pilih “Tambahkan ke layar utama” dari menu browser.":
     "Open Soedirman-Talx in Chrome (Android) or Safari (iPhone), then choose “Add to Home screen” from the browser menu.",
   "Bahasa: {bahasa}":
