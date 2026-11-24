@@ -1,5 +1,7 @@
 import { Uploader } from "@/components/recordings/uploader";
 import { requirePageUser } from "@/lib/auth/page";
+import { listBrains } from "@/lib/brains/queries";
+import { brainChoices } from "@/lib/brains/labels";
 import { getT } from "@/lib/i18n/server";
 
 
@@ -10,7 +12,8 @@ export async function generateMetadata() {
 
 export default async function UnggahPage() {
   const t = await getT();
-  await requirePageUser();
+  const { user, databaseUrl } = await requirePageUser();
+  const brains = brainChoices(await listBrains(databaseUrl, user.id));
   return (
     <>
       <main className="mx-auto w-full max-w-3xl px-5 py-10 sm:px-8 lg:py-14">
@@ -18,7 +21,7 @@ export default async function UnggahPage() {
         <p className="mt-2 max-w-xl text-muted-foreground">
           {t("Dari perekam HP, alat perekam, Zoom, atau WhatsApp. Hasilnya sama dengan rekam langsung: transkrip, ringkasan, dan peta pengetahuan.")}</p>
         <div className="mt-8">
-          <Uploader />
+          <Uploader brains={brains} />
         </div>
       </main>
     </>

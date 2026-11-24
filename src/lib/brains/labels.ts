@@ -35,3 +35,7 @@ export function brainMeta(brain: Pick<BrainItem, "type" | "recordingCount" | "me
 }
 
 export const canEdit = (role: BrainRole) => role === "owner" || role === "editor";
+
+/** Brain yang bisa dipilih saat membuat rekaman: Main Brain (selalu ikut) dan brain yang boleh disunting. */
+export const brainChoices = (brains: ReadonlyArray<{ id: string; name: string; type: "main" | "private" | "collective"; role: BrainRole }>) =>
+  brains.filter((b) => b.type === "main" || canEdit(b.role)).map(({ id, name, type }) => ({ id, name, type }));

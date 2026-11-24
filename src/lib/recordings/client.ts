@@ -28,6 +28,8 @@ export interface NewRecording {
   recordedAt?: string | null;
   /** "stream" diminta bila potongan adalah irisan dari satu berkas; server bisa menolaknya. */
   layout?: RecordingLayout;
+  /** Brain tambahan selain Main Brain; yang tidak boleh disunting diabaikan server. */
+  brainIds?: string[];
 }
 
 export type RecordingLayout = "standalone" | "stream";

@@ -1,5 +1,7 @@
 import { Recorder } from "@/components/recordings/recorder";
 import { requirePageUser } from "@/lib/auth/page";
+import { listBrains } from "@/lib/brains/queries";
+import { brainChoices } from "@/lib/brains/labels";
 import { getT } from "@/lib/i18n/server";
 
 
@@ -10,7 +12,8 @@ export async function generateMetadata() {
 
 export default async function RekamPage() {
   const t = await getT();
-  await requirePageUser();
+  const { user, databaseUrl } = await requirePageUser();
+  const brains = brainChoices(await listBrains(databaseUrl, user.id));
   return (
     <>
       <main className="mx-auto w-full max-w-3xl px-5 py-10 sm:px-8 lg:py-14">
@@ -18,7 +21,7 @@ export default async function RekamPage() {
         <p className="mt-2 max-w-xl text-muted-foreground">
           {t("Rekaman disimpan per 5 menit dan langsung di-upload, jadi sesi panjang tetap aman walau koneksi sempat putus. Di iPhone, layar harus tetap menyala selama merekam.")}</p>
         <div className="mt-8">
-          <Recorder />
+          <Recorder brains={brains} />
         </div>
       </main>
     </>

@@ -28,7 +28,9 @@ import { cleanExtraction, cleanSpeakerSummary } from "./postprocess";
 import { summarizeWithCheck } from "./summarize";
 import { extractionPrompt, PROMPT_VERSION, speakerPrompt } from "./prompts";
 import { extractionSchema, speakerSummarySchema } from "./schemas";
+import { startBrainVersion } from "@/lib/brains/versions";
 import {
+  collectiveBrainsToBuild,
   loadExtractions,
   loadJob,
   loadPipelineState,
@@ -382,6 +384,18 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
       }
 
       await step.do("selesai", DB_STEP, () => updateRecording(db, ownerId, recordingId, { status: "done", progress: null, error: null }));
+
+      // Collective Brain yang dipilih sebelum rekaman selesai (mis. saat mulai merekam) menyusun versinya sekarang.
+      // Kegagalannya tidak menggagalkan rekaman; versinya bisa disusun dari halaman rekaman.
+      try {
+        await step.do("versi-brain", DB_STEP, async () => {
+          for (const brainId of await collectiveBrainsToBuild(db, ownerId, recordingId)) {
+            await startBrainVersion(db, ownerId, brainId, recordingId);
+          }
+        });
+      } catch (cause) {
+        console.error("versi-brain gagal", { recordingId, error: cause instanceof Error ? cause.name : "unknown" });
+      }
 
       // Saran koneksi (bagian 11) dihitung setelah rekaman selesai; kegagalannya tidak menggagalkan rekaman.
       try {

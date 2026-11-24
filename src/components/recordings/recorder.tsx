@@ -1,5 +1,6 @@
 "use client";
 
+import { Pause, Play } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import { formatDuration } from "@/lib/recordings/format";
 import { CHUNK_MS, MAX_DURATION_MS } from "@/lib/recordings/limits";
 import { useLeaveGuard } from "@/lib/recordings/leave-guard";
 import { listPending, removePending, savePending, type PendingChunk } from "@/lib/recordings/pending-store";
-import { SessionFields, type SessionFieldValues } from "./session-fields";
+import { SessionFields, type BrainChoice, type SessionFieldValues } from "./session-fields";
 import { useT } from "@/lib/i18n/client";
 
 
@@ -42,11 +43,14 @@ const NOTABLE_GAP_MS = 3_000;
  * - Berdiri sendiri (bahasa Jawa dan Sunda, Whisper): setiap 5 menit perekam baru dimulai 2 detik sebelum
  *   yang lama berhenti, sehingga tiap potongan adalah file utuh dan tidak ada kata yang hilang di sambungan.
  * Potongan disimpan ke IndexedDB, diunggah segera, dan baru dihapus dari penyangga setelah diterima server.
+ *
+ * Jeda (docs/PLAN.md bagian 26): semua perekam aktif di-`pause()`, dan semua waktu (jam, batas durasi, posisi
+ * potongan, durasi akhir) dihitung dari `clock()`, yaitu waktu yang benar-benar terekam tanpa masa jeda.
  */
-export function Recorder() {
+export function Recorder({ brains = [] }: { brains?: BrainChoice[] }) {
   const t = useT();
   const router = useRouter();
-  const [fields, setFields] = useState<SessionFieldValues>({ title: "", sessionType: "meeting", language: "" });
+  const [fields, setFields] = useState<SessionFieldValues>({ title: "", sessionType: "meeting", language: "", brainIds: [] });
   const [phase, setPhase] = useState<Phase>("setup");
   const [elapsed, setElapsed] = useState(0);
   const [levels, setLevels] = useState<number[]>(() => Array(BARS).fill(0.04));
@@ -60,12 +64,14 @@ export function Recorder() {
   // Gangguan selama merekam (docs/PLAN.md bagian 25): mikrofon dibisukan sistem, dan catatan jeda sesudahnya.
   const [micMuted, setMicMuted] = useState(false);
   const [gapNote, setGapNote] = useState<string | null>(null);
+  const [paused, setPaused] = useState(false);
 
   const streamRef = useRef<MediaStream | null>(null);
   const recordingIdRef = useRef<string | null>(null);
   const startRef = useRef(0);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const activeRef = useRef(new Map<number, { recorder: MediaRecorder; stopped: Promise<void> }>());
+  // `reschedule`: menjadwalkan ulang pergantian potongan berdiri sendiri setelah jeda.
+  const activeRef = useRef(new Map<number, { recorder: MediaRecorder; stopped: Promise<void>; reschedule?: () => void }>());
   const queueRef = useRef<Promise<void>>(Promise.resolve());
   const failedRef = useRef(false);
   const wakeLockRef = useRef<WakeLockLike | null>(null);
@@ -77,6 +83,14 @@ export function Recorder() {
   // Perekaman dihentikan oleh browser atau sistem, bukan oleh pengguna.
   const interruptedRef = useRef(false);
   const interruptRef = useRef<() => void>(() => {});
+  // Jeda: kapan jeda yang sedang berjalan dimulai, dan total jeda sebelumnya.
+  const pausedAtRef = useRef<number | null>(null);
+  const pausedTotalRef = useRef(0);
+  /** Waktu terekam sejak mulai, tanpa masa jeda. */
+  const clock = useCallback(
+    () => (pausedAtRef.current ?? performance.now()) - startRef.current - pausedTotalRef.current,
+    [],
+  );
 
   useEffect(() => {
     void listPending().then(setLeftovers);
@@ -114,7 +128,12 @@ export function Recorder() {
       void audioContextRef.current?.resume().catch(() => {});
       const since = hiddenSinceRef.current;
       hiddenSinceRef.current = null;
-      if (since !== null && performance.now() - since >= NOTABLE_GAP_MS && mutedSinceRef.current === null) {
+      if (
+        since !== null &&
+        performance.now() - since >= NOTABLE_GAP_MS &&
+        mutedSinceRef.current === null &&
+        pausedAtRef.current === null
+      ) {
         setGapNote(
           t("Halaman ini sempat ditinggalkan sekitar {durasi}. Di sebagian HP, terutama iPhone, mikrofon berhenti saat layar terkunci atau pindah aplikasi, jadi bagian itu mungkin kosong.", {
             durasi: formatDuration(performance.now() - since, t),
@@ -182,7 +201,7 @@ export function Recorder() {
       let saving = Promise.resolve();
       recorder.ondataavailable = (event) => {
         if (event.data.size === 0) return;
-        const endMs = Math.round(performance.now() - startRef.current);
+        const endMs = Math.round(clock());
         const chunk: PendingChunk = {
           recordingId,
           seq: seq++,
@@ -216,7 +235,7 @@ export function Recorder() {
       recorder.start(CHUNK_MS);
       activeRef.current.set(0, { recorder, stopped });
     },
-    [enqueueUpload, fields.title],
+    [clock, enqueueUpload, fields.title],
   );
 
   const startSegment = useCallback(
@@ -224,7 +243,7 @@ export function Recorder() {
       const stream = streamRef.current;
       const recordingId = recordingIdRef.current;
       if (!stream || !recordingId) return;
-      const startMs = performance.now() - startRef.current;
+      const startMs = clock();
       const recorder = new MediaRecorder(stream, { ...(mimeType ? { mimeType } : {}), audioBitsPerSecond: 32_000 });
       const parts: Blob[] = [];
       recorder.ondataavailable = (event) => {
@@ -238,7 +257,7 @@ export function Recorder() {
             seq,
             blob: new Blob(parts, { type: recorder.mimeType || "audio/webm" }),
             startMs: Math.round(startMs),
-            endMs: Math.round(performance.now() - startRef.current),
+            endMs: Math.round(clock()),
             title: fields.title,
             savedAt: Date.now(),
           };
@@ -253,13 +272,26 @@ export function Recorder() {
             });
         };
       });
+      // Perekam berikutnya mulai sebelum yang ini berhenti: tumpang-tindih menjaga kata di sambungan. Dihitung dari
+      // waktu terekam, jadi setelah jeda sisa waktunya dijadwalkan ulang.
+      const schedule = () => {
+        const now = clock();
+        if (!activeRef.current.has(seq + 1)) {
+          timersRef.current.push(
+            setTimeout(() => {
+              if (!activeRef.current.has(seq + 1) && !stoppingRef.current) startSegment(seq + 1, mimeType);
+            }, Math.max(0, startMs + CHUNK_MS - CHUNK_OVERLAP_MS - now)),
+          );
+        }
+        timersRef.current.push(
+          setTimeout(() => recorder.state !== "inactive" && recorder.stop(), Math.max(0, startMs + CHUNK_MS - now)),
+        );
+      };
       recorder.start();
-      activeRef.current.set(seq, { recorder, stopped });
-      // Perekam berikutnya mulai sebelum yang ini berhenti: tumpang-tindih menjaga kata di sambungan.
-      timersRef.current.push(setTimeout(() => startSegment(seq + 1, mimeType), CHUNK_MS - CHUNK_OVERLAP_MS));
-      timersRef.current.push(setTimeout(() => recorder.state !== "inactive" && recorder.stop(), CHUNK_MS));
+      activeRef.current.set(seq, { recorder, stopped, reschedule: schedule });
+      schedule();
     },
-    [enqueueUpload, fields.title],
+    [clock, enqueueUpload, fields.title],
   );
 
   const watchLevels = useCallback((stream: MediaStream) => {
@@ -272,7 +304,7 @@ export function Recorder() {
       const data = new Float32Array(analyser.fftSize);
       let last = 0;
       const tick = (now: number) => {
-        if (now - last > 120) {
+        if (now - last > 120 && pausedAtRef.current === null) {
           last = now;
           analyser.getFloatTimeDomainData(data);
           let sum = 0;
@@ -311,6 +343,7 @@ export function Recorder() {
         languageHint: fields.language || null,
         recordedAt: new Date().toISOString(),
         layout: "stream",
+        brainIds: fields.brainIds,
       });
       if (!mountedRef.current) {
         cleanup();
@@ -327,13 +360,16 @@ export function Recorder() {
       watchTrack(stream);
       setSaved(0);
       setElapsed(0);
+      pausedAtRef.current = null;
+      pausedTotalRef.current = 0;
+      setPaused(false);
       startRef.current = performance.now();
       if (created.layout === "stream") startStream(pickMimeType());
       else startSegment(0, pickMimeType());
       watchLevels(stream);
       void requestWakeLock();
       tickRef.current = setInterval(() => {
-        const ms = performance.now() - startRef.current;
+        const ms = clock();
         setElapsed(ms);
         if (ms >= MAX_DURATION_MS) void stop();
       }, 500);
@@ -382,7 +418,7 @@ export function Recorder() {
       const since = mutedSinceRef.current;
       mutedSinceRef.current = null;
       setMicMuted(false);
-      if (since !== null && performance.now() - since >= NOTABLE_GAP_MS) {
+      if (since !== null && performance.now() - since >= NOTABLE_GAP_MS && pausedAtRef.current === null) {
         // Terjemahan terbaru (bahasa bisa diganti selama merekam); bernama `t` supaya kuncinya terkumpul tes kamus.
         const t = tRef.current;
         setGapNote(
@@ -394,6 +430,33 @@ export function Recorder() {
     });
   }
 
+  /** Menjeda semua perekam aktif; jam dan pergantian potongan ikut berhenti. */
+  function pause() {
+    if (pausedAtRef.current !== null || stoppingRef.current) return;
+    for (const timer of timersRef.current) clearTimeout(timer);
+    timersRef.current = [];
+    for (const { recorder } of activeRef.current.values()) if (recorder.state === "recording") recorder.pause();
+    pausedAtRef.current = performance.now();
+    setPaused(true);
+    setGapNote(null);
+  }
+
+  /** Melanjutkan ke rekaman yang sama. */
+  function resume() {
+    const at = pausedAtRef.current;
+    if (at === null || stoppingRef.current) return;
+    pausedTotalRef.current += performance.now() - at;
+    pausedAtRef.current = null;
+    // Bisu atau halaman tersembunyi selama jeda bukan bagian yang hilang dari rekaman.
+    if (mutedSinceRef.current !== null) mutedSinceRef.current = performance.now();
+    if (hiddenSinceRef.current !== null) hiddenSinceRef.current = performance.now();
+    for (const { recorder, reschedule } of activeRef.current.values()) {
+      if (recorder.state === "paused") recorder.resume();
+      reschedule?.();
+    }
+    setPaused(false);
+  }
+
   async function stop() {
     // Batas durasi dan tombol bisa memanggil ini bersamaan; cukup satu kali.
     if (stoppingRef.current) return;
@@ -401,7 +464,7 @@ export function Recorder() {
     setPhase("stopping");
     for (const timer of timersRef.current) clearTimeout(timer);
     timersRef.current = [];
-    const durationMs = performance.now() - startRef.current;
+    const durationMs = clock();
     const active = [...activeRef.current.values()];
     for (const { recorder } of active) if (recorder.state !== "inactive") recorder.stop();
     await Promise.all(active.map((a) => a.stopped));
@@ -484,7 +547,7 @@ export function Recorder() {
         </div>
       )}
 
-      <SessionFields values={fields} onChange={setFields} disabled={phase !== "setup" && phase !== "error"} />
+      <SessionFields values={fields} onChange={setFields} disabled={phase !== "setup" && phase !== "error"} brains={brains} />
 
       <section
         aria-label={t("Perekam")}
@@ -495,24 +558,29 @@ export function Recorder() {
             <span
               key={i}
               style={{ height: `${Math.round(level * 100)}%` }}
-              className={recording ? "w-full rounded-full bg-nila-latar transition-[height] duration-100" : "w-full rounded-full bg-input"}
+              className={recording && !paused ? "w-full rounded-full bg-nila-latar transition-[height] duration-100" : "w-full rounded-full bg-input"}
             />
           ))}
         </div>
-        <p className="text-4xl font-extrabold tabular-nums tracking-tight text-nila-pekat" aria-live="off">
+        <p
+          className={`text-4xl font-extrabold tabular-nums tracking-tight ${recording && paused ? "text-muted-foreground" : "text-nila-pekat"}`}
+          aria-live="off"
+        >
           {formatTime(elapsed)}
         </p>
         <p className="text-sm text-muted-foreground" role="status" aria-live="polite">
           {phase === "setup" && t("Siap merekam. Biarkan layar tetap menyala selama merekam.")}
           {phase === "starting" && t("Meminta izin mikrofon…")}
+          {recording && paused && t("Dijeda. Suara tidak direkam sampai kamu menekan Lanjutkan.")}
           {recording &&
+            !paused &&
             (waiting > 0
               ? t("Merekam. {n} bagian tersimpan di server, {m} sedang di-upload.", { n: saved, m: waiting })
               : t("Merekam. {n} bagian tersimpan di server.", { n: saved }))}
           {phase === "stopping" && t("Menyimpan bagian terakhir…")}
           {phase === "error" && t("Perekaman berhenti.")}
         </p>
-        {recording && micMuted && (
+        {recording && !paused && micMuted && (
           <p role="alert" className="w-full max-w-xl rounded-lg border border-kunyit/50 bg-accent px-4 py-3 text-sm text-accent-foreground">
             {t("Mikrofon sedang tidak menerima suara. Biasanya karena layar terkunci, ada panggilan masuk, atau aplikasi lain memakai mikrofon. Rekaman berlanjut begitu suara kembali.")}
           </p>
@@ -529,9 +597,15 @@ export function Recorder() {
           {recording && !micMuted ? gapNote : null}
         </p>
         {recording ? (
-          <Button className="h-12 gap-2 bg-destructive px-8 text-base text-white hover:bg-destructive/90" onClick={stop}>
-            <span aria-hidden="true" className="size-3 rounded-sm bg-white" />
-            {t("Selesai merekam")}</Button>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Button variant="outline" className="h-12 gap-2 px-6 text-base" onClick={paused ? resume : pause}>
+              {paused ? <Play aria-hidden="true" className="size-4" /> : <Pause aria-hidden="true" className="size-4" />}
+              {paused ? t("Lanjutkan") : t("Jeda")}
+            </Button>
+            <Button className="h-12 gap-2 bg-destructive px-8 text-base text-white hover:bg-destructive/90" onClick={stop}>
+              <span aria-hidden="true" className="size-3 rounded-sm bg-white" />
+              {t("Selesai merekam")}</Button>
+          </div>
         ) : (
           <Button
             className="h-12 gap-2 px-8 text-base"

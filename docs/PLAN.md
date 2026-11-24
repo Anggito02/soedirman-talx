@@ -1145,5 +1145,11 @@ Disepakati dengan pemilik proyek lewat tanya jawab, 24 November 2026.
 - **Pemicu pada rekaman 53 menit:** jatah harian Workers AI akun aplikasi (10.000 neuron, paket gratis) sudah habis
   (galat 4006). Kini pesan gagalnya menyebut hal itu: "Jatah AI harian sudah habis…". Penyebab dari penyedia juga
   dicatat di log Workers.
-- Jeda dan pilih brain belum dikerjakan.
+- **Jeda** selesai: tombol Jeda/Lanjutkan, jam dan meteran berhenti; semua waktu (jam, batas 3 jam, posisi potongan,
+  durasi) dihitung dari waktu terekam. Potongan berdiri sendiri (Jawa/Sunda) dijadwalkan ulang setelah jeda. Diuji di
+  browser dengan suara buatan (bukan mikrofon); perlu dicoba di HP.
+- **Pilih brain** selesai di Rekam dan Upload. Brain yang tidak boleh disunting atau sudah dihapus dilewati server,
+  dan rekaman tetap dibuat. Diuji di browser dengan Private Brain sementara, lalu dihapus. Karena rekaman belum selesai
+  saat dimasukkan, versi Collective Brain disusun di akhir pemrosesan (langkah `versi-brain`), hanya untuk brain yang
+  belum pernah punya versi. Langkah ini belum diuji karena jatah AI habis.
 

@@ -293,6 +293,22 @@ export interface PipelineState {
   hasKhusus: boolean;
 }
 
+/**
+ * Collective Brain yang memuat rekaman ini tetapi belum punya versi summary (tidak ada `summary_jobs`): rekaman
+ * dimasukkan ke sana sebelum selesai diproses, mis. dipilih saat mulai merekam (docs/PLAN.md bagian 26). Yang sudah
+ * pernah disusun tidak diulang otomatis supaya proses ulang tidak menghabiskan jatah AI.
+ */
+export async function collectiveBrainsToBuild(db: string, owner: string, rec: string): Promise<string[]> {
+  const rows = await readAsUser(
+    db,
+    owner,
+    (sql) => sql`select br.brain_id from brain_recordings br join brains b on b.id = br.brain_id
+                 where br.recording_id = ${rec} and b.type = 'collective'
+                   and not exists (select 1 from summary_jobs j where j.recording_id = br.recording_id and j.brain_id = br.brain_id)`,
+  );
+  return z.array(z.object({ brain_id: z.string() })).parse(rows).map((r) => r.brain_id);
+}
+
 export async function loadPipelineState(
   databaseUrl: string,
   ownerId: string,

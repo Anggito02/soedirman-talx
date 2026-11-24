@@ -18,7 +18,7 @@ import {
   MAX_FILES,
 } from "@/lib/recordings/limits";
 import { cn } from "@/lib/utils";
-import { SessionFields, type SessionFieldValues } from "./session-fields";
+import { SessionFields, type BrainChoice, type SessionFieldValues } from "./session-fields";
 import { useT } from "@/lib/i18n/client";
 
 
@@ -50,13 +50,13 @@ function problemFor(file: File, durationMs: number | null): string | null {
  * lebih besar dipotong per 5 menit di browser sebelum dikirim. Beberapa file bisa menjadi rekaman
  * terpisah atau digabung berurutan menjadi satu rekaman.
  */
-export function Uploader() {
+export function Uploader({ brains = [] }: { brains?: BrainChoice[] }) {
   const t = useT();
   const router = useRouter();
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<Item[]>([]);
-  const [fields, setFields] = useState<SessionFieldValues>({ title: "", sessionType: "meeting", language: "" });
+  const [fields, setFields] = useState<SessionFieldValues>({ title: "", sessionType: "meeting", language: "", brainIds: [] });
   const [mode, setMode] = useState<"separate" | "join">("separate");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -153,6 +153,7 @@ export function Uploader() {
           languageHint: fields.language || null,
           originalFilename: usable.map((u) => u.file.name).join(", ").slice(0, 255),
           recordedAt: new Date(usable[0].file.lastModified).toISOString(),
+          brainIds: fields.brainIds,
         });
         let seq = 0;
         let offset = 0;
@@ -177,6 +178,7 @@ export function Uploader() {
               recordedAt: new Date(item.file.lastModified).toISOString(),
               // File besar dipotong di browser; satu aliran menjaga label pembicara tetap konsisten.
               layout: item.file.size > DIRECT_UPLOAD_MAX_BYTES ? "stream" : "standalone",
+              brainIds: fields.brainIds,
             });
             update(item.key, { recordingId });
             await sendFile(item, recordingId, 0, 0, layout);
@@ -301,6 +303,7 @@ export function Uploader() {
         onChange={setFields}
         disabled={busy}
         showTitle={items.length <= 1 || mode === "join"}
+        brains={brains}
       />
 
       {error && (

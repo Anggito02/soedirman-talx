@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { getAccount } from "@/lib/account/bootstrap";
 import { withUser } from "@/lib/db/client";
+import { sql } from "drizzle-orm";
 import { brainRecordings, recordings } from "@/lib/db/schema";
 import { databaseUrl, jsonError, requireUser } from "@/lib/recordings/server";
 
@@ -13,6 +14,8 @@ const createSchema = z.object({
   originalFilename: z.string().trim().max(255).nullable().optional(),
   recordedAt: z.iso.datetime({ offset: true }).nullable().optional(),
   layout: z.enum(["standalone", "stream"]).optional(),
+  // Brain tambahan selain Main Brain (docs/PLAN.md bagian 26).
+  brainIds: z.array(z.uuid()).max(50).optional(),
 });
 
 /**
@@ -48,8 +51,24 @@ export async function POST(request: Request) {
         ...(input.recordedAt ? { recordedAt: new Date(input.recordedAt) } : {}),
       })
       .returning({ id: recordings.id });
-    // Fase 1: setiap rekaman masuk Main Brain pemiliknya.
-    await tx.insert(brainRecordings).values({ brainId: account.mainBrain.id, recordingId: row.id, addedBy: user.id });
+    // Setiap rekaman masuk Main Brain pemiliknya, ditambah brain pilihan yang boleh ia sunting (aturan 4). Brain yang
+    // tidak boleh disunting atau sudah dihapus dilewati, supaya rekaman tetap bisa dimulai.
+    const requested = [...new Set(input.brainIds ?? [])].filter((b) => b !== account.mainBrain.id);
+    const allowed = requested.length
+      ? z
+          .array(z.object({ id: z.string() }))
+          .parse(
+            (
+              await tx.execute(sql`select b.id from brains b
+                                   where b.id in (${sql.join(requested.map((b) => sql`${b}::uuid`), sql`, `)})
+                                     and b.type <> 'main' and brain_role(b.id) in ('owner', 'editor')`)
+            ).rows,
+          )
+          .map((r) => r.id)
+      : [];
+    await tx
+      .insert(brainRecordings)
+      .values([account.mainBrain.id, ...allowed].map((brainId) => ({ brainId, recordingId: row.id, addedBy: user.id })));
     return row.id;
   });
   return Response.json({ id, layout }, { status: 201 });

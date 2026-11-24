@@ -815,6 +815,8 @@ export const EN: Record<string, string> = {
     "Ready to record. Keep the screen on while recording.",
   "Meminta izin mikrofon…":
     "Asking for microphone access…",
+  "Dijeda. Suara tidak direkam sampai kamu menekan Lanjutkan.":
+    "Paused. Nothing is recorded until you press Resume.",
   "Merekam. {n} bagian tersimpan di server, {m} sedang di-upload.":
     "Recording. {n} {n:part|parts} saved to the server, {m} uploading.",
   "Merekam. {n} bagian tersimpan di server.":
@@ -825,6 +827,8 @@ export const EN: Record<string, string> = {
     "Recording stopped.",
   "Mikrofon sedang tidak menerima suara. Biasanya karena layar terkunci, ada panggilan masuk, atau aplikasi lain memakai mikrofon. Rekaman berlanjut begitu suara kembali.":
     "The microphone isn't picking up sound. This usually happens when the screen is locked, a call comes in, or another app is using the microphone. Recording continues as soon as sound returns.",
+  "Lanjutkan":
+    "Resume",
   "Selesai merekam":
     "Stop recording",
   "Menyimpan…":
@@ -863,6 +867,10 @@ export const EN: Record<string, string> = {
     "Session type",
   "Bahasa yang dipakai":
     "Language spoken",
+  "Masukkan ke brain":
+    "Add to brains",
+  "Main Brain selalu ikut. Brain lain boleh dipilih sekarang atau nanti dari halaman rekaman.":
+    "Main Brain is always included. Other brains can be chosen now or later from the recording page.",
   "Pastikan narasumber sudah setuju direkam sebelum mulai.":
     "Make sure everyone agrees to be recorded before you start.",
   "Yang disampaikan":
