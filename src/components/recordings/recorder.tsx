@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { CHUNK_OVERLAP_MS, formatTime } from "@/lib/pipeline/parts";
 import { createRecording, finishRecording, uploadChunk } from "@/lib/recordings/client";
+import { formatDuration } from "@/lib/recordings/format";
 import { CHUNK_MS, MAX_DURATION_MS } from "@/lib/recordings/limits";
 import { useLeaveGuard } from "@/lib/recordings/leave-guard";
 import { listPending, removePending, savePending, type PendingChunk } from "@/lib/recordings/pending-store";
@@ -30,6 +31,9 @@ interface WakeLockLike {
   release(): Promise<void>;
 }
 
+/** Jeda (layar terkunci, pindah aplikasi, mikrofon dibisukan) yang dianggap layak diberitahukan. */
+const NOTABLE_GAP_MS = 3_000;
+
 /**
  * Perekam langsung (docs/PLAN.md bagian 7 dan 19). Ada dua cara memotong:
  * - Satu aliran (bila transkripsinya memisahkan pembicara): satu perekam berjalan terus dan menyerahkan
@@ -53,6 +57,9 @@ export function Recorder() {
   const supported = useSyncExternalStore(noSubscribe, canRecord, () => true);
   const [leftovers, setLeftovers] = useState<PendingChunk[]>([]);
   const [recovering, setRecovering] = useState(false);
+  // Gangguan selama merekam (docs/PLAN.md bagian 25): mikrofon dibisukan sistem, dan catatan jeda sesudahnya.
+  const [micMuted, setMicMuted] = useState(false);
+  const [gapNote, setGapNote] = useState<string | null>(null);
 
   const streamRef = useRef<MediaStream | null>(null);
   const recordingIdRef = useRef<string | null>(null);
@@ -65,6 +72,11 @@ export function Recorder() {
   const audioContextRef = useRef<AudioContext | null>(null);
   const frameRef = useRef<number | null>(null);
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const mutedSinceRef = useRef<number | null>(null);
+  const hiddenSinceRef = useRef<number | null>(null);
+  // Perekaman dihentikan oleh browser atau sistem, bukan oleh pengguna.
+  const interruptedRef = useRef(false);
+  const interruptRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     void listPending().then(setLeftovers);
@@ -82,15 +94,31 @@ export function Recorder() {
     }
   }, []);
 
-  // Layar yang dimatikan melepas wake lock; minta lagi saat tab kembali terlihat.
+  // Layar yang dimatikan melepas wake lock; minta lagi saat tab kembali terlihat. Lama halaman tersembunyi dicatat,
+  // karena di sebagian HP (terutama iPhone) mikrofon berhenti menerima suara selama itu.
   useEffect(() => {
     if (phase !== "recording") return;
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void requestWakeLock();
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        hiddenSinceRef.current = performance.now();
+        return;
+      }
+      void requestWakeLock();
+      // Meteran suara berhenti di latar belakang di iOS; lanjutkan.
+      void audioContextRef.current?.resume().catch(() => {});
+      const since = hiddenSinceRef.current;
+      hiddenSinceRef.current = null;
+      if (since !== null && performance.now() - since >= NOTABLE_GAP_MS && mutedSinceRef.current === null) {
+        setGapNote(
+          t("Halaman ini sempat ditinggalkan sekitar {durasi}. Di sebagian HP, terutama iPhone, mikrofon berhenti saat layar terkunci atau pindah aplikasi, jadi bagian itu mungkin kosong.", {
+            durasi: formatDuration(performance.now() - since, t),
+          }),
+        );
+      }
     };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [phase, requestWakeLock]);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [phase, requestWakeLock, t]);
 
   const cleanup = useCallback(() => {
     for (const timer of timersRef.current) clearTimeout(timer);
@@ -166,9 +194,12 @@ export function Recorder() {
           .catch(() => false)
           .then((persisted) => enqueueUpload(chunk, persisted));
       };
+      recorder.onerror = () => interruptRef.current();
       const stopped = new Promise<void>((resolve) => {
         recorder.onstop = () => {
           activeRef.current.delete(0);
+          // Berhenti tanpa diminta (mis. browser di latar belakang): sisa yang terekam diselamatkan.
+          if (!stoppingRef.current) interruptRef.current();
           // Irisan terakhir dikirim sebelum onstop; tunggu sampai ikut tersimpan.
           void saving.finally(resolve);
         };
@@ -190,6 +221,7 @@ export function Recorder() {
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) parts.push(event.data);
       };
+      recorder.onerror = () => interruptRef.current();
       const stopped = new Promise<void>((resolve) => {
         recorder.onstop = () => {
           const chunk: PendingChunk = {
@@ -276,6 +308,11 @@ export function Recorder() {
       stoppingRef.current = false;
       lostRef.current = false;
       failedRef.current = false;
+      interruptedRef.current = false;
+      mutedSinceRef.current = null;
+      setMicMuted(false);
+      setGapNote(null);
+      watchTrack(stream);
       setSaved(0);
       setElapsed(0);
       startRef.current = performance.now();
@@ -302,6 +339,39 @@ export function Recorder() {
       );
       setPhase("error");
     }
+  }
+
+  /** Mikrofon diambil aplikasi lain, izinnya dicabut, atau perekam browser berhenti: simpan dan proses yang sudah ada. */
+  function interrupt() {
+    // Setelah halaman ditinggalkan, pembersihan mematikan mikrofon dan perekam ikut berhenti: itu bukan gangguan.
+    // Potongan yang sudah ada tetap di perangkat untuk diunggah dari halaman Rekam.
+    if (!mountedRef.current || stoppingRef.current || !recordingIdRef.current) return;
+    interruptedRef.current = true;
+    void stop();
+  }
+  interruptRef.current = interrupt;
+
+  /** Memantau mikrofon: berakhir berarti perekaman terputus; dibisukan sistem berarti jeda tanpa suara. */
+  function watchTrack(stream: MediaStream) {
+    const [track] = stream.getAudioTracks();
+    if (!track) return;
+    track.addEventListener("ended", () => interruptRef.current());
+    track.addEventListener("mute", () => {
+      mutedSinceRef.current = performance.now();
+      setMicMuted(true);
+    });
+    track.addEventListener("unmute", () => {
+      const since = mutedSinceRef.current;
+      mutedSinceRef.current = null;
+      setMicMuted(false);
+      if (since !== null && performance.now() - since >= NOTABLE_GAP_MS) {
+        setGapNote(
+          t("Mikrofon sempat tidak menerima suara sekitar {durasi}; bagian itu kosong di rekaman.", {
+            durasi: formatDuration(performance.now() - since, t),
+          }),
+        );
+      }
+    });
   }
 
   async function stop() {
@@ -332,7 +402,7 @@ export function Recorder() {
     }
     try {
       await finishRecording(recordingId, durationMs);
-      router.push(`/rekaman/${recordingId}`);
+      router.push(`/rekaman/${recordingId}${interruptedRef.current ? "?terhenti=1" : ""}`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("Rekaman tidak bisa diproses."));
       setPhase("error");
@@ -422,6 +492,16 @@ export function Recorder() {
           {phase === "stopping" && t("Menyimpan bagian terakhir…")}
           {phase === "error" && t("Perekaman berhenti.")}
         </p>
+        {recording && micMuted && (
+          <p role="alert" className="w-full max-w-xl rounded-lg border border-kunyit/50 bg-accent px-4 py-3 text-sm text-accent-foreground">
+            {t("Mikrofon sedang tidak menerima suara. Biasanya karena layar terkunci, ada panggilan masuk, atau aplikasi lain memakai mikrofon. Rekaman berlanjut begitu suara kembali.")}
+          </p>
+        )}
+        {recording && !micMuted && gapNote && (
+          <p role="status" className="w-full max-w-xl rounded-lg border border-border bg-background px-4 py-3 text-sm text-muted-foreground">
+            {gapNote}
+          </p>
+        )}
         {recording ? (
           <Button className="h-12 gap-2 bg-destructive px-8 text-base text-white hover:bg-destructive/90" onClick={stop}>
             <span aria-hidden="true" className="size-3 rounded-sm bg-white" />

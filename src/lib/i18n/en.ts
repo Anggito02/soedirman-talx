@@ -91,6 +91,8 @@ export const EN: Record<string, string> = {
     "Uploaded from {v0}.",
   "Di-upload.":
     "Uploaded.",
+  "Perekaman berhenti lebih awal karena mikrofon atau perekam di browser dihentikan, misalnya oleh panggilan masuk atau layar terkunci. Bagian yang sudah terekam tetap diproses.":
+    "Recording stopped early because the microphone or the browser's recorder was stopped, for example by an incoming call or a locked screen. What was recorded is still being processed.",
   "Rekaman milik anggota lain, dibagikan lewat Collective Brain. Kamu bisa membaca dan mendengarnya; hanya pemiliknya yang bisa mengubah transkrip dan nama pembicara.":
     "This recording belongs to another member and is shared through a Collective Brain. You can read and listen to it; only its owner can edit the transcript and speaker names.",
   "Versi summary":
@@ -773,12 +775,16 @@ export const EN: Record<string, string> = {
     "Make again",
   "Ringkasan sudah berubah sejak rekap ini dibuat. Buat ulang supaya sesuai.":
     "The summary changed since this recap was made. Make it again to match.",
+  "Halaman ini sempat ditinggalkan sekitar {durasi}. Di sebagian HP, terutama iPhone, mikrofon berhenti saat layar terkunci atau pindah aplikasi, jadi bagian itu mungkin kosong.":
+    "You left this page for about {durasi}. On some phones, especially iPhone, the microphone stops while the screen is locked or you switch apps, so that part may be silent.",
   "Isi judul rekaman dulu.":
     "Enter a title for the recording first.",
   "Izin mikrofon ditolak. Izinkan mikrofon untuk situs ini di pengaturan browser, lalu coba lagi.":
     "Microphone access was denied. Allow the microphone for this site in your browser settings, then try again.",
   "Perekaman tidak bisa dimulai.":
     "Couldn't start recording.",
+  "Mikrofon sempat tidak menerima suara sekitar {durasi}; bagian itu kosong di rekaman.":
+    "The microphone picked up no sound for about {durasi}; that part of the recording is silent.",
   "Sebagian rekaman gagal di-upload dan tidak sempat tersimpan di perangkat ini, jadi bagian itu hilang. Periksa koneksi lalu rekam ulang.":
     "Part of the recording failed to upload and wasn't saved on this device, so that part is lost. Check your connection and record again.",
   "Sebagian rekaman belum ter-upload. Rekaman aman tersimpan di perangkat ini; upload ulang di bawah.":
@@ -813,6 +819,8 @@ export const EN: Record<string, string> = {
     "Saving the last part…",
   "Perekaman berhenti.":
     "Recording stopped.",
+  "Mikrofon sedang tidak menerima suara. Biasanya karena layar terkunci, ada panggilan masuk, atau aplikasi lain memakai mikrofon. Rekaman berlanjut begitu suara kembali.":
+    "The microphone isn't picking up sound. This usually happens when the screen is locked, a call comes in, or another app is using the microphone. Recording continues as soon as sound returns.",
   "Selesai merekam":
     "Stop recording",
   "Menyimpan…":

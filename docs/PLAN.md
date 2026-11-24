@@ -1046,4 +1046,28 @@ Bagian 2 (tampilan layar kecil) selesai di branch `fase-1`:
 - **Kotak centang brain** memakai label setinggi 44 px. **Penggeser pemutar** memakai kotak input 44 px.
 - Hasil audit ulang dalam mode sentuh: tidak ada target ketuk yang tersisa di bawah 40 px.
 
-Bagian 3 dan 4 belum dikerjakan.
+Bagian 3 (merekam lebih andal), sisi kode, selesai di branch `fase-1`:
+- **Mikrofon berakhir** (track `ended`, mis. diambil panggilan masuk atau izinnya dicabut), galat MediaRecorder, atau
+  perekam satu aliran yang berhenti sendiri: perekaman dihentikan dengan rapi. Bagian yang sudah terekam diunggah dan
+  diproses, lalu halaman rekaman menampilkan pemberitahuan "berhenti lebih awal" (`?terhenti=1`).
+- **Perekam tidak dimulai ulang otomatis**, karena dalam tata letak satu aliran potongan harus berasal dari satu
+  berkas.
+- **Mikrofon dibisukan sistem** (`mute`): peringatan selama bisu. Sesudah `unmute`, catatan lama jedanya bila
+  minimal 3 detik.
+- **Halaman tersembunyi minimal 3 detik** (layar terkunci, pindah aplikasi): catatan bahwa bagian itu mungkin kosong.
+  AudioContext meteran suara dilanjutkan saat halaman terlihat lagi.
+- **Saat halaman Rekam ditinggalkan**, pembersihan tidak dianggap gangguan. Potongan tetap di perangkat untuk diunggah
+  ulang seperti sebelumnya.
+- Diuji di browser dengan mikrofon dan server tiruan: `mute`, `unmute` setelah 4 detik, dan `ended`. Tidak ada data
+  ke server sungguhan.
+
+**Daftar uji di HP** untuk pemilik proyek, di Chrome Android dan Safari iPhone, juga dari aplikasi yang sudah
+dipasang. Catat hasilnya per platform di bagian 21:
+1. Rekam 1 menit dengan layar tetap menyala (pembanding).
+2. Kunci layar 30 detik lalu buka lagi: apakah rekaman berlanjut, muncul catatan jeda, atau bagian itu kosong?
+3. Pindah ke aplikasi lain 30 detik lalu kembali.
+4. Terima atau lakukan panggilan telepon selama merekam: apakah berhenti lebih awal dan muncul pemberitahuan di halaman
+   rekaman?
+5. Matikan Wi-Fi dan data 30 detik selama merekam: apakah potongan terunggah setelah sinyal kembali?
+
+Bagian 4 belum dikerjakan.

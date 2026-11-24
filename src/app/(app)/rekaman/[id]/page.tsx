@@ -41,7 +41,10 @@ export async function generateMetadata() {
   return { title: `${t("Rekaman")} — Soedirman-Talx` };
 }
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ brain?: string | string[]; segmen?: string | string[] }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ brain?: string | string[]; segmen?: string | string[]; terhenti?: string | string[] }>;
+};
 
 function Section({ title, children, id }: { title: string; children: ReactNode; id: string }) {
   return (
@@ -220,7 +223,7 @@ function speakerCards(
 export default async function RekamanPage({ params, searchParams }: Props) {
   const t = await getT();
   const { id } = await params;
-  const { brain: brainParam, segmen: segmenParam } = await searchParams;
+  const { brain: brainParam, segmen: segmenParam, terhenti } = await searchParams;
   // Dari hasil pencarian: transkrip dibuka dan bagian ini disorot.
   const focusSeq = typeof segmenParam === "string" && /^\d{1,6}$/.test(segmenParam) ? Number(segmenParam) : null;
   if (!isUuid(id)) notFound();
@@ -293,6 +296,12 @@ export default async function RekamanPage({ params, searchParams }: Props) {
               </div>
             </div>
           </header>
+
+          {owner && terhenti === "1" && (
+            <p role="status" className="-mt-4 rounded-xl border border-kunyit/50 bg-accent px-4 py-3 text-sm text-accent-foreground">
+              {t("Perekaman berhenti lebih awal karena mikrofon atau perekam di browser dihentikan, misalnya oleh panggilan masuk atau layar terkunci. Bagian yang sudah terekam tetap diproses.")}
+            </p>
+          )}
 
           {owner ? (
             <StatusPanel recordingId={recording.id} status={recording.status} progress={recording.progress} error={recording.error} />
