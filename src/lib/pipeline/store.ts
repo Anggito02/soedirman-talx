@@ -266,7 +266,6 @@ export async function logUsage(
   );
 }
 
-/** Rentang nomor segmen yang sah untuk satu rekaman, untuk memeriksa rujukan sumber. */
 /**
  * Hanya nomor segmen transkrip, untuk memeriksa rujukan sumber. Jauh lebih ringan dari `loadSegments` pada rekaman
  * berjam-jam (ribuan segmen) karena teksnya tidak ikut diambil.

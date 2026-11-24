@@ -33,6 +33,23 @@ export function RecordingBrains({
   const server = new Set(memberOf);
   const isChecked = (id: string) => chosen.get(id) ?? server.has(id);
 
+  // Saat data server berubah (setelah dimuat ulang), pilihan yang sudah tercermin di sana dan permintaannya tidak sedang
+  // berjalan dibuang, supaya tidak menimpa perubahan berikutnya dari tempat lain. Disesuaikan saat render (pola React
+  // "menyesuaikan state saat props berubah"), bukan dengan memasang ulang komponen: galat dan kunci tetap utuh.
+  const serverKey = [...memberOf].sort().join(",");
+  const [seenServer, setSeenServer] = useState(serverKey);
+  if (seenServer !== serverKey) {
+    setSeenServer(serverKey);
+    const settled = [...chosen].filter(([id, value]) => !busy.has(id) && value === server.has(id));
+    if (settled.length > 0) {
+      setChosen((current) => {
+        const next = new Map(current);
+        for (const [id] of settled) next.delete(id);
+        return next;
+      });
+    }
+  }
+
   const setBusyFor = (id: string, on: boolean) =>
     setBusy((current) => {
       const next = new Set(current);
@@ -62,8 +79,8 @@ export function RecordingBrains({
       setError(t("Brain \"{v0}\" gagal diubah. Coba lagi.", { v0: brain.name }));
       return;
     }
-    // Data server dimuat ulang; halaman memasang ulang komponen ini (key dari daftar brain), jadi pilihan sementara
-    // tidak menimpa data server lagi. Collective Brain juga langsung menyusun versi bersamanya.
+    // Data server dimuat ulang; pilihan sementara dibuang begitu tercermin di sana (lihat di atas). Collective Brain
+    // juga langsung menyusun versi bersamanya.
     router.refresh();
   }
 

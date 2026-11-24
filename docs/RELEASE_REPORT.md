@@ -3,7 +3,8 @@
 - **Tanggal:** 24 November 2026
 - **Commit yang diperiksa:** `3f4d491` di branch `fase-1`. Perubahan dibandingkan `main` (`64aa21b`): 8 commit,
   38 berkas, +1.000 / −203 baris.
-- **Vonis: GO dengan catatan.** Tidak ada temuan CRITICAL atau HIGH. Ada 1 MEDIUM dan beberapa LOW.
+- **Vonis: GO dengan catatan.** Tidak ada temuan CRITICAL atau HIGH. MEDIUM sudah diperbaiki (lihat "Perbaikan
+  sesudah gate"); sisanya LOW.
 
 Cakupan:
 - **Set uji dan skor rubrik:** `npm run eval`, adaptor REST Workers AI, dan logika summary yang dipindah ke
@@ -84,8 +85,21 @@ Cakupan:
 - Batas server/client benar (`Skeleton` kembali menjadi komponen server). Tab peta dan mind map aksesibel. Semua teks
   baru sudah diterjemahkan.
 
+## Perbaikan sesudah gate (disetujui pemilik proyek)
+
+- **Pemilih brain:** `key` dihapus, jadi komponen tidak dipasang ulang.
+  - Saat data server berubah, pilihan sementara dibuang hanya untuk brain yang sudah tercermin di data server dan
+    permintaannya tidak sedang berjalan. Ini memakai pola React "menyesuaikan state saat props berubah", dan urutan
+    `memberOf` diabaikan.
+  - Diuji di browser dengan permintaan tiruan (database dipastikan tidak berubah):
+    - selama berjalan, kotak terkunci;
+    - saat gagal, kotak kembali dan pesan galat tampil;
+    - saat berhasil, kotak tetap tercentang setelah halaman dimuat ulang;
+    - elemen yang sama dipakai, tanpa render berulang.
+- **Komentar JSDoc ganda** di atas `loadSegmentSeqs` dihapus (LOW).
+- Sesudah perbaikan: `npm run check` (132 tes) dan Playwright (10 tes) lulus.
+
 ## Langkah berikutnya
 
-1. Perbaiki MEDIUM (pemilih brain) bila pemilik proyek setuju.
-2. Merge `fase-1` ke `main`. Merge ke `main` sama dengan deploy produksi dan butuh persetujuan.
-3. LOW bisa dikerjakan bersamaan atau ditunda.
+1. Merge `fase-1` ke `main`. Merge ke `main` sama dengan deploy produksi dan butuh persetujuan.
+2. LOW bisa dikerjakan bersamaan atau ditunda.
