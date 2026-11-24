@@ -616,6 +616,18 @@ baik di semua halaman termasuk peta pengetahuan, dan tidak ada kedipan tema saat
 (bagian 23), lalu set uji dan skor rubrik, uji bahasa daerah (menunggu rekaman dari pemilik proyek), dan kebijakan
 data penyedia AI.
 
+**Keputusan pemilik proyek, 24 November 2026** (selama aplikasi masih fase testing):
+- **Uji bahasa daerah tidak dikerjakan** untuk saat ini. Rekaman berbahasa Jawa dan Sunda tetap ditranskripsi
+  Whisper seperti sekarang (bagian 19).
+- **Model AI tetap gemma lewat Workers AI.** Penggantian ke model frontier direncanakan, tetapi masih lama. Saat itu
+  set uji (bagian 24) dipakai untuk membandingkan model baru dengan gemma, termasuk ekstraksi ulang.
+- **Workers Paid tidak diaktifkan.** Jatah gratis 10.000 neuron per hari dipakai bersama oleh aplikasi dan set uji.
+  Set uji dijalankan hemat: satu atau dua kali jalan, sekitar 2.300 neuron per kali untuk 6 rekaman.
+- **Akibatnya, syarat "Selesai jika" Fase 4 di atas tidak dipakai saat ini.** Status bahasa daerah dan kenaikan skor
+  rubrik dipindah ke saat model diganti. Fase 4 yang dikerjakan sekarang: format per jenis sesi dan mind map
+  (selesai, live), set uji dan skor rubrik (selesai), kebijakan data penyedia AI (Deepgram selesai; Gemini menunggu
+  keputusan).
+
 ### Fase 5 — Pemakaian di HP (dijadwalkan setelah Fase 4)
 
 - Bisa dipasang ke layar utama HP (PWA) dan tampilan yang nyaman di layar kecil.
@@ -694,6 +706,7 @@ Diputuskan paling lambat pada fase yang disebut.
 4. Pemisahan pembicara — **diputuskan 15 November 2026**: Deepgram nova-3 (bagian 19).
 5. Rekap suara — **diputuskan 15 November 2026**: satu narator, dibuat saat diminta, Gemini Flash TTS (bagian 20).
 6. Aplikasi native atau cukup PWA — Fase 5.
+7. Model AI pengganti gemma (model frontier) — direncanakan pemilik proyek, belum dijadwalkan (keputusan 24 November 2026).
 
 ## 19. Fitur baru: pemisahan pembicara
 
