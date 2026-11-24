@@ -977,3 +977,8 @@ Lanjutan 24 November 2026 (token REST di akun yang benar, dua kali jalan per rek
   menggantikan gemma.
 - Pemilik proyek berencana mengganti model AI sementara ini dengan model frontier. Penyetelan instruksi khusus untuk
   gemma dihentikan; set uji dipakai untuk membandingkan model nanti.
+
+**Status 24 November 2026:** set uji, kebijakan data Deepgram (`mip_opt_out`), perapian temuan LOW, pemeriksa mutu
+yang lebih tahan, dan instruksi `2026-11-23.2` lulus release-gate (GO dengan catatan; 1 MEDIUM sudah diperbaiki),
+di-merge ke `main`, dan live di produksi (commit `58727ef`). Temuan LOW yang tersisa tercatat di
+`docs/RELEASE_REPORT.md`.
