@@ -997,3 +997,29 @@ Lanjutan 24 November 2026 (token REST di akun yang benar, dua kali jalan per rek
 yang lebih tahan, dan instruksi `2026-11-23.2` lulus release-gate (GO dengan catatan; 1 MEDIUM sudah diperbaiki),
 di-merge ke `main`, dan live di produksi (commit `58727ef`). Temuan LOW yang tersisa tercatat di
 `docs/RELEASE_REPORT.md`.
+
+## 25. Fase 5: pemakaian di HP
+
+Disepakati dengan pemilik proyek lewat tanya jawab, 24 November 2026.
+
+- **Perangkat:** tim memakai Android dan iPhone, jadi keduanya diuji setara (Chrome Android dan Safari iOS).
+- **Aplikasi native:** belum ada keluhan merekam di HP, jadi keputusan aplikasi native (bagian 18 butir 6) ditunda
+  sampai ada keluhan nyata. Fase 5 fokus pada PWA dan tampilan.
+- **Prioritas** (keempatnya dipilih), dikerjakan berurutan:
+  1. **Bisa dipasang ke layar utama:** manifest aplikasi, ikon (termasuk ikon Apple), warna tema, layar pembuka, dan
+     terbuka tanpa bilah browser. Petunjuk "Tambahkan ke layar utama" untuk iPhone, yang tidak punya tombol pasang
+     otomatis.
+  2. **Tampilan layar kecil:** halaman rekaman, brain, peta konsep, mind map, pemutar, dan Pengaturan nyaman dibaca
+     dan diketuk di lebar 360–430 px. Target ketuk minimal 44 px, tanpa gulir menyamping.
+  3. **Merekam lebih andal:** perilaku saat layar terkunci, pindah aplikasi, atau panggilan masuk diuji di kedua
+     platform. Pesan yang jelas bila browser menghentikan perekaman, dan bagian yang sudah terekam tetap aman (penyangga
+     di perangkat sudah ada sejak Fase 1).
+  4. **Membaca tanpa internet:** summary dan transkrip yang pernah dibuka tetap bisa dibaca saat sinyal hilang, lewat
+     service worker. Karena isinya pribadi, simpanan di perangkat dihapus saat keluar akun dan tidak dibagi antar-akun
+     di perangkat yang sama. Perekaman dan fitur AI tetap butuh internet.
+
+**Selesai jika:** aplikasi bisa dipasang di Android dan iPhone, halaman utama lolos pemeriksaan di lebar 375 px tanpa
+gulir menyamping, perilaku merekam saat layar terkunci tercatat untuk kedua platform, dan summary yang pernah dibuka
+terbaca dalam mode pesawat.
+
+**Status 24 November 2026:** rencana disepakati, belum dikerjakan.
