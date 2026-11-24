@@ -14,7 +14,7 @@ Rules:
 - When graphify-out/graph.json exists, run `graphify query "<question>"` before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
 - If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
-- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+- Run `graphify update .` once when a feature or fix is finished (before its commit), not after every file edit. See "graphify per fitur" below.
 - A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.
 
 ## Proyek: Soedirman-Talx
@@ -60,8 +60,13 @@ Disepakati selama pengembangan; berlaku untuk akun atau model mana pun yang mela
 - **Setelah mengubah kode:**
   - jalankan `npm run check`;
   - jalankan `npm run test:db` bila menyentuh database;
-  - jalankan `graphify update .`;
   - untuk perubahan tampilan, uji di browser (`.claude/launch.json`, nama `dev`).
+- **graphify per fitur:**
+  - jalankan `graphify update .` sekali saat sebuah fitur atau perbaikan selesai, sebelum commit-nya, tanpa menunggu
+    diminta;
+  - jangan dijalankan setelah setiap file diubah, dan tidak perlu untuk perubahan yang hanya menyentuh dokumen;
+  - `graphify update` hanya mengekstrak ulang kode. Perubahan dokumen baru masuk graph lewat `/graphify --update`,
+    yang memakai token, jadi jalankan hanya kalau pemilik meminta.
 
 ## Hal yang mudah menjebak
 
