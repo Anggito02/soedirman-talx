@@ -2,11 +2,46 @@
 
 Nama produk: **Soedirman-Talx** (sebelumnya bernama kerja "Record to Summary"). Nama folder proyek tetap `record-to-summary`.
 
-Dokumen acuan untuk seluruh pengembangan. Dibuat 13 November 2026. Status: perencanaan selesai, belum ada kode.
+Dokumen acuan untuk seluruh pengembangan. Dibuat 13 November 2026.
 
 Aturan pakai dokumen ini: setiap fase dikerjakan berurutan, dan sebuah fase baru boleh dimulai setelah
 "Selesai jika" fase sebelumnya terpenuhi dan `release-gate` memberi vonis GO. Kalau ada keputusan yang
 berubah di tengah jalan, ubah dokumen ini dulu, baru kodenya.
+
+---
+
+## 0. Status terkini (24 November 2026)
+
+Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menutup pekerjaan.
+
+**Sudah di produksi** (`main` = `fase-1` = commit `4f1705c`):
+- Fase 0–4 selesai.
+- Fase 5 bagian 1–3: aplikasi bisa dipasang di HP, tampilan layar kecil, dan perekam tahan gangguan.
+- Bagian 26:
+  - rekaman panjang diproses berantai, dengan tombol "Proses ulang" untuk rekaman macet dan pesan jelas saat jatah
+    AI habis;
+  - jeda saat merekam;
+  - pilih brain di Rekam dan Upload.
+- Bagian 27: link berbagi publik berbatas waktu.
+
+**Belum selesai, urut prioritas:**
+1. **6 temuan MEDIUM release-gate** di `docs/RELEASE_REPORT.md`. Belum diperbaiki dan sudah ikut ke produksi atas
+   izin pemilik. Yang terpenting:
+   - batas 30 hari link berbagi bisa diakali lewat `created_at`;
+   - pemrosesan ganda: ambang "macet" 30 menit, dan id instance lanjutan yang tidak deterministik.
+   Perbaiki hanya setelah pemilik setuju.
+2. **Cek setelah deploy:** Cron Trigger `17 3 * * *` terdaftar di dasbor Cloudflare (Worker `soedirman-talx`).
+3. **Rekaman 53 menit:** "Pengarahan Komandan Martin" berstatus gagal karena jatah AI harian habis. Pemilik akan
+   menekan "Proses ulang" setelah jatahnya pulih. Pemrosesan akan langsung lanjut ke tahap summary.
+4. **Uji di HP oleh pemilik:**
+   - jeda, link berbagi, dan perekaman di iPhone;
+   - Android sudah lulus: layar terkunci, pindah aplikasi, dan jaringan mati.
+5. **Keputusan terbuka:** kutipan pendek di "Tema dan kutipan" rekaman wawancara ikut di link berbagi. Pemilik belum
+   memutuskan apakah dikeluarkan (bagian 27, Status).
+6. **Belum dimulai:** Fase 5 bagian 4 (membaca summary dan transkrip tanpa internet, bagian 25), lalu usulan Fase 6 di bagian 14.
+
+**Tidak dikerjakan dulu, atas keputusan pemilik:** uji bahasa daerah, ganti ke model frontier, dan Workers Paid.
+Ketiganya menunggu setelah fase testing.
 
 ---
 

@@ -29,3 +29,73 @@ Rencana lengkap ada di `docs/PLAN.md` dan menjadi acuan utama; baca bagian yang 
 - Tabel baru tidak otomatis bisa diakses aplikasi: migrasinya harus memberi `GRANT` ke peran `app_user`. Kueri pengguna hanya lewat `withUser` (tulis) atau `readAsUser` (baca cepat lewat HTTP) di `src/lib/db/client.ts`; keduanya berpindah ke `app_user` dan menyetel `app.user_id`.
 - Tes: `npm run check` (tipe, lint, unit) dan `npm run test:db` (hak akses terhadap Neon, butuh `.env.local`).
 - Kalau keputusan berubah, perbarui `docs/PLAN.md` dulu, baru kodenya.
+- Status terkini dan langkah berikutnya ada di `docs/PLAN.md` bagian 0. Perbarui bagian itu setiap kali menutup
+  pekerjaan.
+
+## Cara kerja dengan pemilik proyek
+
+Disepakati selama pengembangan; berlaku untuk akun atau model mana pun yang melanjutkan proyek ini.
+
+- **Bahasa:** balas dan tulis dokumen dalam bahasa Indonesia.
+- **Fitur baru:**
+  - bahas lewat tanya jawab dulu, sampai pilihan-pilihannya diputuskan pemilik;
+  - tulis hasilnya di `docs/PLAN.md`;
+  - baru setelah itu kerjakan kodenya.
+- **Git:**
+  - kerja di branch `fase-1`, commit dan push langsung tanpa PR;
+  - `main` adalah produksi: Cloudflare men-deploy setiap push ke `main`;
+  - merge ke `main` dengan fast-forward (`git push origin HEAD:main`), hanya setelah pemilik mengizinkan secara
+    eksplisit setiap kali, dan setelah `release-gate`;
+  - izin untuk satu merge tidak berlaku untuk merge berikutnya.
+- **Temuan release-gate:** jangan diperbaiki tanpa persetujuan pemilik. Laporkan dulu, lalu tanyakan.
+- **Rahasia:**
+  - `.env.local` tidak boleh dibaca, dicetak, atau dikutip;
+  - menjalankan perintah dengan `node --env-file=.env.local …` boleh;
+  - `.env.example` boleh dibaca.
+- **Login:** login ke aplikasi, Cloudflare, dan Neon dilakukan pemilik sendiri. Jangan pernah logout dari akun
+  pemilik.
+- **Alat:** jangan memasang alat global baru (mis. `gh`) tanpa izin.
+- **Biaya:** tetap di paket gratis (Cloudflare Workers, Workers AI, Gemini) selama fase testing. Jangan menyarankan
+  paket berbayar sebagai solusi.
+- **Setelah mengubah kode:**
+  - jalankan `npm run check`;
+  - jalankan `npm run test:db` bila menyentuh database;
+  - jalankan `graphify update .`;
+  - untuk perubahan tampilan, uji di browser (`.claude/launch.json`, nama `dev`).
+
+## Hal yang mudah menjebak
+
+- **Database bersama:** server lokal (`npm run dev`) memakai database Neon yang sama dengan produksi. Data uji yang
+  dibuat di browser harus dihapus lagi. Migrasi (`node --env-file=.env.local node_modules/drizzle-kit/bin.cjs
+  migrate`) langsung berlaku di produksi, jadi migrasi harus bersifat menambah dan tidak merusak kode yang sedang
+  berjalan.
+- **Jatah Workers AI:**
+  - binding `AI` di server lokal memanggil akun Cloudflare aplikasi, jadi jatah 10.000 neuron per hari dipakai bersama
+    dengan produksi;
+  - jangan memproses rekaman atau menjalankan AI tanpa perlu;
+  - jatah habis ditandai galat 4006.
+- **Dua akun Cloudflare:**
+  - `SET_UJI_CF_ACCOUNT_ID` dan `SET_UJI_CF_API_TOKEN` (set uji, `npm run eval`) adalah akun lain, bukan akun
+    aplikasi;
+  - jangan beri nama `CLOUDFLARE_*` di `.env.local`, karena server pengembangan akan gagal menyala.
+- **Paket gratis:** satu pemanggilan Worker hanya boleh membuat 50 permintaan keluar, dan Neon serta Deepgram ikut
+  dihitung. Karena itu pemrosesan rekaman berantai, satu unit kecil per instance Workflow (`docs/PLAN.md`
+  bagian 26).
+- **Kamus bahasa Inggris:**
+  - `src/lib/i18n/en.ts` diedit langsung; kuncinya adalah teks bahasa Indonesia persis seperti di kode;
+  - tes `i18n.test.ts` di `npm run check` menunjukkan teks yang belum diterjemahkan;
+  - pengumpul kunci hanya melihat `t("…")`, `jsonError`, `UserFacingError`, dan `ShareError` dengan teks literal.
+- **Cron Trigger:** server lokal tidak bisa memicunya. Uji fungsinya lewat tes database.
+- **Mikrofon:** di panel browser bawaan mikrofon diblokir. Uji perekam dengan aliran suara buatan (oscillator) atau
+  di HP.
+
+## Menyiapkan laptop atau akun baru
+
+- **`.env.local`:** salin manual, jangan lewat git atau chat. Daftar variabelnya ada di `.env.example`.
+- **`npm install`:** lalu `npm run dev`. Login Cloudflare (`npx wrangler login`) dibutuhkan untuk binding AI
+  jarak jauh.
+- **graphify:**
+  - pasang CLI-nya: `pip install graphifyy`;
+  - bangun graph lewat `/graphify .` sekali, karena `graphify-out/` tidak ikut di git.
+- **Data pengguna:** proyek ini berisi rekaman orang sungguhan. Jangan menempelkan transkrip atau summary pengguna ke
+  chat atau layanan luar.
