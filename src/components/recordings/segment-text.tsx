@@ -109,7 +109,7 @@ export function SegmentText({
         ref={editButton}
         type="button"
         onClick={() => setEditing(true)}
-        className="inline-flex items-center gap-1 align-middle text-sm text-muted-foreground hover:text-nila-pekat focus-visible:text-nila-pekat"
+        className="tap inline-flex items-center gap-1 align-middle text-sm text-muted-foreground hover:text-nila-pekat focus-visible:text-nila-pekat"
         aria-label={t("Koreksi teks bagian ini")}
       >
         <Pencil className="size-3.5" aria-hidden="true" />

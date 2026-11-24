@@ -491,6 +491,8 @@ export const EN: Record<string, string> = {
     "Rebuild",
   "Susun ringkasan brain":
     "Build brain summary",
+  "Rekaman {n}":
+    "Recording {n}",
   "Konsep yang sama dari rekaman berbeda sudah disatukan.":
     "Matching concepts from different recordings are merged.",
   " Menampilkan {v0} dari {v1} konsep yang paling sering disebut.":

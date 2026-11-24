@@ -89,7 +89,7 @@ export function RecordingBrains({
       <ul className="flex flex-wrap gap-x-6 gap-y-2">
         {brains.map((brain) => (
           <li key={brain.id}>
-            <label className="inline-flex items-center gap-2 text-[15px]">
+            <label className="inline-flex min-h-11 items-center gap-2 text-[15px] sm:min-h-0">
               <input
                 type="checkbox"
                 checked={isChecked(brain.id)}

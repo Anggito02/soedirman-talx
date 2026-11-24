@@ -58,7 +58,7 @@ export function SummaryFeedback({ endpoint, initial }: { endpoint: string; initi
           <Button
             type="button"
             variant={saved?.rating === 1 ? "default" : "outline"}
-            className="h-9 gap-2 px-3"
+            className="h-11 gap-2 px-3 sm:h-9"
             aria-pressed={saved?.rating === 1}
             disabled={pending}
             onClick={() => void send(1, "")}
@@ -69,7 +69,7 @@ export function SummaryFeedback({ endpoint, initial }: { endpoint: string; initi
             ref={badButton}
             type="button"
             variant={saved?.rating === -1 || choosing === -1 ? "default" : "outline"}
-            className="h-9 gap-2 px-3"
+            className="h-11 gap-2 px-3 sm:h-9"
             aria-pressed={saved?.rating === -1}
             disabled={pending}
             onClick={() => setChoosing(-1)}
@@ -94,7 +94,7 @@ export function SummaryFeedback({ endpoint, initial }: { endpoint: string; initi
             className="w-full rounded-lg border border-input bg-card px-3 py-2 text-[15px]"
           />
           <div className="flex gap-2">
-            <Button type="submit" className="h-9 gap-2 px-3" disabled={pending}>
+            <Button type="submit" className="h-11 gap-2 px-3 sm:h-9" disabled={pending}>
               {t("Kirim")}</Button>
             <Button type="button" variant="ghost" className="h-9 px-3" onClick={() => setChoosing(null)} disabled={pending}>
               {t("Batal")}</Button>

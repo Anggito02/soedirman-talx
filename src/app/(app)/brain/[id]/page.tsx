@@ -50,7 +50,7 @@ export default async function BrainPage({ params }: { params: Promise<{ id: stri
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-5 py-10 sm:px-8 lg:py-12">
       <header className="flex flex-col gap-4">
-        <Link href="/beranda" className="inline-flex w-fit text-sm font-semibold text-muted-foreground hover:text-nila-pekat">
+        <Link href="/beranda" className="tap inline-flex w-fit text-sm font-semibold text-muted-foreground hover:text-nila-pekat">
           <LinkPending>{t("Beranda")}</LinkPending>
         </Link>
         <div>

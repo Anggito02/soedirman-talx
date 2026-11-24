@@ -271,7 +271,7 @@ export default async function RekamanPage({ params, searchParams }: Props) {
           <header className="flex flex-col gap-4">
             <Link
               href="/beranda"
-              className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-nila-pekat"
+              className="tap inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-nila-pekat"
             >
               <LinkPending>{t("← Semua rekaman")}</LinkPending>
             </Link>

@@ -153,7 +153,7 @@ export function MembersPanel({
                         value={person.role}
                         disabled={busy !== null}
                         onChange={(event) => void changeRole(person, event.target.value as BrainRole)}
-                        className="h-9 rounded-lg border border-input bg-card px-2 text-sm font-semibold text-nila-pekat"
+                        className="h-11 rounded-lg border border-input bg-card px-2 text-sm font-semibold text-nila-pekat sm:h-9"
                       >
                         {ROLES.map((role) => (
                           <option key={role} value={role}>
@@ -170,7 +170,7 @@ export function MembersPanel({
                   {!person.creator && (owner || self) && (
                     <Button
                       variant="ghost"
-                      className="h-9 gap-1.5 px-2.5 text-muted-foreground hover:text-destructive"
+                      className="h-11 gap-1.5 px-2.5 text-muted-foreground hover:text-destructive sm:h-9"
                       onClick={() => void remove(person)}
                       disabled={busy !== null}
                       aria-label={self ? t("Keluar dari brain ini") : t("Keluarkan {v0}", { v0: person.name })}
@@ -241,7 +241,7 @@ export function MembersPanel({
                     </span>
                     <Button
                       variant="ghost"
-                      className="h-8 px-2.5 text-sm text-muted-foreground hover:text-destructive"
+                      className="h-11 px-2.5 text-sm text-muted-foreground hover:text-destructive sm:h-8"
                       onClick={() => void revoke(item)}
                       disabled={busy !== null}
                       aria-label={t("Cabut link untuk {v0}, berlaku sampai {v1}", { v0: t(ROLE_LABEL[item.role]).toLowerCase(), v1: shortDate(item.expiresAt, t) })}

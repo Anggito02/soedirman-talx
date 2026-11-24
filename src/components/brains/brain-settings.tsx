@@ -66,13 +66,13 @@ export function BrainSettings({ brainId, name, topic, description, deletable }: 
   if (!editing) {
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" className="h-9 gap-2 bg-card px-3 text-sm" onClick={() => setEditing(true)}>
+        <Button variant="outline" className="h-11 gap-2 bg-card px-3 text-sm sm:h-9" onClick={() => setEditing(true)}>
           <Pencil className="size-3.5" aria-hidden="true" />
           {t("Ubah")}</Button>
         {deletable && (
           <Button
             variant="outline"
-            className="h-9 gap-2 bg-card px-3 text-sm text-destructive hover:text-destructive"
+            className="h-11 gap-2 bg-card px-3 text-sm text-destructive hover:text-destructive sm:h-9"
             onClick={remove}
             disabled={busy}
           >

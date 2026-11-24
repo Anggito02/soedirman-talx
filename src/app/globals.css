@@ -201,6 +201,25 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/*
+ * Target ketuk minimal 44×44 px di layar sentuh tanpa mengubah tampilan (docs/PLAN.md bagian 25): area tak terlihat
+ * di sekeliling kontrol kecil seperti cap waktu. Tidak untuk elemen `absolute`/`fixed` (kelas ini memakai `relative`).
+ */
+@utility tap {
+  position: relative;
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

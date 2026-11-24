@@ -126,8 +126,8 @@ export function RecapPanel({ recordingId, recap }: { recordingId: string; recap:
                     }}
                     className={
                       speed === s
-                        ? "rounded-md bg-nila-latar px-2 py-0.5 font-semibold text-white"
-                        : "rounded-md px-2 py-0.5 font-semibold text-muted-foreground hover:bg-secondary hover:text-nila-pekat"
+                        ? "tap rounded-md bg-nila-latar px-2 py-0.5 font-semibold text-white"
+                        : "tap rounded-md px-2 py-0.5 font-semibold text-muted-foreground hover:bg-secondary hover:text-nila-pekat"
                     }
                   >
                     {s.toLocaleString(INTL_LOCALE[t.locale])}×</button>
@@ -135,14 +135,14 @@ export function RecapPanel({ recordingId, recap }: { recordingId: string; recap:
               </div>
               <a
                 href={`${src}&unduh`}
-                className="inline-flex items-center gap-1.5 font-semibold text-nila hover:text-nila-pekat"
+                className="tap inline-flex items-center gap-1.5 font-semibold text-nila hover:text-nila-pekat"
               >
                 <Download className="size-4" aria-hidden="true" />
                 {t("Unduh")}</a>
               <button
                 type="button"
                 onClick={create}
-                className="inline-flex items-center gap-1.5 font-semibold text-muted-foreground hover:text-nila-pekat"
+                className="tap inline-flex items-center gap-1.5 font-semibold text-muted-foreground hover:text-nila-pekat"
               >
                 <RotateCcw className="size-4" aria-hidden="true" />
                 {t("Buat ulang")}</button>

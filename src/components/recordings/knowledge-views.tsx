@@ -48,7 +48,7 @@ export function KnowledgeViews({ conceptMap, mindMap }: { conceptMap: ReactNode;
             onClick={() => setView(v)}
             onKeyDown={onKeyDown}
             className={cn(
-              "rounded-md px-3 py-1.5 text-sm font-semibold transition-colors",
+              "tap rounded-md px-3 py-1.5 text-sm font-semibold transition-colors",
               view === v ? "bg-card text-nila-pekat shadow-sm" : "text-muted-foreground hover:text-nila-pekat",
             )}
           >

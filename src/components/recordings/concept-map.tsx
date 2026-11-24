@@ -112,7 +112,7 @@ function Group({
         <button
           type="button"
           onClick={() => setMoved(new Map())}
-          className="absolute top-1 right-1 z-10 inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-nila hover:bg-secondary"
+          className="absolute top-1 right-1 z-10 inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-nila hover:bg-secondary sm:min-h-0 sm:px-2.5 sm:py-1.5"
         >
           <RotateCcw className="size-3.5" aria-hidden="true" />
           {t("Kembalikan susunan")}</button>
@@ -301,7 +301,7 @@ export function ConceptMap({ peta }: { peta: Peta }) {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <h4 className="font-bold leading-snug text-nila-pekat">
-                      <button type="button" onClick={() => toggle(key)} aria-pressed={isSelected} className="text-left hover:text-nila">
+                      <button type="button" onClick={() => toggle(key)} aria-pressed={isSelected} className="tap text-left hover:text-nila">
                         {k.nama}
                       </button>
                     </h4>
@@ -318,7 +318,7 @@ export function ConceptMap({ peta }: { peta: Peta }) {
                         <button
                           type="button"
                           onClick={() => jump(otherKey)}
-                          className="rounded font-semibold text-nila underline-offset-2 hover:underline"
+                          className="tap rounded font-semibold text-nila underline-offset-2 hover:underline"
                         >
                           {otherName}
                         </button>

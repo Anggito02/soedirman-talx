@@ -19,9 +19,9 @@ async function Sources({ refs, recordings }: { refs: number[]; recordings: Array
             key={n}
             href={`/rekaman/${rec.id}`}
             title={rec.title}
-            className="rounded-md bg-accent px-1.5 py-0.5 text-xs font-bold text-accent-foreground hover:bg-kunyit hover:text-kunyit-foreground"
+            className="tap rounded-md bg-accent px-1.5 py-0.5 text-xs font-bold text-accent-foreground hover:bg-kunyit hover:text-kunyit-foreground"
           >
-            {t("Rekaman")}{" "}{n}
+            {t("Rekaman {n}", { n })}
           </Link>
         ) : null;
       })}

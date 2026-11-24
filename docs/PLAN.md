@@ -1034,4 +1034,16 @@ terbaca dalam mode pesawat.
   - keterangan bila sudah terpasang.
 
 Diuji di browser dengan event pasang tiruan. Pemasangan sungguhan di HP Android dan iPhone belum dicoba dan menunggu
-pemilik proyek. Bagian 2 sampai 4 belum dikerjakan.
+pemilik proyek.
+
+Bagian 2 (tampilan layar kecil) selesai di branch `fase-1`:
+- **Audit otomatis di lebar 360 dan 375 px** (Beranda, Rekam, Upload, rekaman, dua brain, Pengaturan): tidak ada gulir
+  menyamping.
+- **Target ketuk di bawah 44 px** (cap waktu, koreksi transkrip, daftar konsep, kecepatan putar, tombol header, dan
+  lain-lain) diperbesar dengan utilitas `tap` di `globals.css`. Utilitas ini menambah area ketuk tak terlihat hanya di
+  layar sentuh (`pointer: coarse`), jadi tampilan tidak berubah.
+- **Tombol 32–36 px dan pilihan peran** dibuat 44 px di bawah lebar `sm`.
+- **Kotak centang brain** memakai label setinggi 44 px. **Penggeser pemutar** memakai kotak input 44 px.
+- Hasil audit ulang dalam mode sentuh: tidak ada target ketuk yang tersisa di bawah 40 px.
+
+Bagian 3 dan 4 belum dikerjakan.

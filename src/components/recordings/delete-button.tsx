@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";import { useT } from "@/lib/i18n/client";
+import { Spinner } from "@/components/ui/spinner";
+import { useT } from "@/lib/i18n/client";
 
 
 export function DeleteRecordingButton({ recordingId, title }: { recordingId: string; title: string }) {
@@ -31,7 +32,7 @@ export function DeleteRecordingButton({ recordingId, title }: { recordingId: str
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <Button variant="outline" className="h-9 gap-2 bg-card px-3 text-sm text-destructive hover:text-destructive" onClick={remove} disabled={busy}>
+      <Button variant="outline" className="h-11 gap-2 bg-card px-3 text-sm text-destructive hover:text-destructive sm:h-9" onClick={remove} disabled={busy}>
         {busy && <Spinner />}
         {busy ? t("Menghapus…") : t("Hapus")}
       </Button>

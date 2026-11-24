@@ -6,7 +6,8 @@ import { formatTime } from "@/lib/pipeline/parts";
 import { mergeRanges, type TimeRange } from "@/lib/recordings/speakers";
 
 export type { TimeRange };
-import { cn } from "@/lib/utils";import { useT } from "@/lib/i18n/client";
+import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
 
 
 interface Chunk {
@@ -181,7 +182,7 @@ export function PlayerProvider({
               value={Math.min(positionMs, total)}
               onChange={(e) => seek(Number(e.target.value))}
               aria-label={t("Posisi rekaman")}
-              className="h-1.5 w-full cursor-pointer accent-[var(--nila)]"
+              className="h-11 w-full cursor-pointer accent-[var(--nila)] sm:h-1.5"
             />
             {loading && <span className="sr-only" role="status">{t("Memuat audio")}</span>}
           </div>
@@ -235,7 +236,7 @@ export function TimeButton({ ms, className }: { ms: number; className?: string }
       onClick={() => player.seek(ms)}
       aria-label={t("Dengar dari menit {v0}", { v0: label })}
       className={cn(
-        "rounded-md bg-accent px-1.5 py-0.5 text-xs font-bold tabular-nums text-accent-foreground hover:bg-kunyit hover:text-kunyit-foreground",
+        "tap rounded-md bg-accent px-1.5 py-0.5 text-xs font-bold tabular-nums text-accent-foreground hover:bg-kunyit hover:text-kunyit-foreground",
         className,
       )}
     >

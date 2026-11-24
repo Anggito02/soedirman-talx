@@ -172,7 +172,7 @@ function Card({
               setError(null);
               setRenaming(true);
             }}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-sm font-semibold text-muted-foreground hover:bg-secondary hover:text-nila-pekat"
+            className="tap inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-sm font-semibold text-muted-foreground hover:bg-secondary hover:text-nila-pekat"
           >
             <Pencil className="size-3.5" aria-hidden="true" />
             {shownName ? t("Ganti nama") : t("Beri nama")}

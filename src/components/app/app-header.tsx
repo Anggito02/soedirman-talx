@@ -14,7 +14,7 @@ export async function AppHeader({ name, email, theme }: { name: string; email: s
     <header className="border-b border-border bg-card">
       <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-5 py-3 sm:px-8">
         <div className="flex items-center gap-6">
-          <Link href="/beranda" aria-label={t("Soedirman-Talx, beranda")}>
+          <Link href="/beranda" aria-label={t("Soedirman-Talx, beranda")} className="tap">
             <Logo />
           </Link>
           <AppNav variant="top" />
@@ -28,7 +28,7 @@ export async function AppHeader({ name, email, theme }: { name: string; email: s
             href="/pengaturan"
             aria-label={t("Pengaturan")}
             title={t("Pengaturan")}
-            className="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-nila-pekat"
+            className="tap inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-nila-pekat"
           >
             <Settings className="size-4" aria-hidden="true" />
           </Link>

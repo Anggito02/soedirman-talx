@@ -17,7 +17,7 @@ export function ThemeToggle({ initial }: { initial: StoredTheme }) {
       onClick={() => applyTheme(next)}
       title={t("Tema: {tema}", { tema: t(THEME_LABEL[theme]) })}
       aria-label={t("Tema: {tema}. Ganti ke {lain}", { tema: t(THEME_LABEL[theme]), lain: t(THEME_LABEL[next]) })}
-      className="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-nila-pekat"
+      className="tap inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-nila-pekat"
     >
       <Icon className="size-4" aria-hidden="true" />
     </button>
