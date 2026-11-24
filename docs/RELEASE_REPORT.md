@@ -1,117 +1,104 @@
 # Release Report — Soedirman-Talx
 
 - **Tanggal:** 24 November 2026
-- **Commit dasar:** `b2bde1f` (branch `fase-1`) ditambah perubahan link berbagi yang belum di-commit saat pemeriksaan.
-- **Cakupan:** semua perubahan sejak `main`:
-  - perbaikan rekaman panjang (alur berantai, proses ulang rekaman macet, pesan kuota AI);
-  - jeda saat merekam;
-  - pilih brain di Rekam dan Upload;
-  - link berbagi publik (docs/PLAN.md bagian 27).
+- **Commit:** `2dc01e4` (branch `fase-1`)
+- **Cakupan:** semua perubahan sejak `main` (`4f1705c..2dc01e4`):
+  - perbaikan 6 temuan MEDIUM dari release-gate sebelumnya;
+  - aturan kerja graphify di `CLAUDE.md`.
 
 ## Vonis: GO dengan catatan
 
-Tidak ada temuan CRITICAL atau HIGH, dan Tahap 1 lulus. Ada 6 temuan MEDIUM yang sebaiknya diperbaiki sebelum
-merge ke `main`, terutama M1 (batas 30 hari bisa dilewati) dan M2–M3 (risiko pemrosesan ganda).
+Tahap 1 lulus. Tidak ada temuan CRITICAL, HIGH, atau MEDIUM. Keenam temuan MEDIUM dari laporan sebelumnya
+terverifikasi sudah tertutup. Ada 7 temuan LOW baru, dan tidak ada yang menghalangi rilis.
 
 ## Tahap 1 — Kesehatan build
 
 | Pemeriksaan | Hasil |
 |---|---|
-| `npm run check` (tipe, lint, unit) | Lulus: 143 tes, 100 dilewati (tes DB) |
+| `npm run check` (tipe, lint, unit) | Lulus: 144 tes, 100 dilewati (tes DB) |
 | `npm run build` | Lulus |
-| `npm run test:db` (Neon) | Lulus: 12 berkas, 100 tes, termasuk 7 tes baru `share-links.test.ts` |
+| `npm run test:db` (Neon) | Lulus: 12 berkas, 100 tes. Dijalankan pada kode yang sama; sesudahnya hanya dokumen yang berubah. |
 | `npx playwright test` | Lulus: 12 tes |
-| `npm audit --omit=dev` | 13 moderate, tidak ada high/critical |
-| File rahasia ter-track git | Tidak ada |
+| `npm audit --omit=dev` | 13 moderate, tidak ada high/critical (sama dengan sebelumnya) |
+| File rahasia ter-track git | Tidak ada; yang ter-track hanya `.env.example` |
+
+Catatan: percobaan pertama Playwright gagal karena server pengembangan belum siap dalam 120 detik (kompilasi awal).
+Setelah server dinyalakan dan dipanaskan lebih dulu, semua tes lulus.
 
 ## Tahap 2 — Temuan
 
-### MEDIUM
+### Perbaikan MEDIUM sebelumnya (terverifikasi tertutup)
 
-> **Status 24 November 2026:** keenam temuan sudah diperbaiki di `fase-1`, atas persetujuan pemilik. Ringkasan:
-> - M1: aturan baris `share_links_create` menghitung batas dari `now()` (migrasi `0025`, sudah berlaku di database).
->   Saran GRANT per kolom tidak dipakai karena Drizzle selalu menulis semua kolom.
-> - M2: ambang "macet" menjadi 45 menit.
-> - M3: id instance lanjutan `<id instance pertama>-h<hop>`; bila sudah ada, instance itu dipakai lagi.
-> - M4: segmen, catatan pemakaian, dan progres per potongan disimpan dalam satu transaksi.
-> - M5: versi Collective Brain paling banyak 5 per instance.
-> - M6: respons API panel Bagikan divalidasi dengan skema Zod bersama (`src/lib/share/api.ts`).
->
-> Perbaikan ini belum diperiksa ulang oleh `release-gate`.
+1. **M1, batas 30 hari link berbagi.** Aturan baris `share_links_create` mengikat `created_at` ke `now()` ±1 menit dan
+   `expires_at` ke `now()` + 30 hari 1 menit (migrasi `0025`, sudah berlaku di database). Kolom lain yang bisa diisi
+   saat INSERT tidak berdampak keamanan. Tes menutup celah lama (security, database).
+2. **M2, ambang "macet".** Sekarang 45 menit, konsisten di `retry/route.ts`, status rekaman, dan teks UI (code, react).
+3. **M3, id instance lanjutan.** Format `<id instance pertama>-h<hop>`. Langkah yang diulang memakai instance yang sudah
+   ada, dan tidak bentrok dengan rantai dari "Proses ulang" (code, typescript).
+4. **M4, permintaan keluar per potongan.** Satu transaksi per potongan; hop 6 potongan sekitar 24 permintaan
+   (performance, database).
+5. **M5, versi Collective Brain.** Paling banyak 5 per instance; tidak ada loop tanpa ujung, dan `saran-koneksi`
+   tetap jalan sekali di hop terakhir (code, performance).
+6. **M6, panel Bagikan.** Respons divalidasi skema Zod bersama di `src/lib/share/api.ts`. File ini aman diimpor klien
+   (typescript, react).
 
-1. **Batas 30 hari link berbagi bisa dilewati lewat `created_at`.**
-   - Lokasi: `db/migrations/0024_share_links.sql:14,35` (database-reviewer).
-   - Masalah: `GRANT INSERT` berlaku untuk semua kolom. CHECK `expires_at <= created_at + 30 hari` bisa diakali dengan
-     mengisi `created_at` di masa depan, sehingga link berlaku jauh lebih lama.
-   - Saran: batasi INSERT ke kolom tertentu (tanpa `id`, `created_at`, `view_count`), atau bandingkan dengan `now()`.
-     Tambahkan tesnya.
-2. **Status "macet" 30 menit bisa memicu pemrosesan ganda.**
-   - Lokasi: `src/app/api/recordings/[id]/retry/route.ts:21-31`, `workflow.ts:66` (code-reviewer).
-   - Masalah: langkah transkripsi boleh berjalan 30 menit per percobaan, sampai 3 kali. Rekaman sangat panjang yang
-     masih ditranskripsi sudah tampil "macet". Menekan "Proses ulang" menjalankan rantai kedua: Deepgram dibayar dua
-     kali dan transkrip bisa saling menimpa.
-   - Saran: naikkan ambang (mis. 100 menit), atau tolak instance kedua dengan id yang pasti per rekaman.
-3. **Langkah "lanjutkan" tidak aman diulang.**
-   - Lokasi: `src/lib/pipeline/workflow.ts:119-123` (code-reviewer).
-   - Masalah: id instance lanjutan memakai `Date.now()` di dalam `step.do`. Bila langkahnya diulang setelah instance
-     sempat dibuat, terbentuk dua rantai yang memproses rekaman yang sama.
-   - Saran: id deterministik, mis. `${recordingId}-h${hop + 1}`. Galat "id sudah ada" dianggap berhasil.
-4. **Hop transkripsi 6 potongan memakai ±36 dari 50 permintaan keluar.**
-   - Lokasi: `src/lib/pipeline/workflow.ts:186-239` (performance-optimizer).
-   - Masalah: percobaan ulang AI bisa mendekatkannya ke batas.
-   - Saran: hapus `updateRecording` per potongan, dan gabungkan `logUsage` ke transaksi penyimpanan segmen.
-5. **Langkah `versi-brain` tidak dibatasi jumlah brain.**
-   - Lokasi: `src/lib/pipeline/workflow.ts:391-395` (performance-optimizer).
-   - Masalah: hop terakhir memakai ±14 + 2N permintaan, dan baru melewati batas pada sekitar 18 Collective Brain.
-   - Saran: batasi per hop (mis. 5), atau jadikan instance tersendiri.
-6. **Respons API di panel Bagikan di-cast tanpa validasi.**
-   - Lokasi: `src/components/recordings/share-panel.tsx:40,46,88` (typescript-reviewer).
-   - Saran: validasi dengan skema Zod bersama.
-
-### LOW
+### LOW (baru)
 
 - **Link berbagi:**
-  - Halaman publik menulis `view_count` di setiap kunjungan tanpa pembatas laju. Bisa dipasang rate limit Cloudflare
-    untuk `/bagikan/*` (security, performance).
-  - `purge_share_links` dan `open_share_link` bisa dipanggil semua `app_user`. Tidak berbahaya, karena hanya menghapus
-    link yang memang sudah mati (security, database).
-  - Tidak ada indeks `share_links (brain_id, recording_id)` dan `created_by` (database).
-  - Dua pembicara bernama sama mendapat satu label saat disamarkan. Nama tidak bocor (code).
+  - Bila jam Worker lebih cepat dari jam Neon lebih dari 1 menit, link 30 hari ditolak dengan pesan "Kamu tidak boleh
+    membagikan versi ini." Risiko yang sama sudah ada di aturan lama (`src/lib/share/store.ts`, migrasi `0025`).
+    Saran: hitung `expires_at` di SQL, atau bedakan galat RLS dari galat lain (security).
+  - Bila respons pembuatan link tidak valid, link mungkin sudah terbentuk walau UI menampilkan galat. Daftar link
+    dimuat ulang, jadi link itu terlihat dan bisa dicabut (`share-panel.tsx:95-99`, react).
+  - Skema respons longgar: tanggal hanya `z.string()`, dan `viewCount` bukan bilangan bulat non-negatif
+    (`src/lib/share/api.ts:12-13`, typescript).
+  - Bentuk respons server hanya dijaga tipe TypeScript, belum ada tes yang mem-parse keluaran `listShareLinks` dengan
+    skema bersama (typescript).
+- **Alur pemrosesan:**
+  - Hop terakhir menumpuk `versi-brain` dan `saran-koneksi`. Bila `saran-koneksi` gagal sampai 3 kali, permintaan
+    keluar bisa mendekati 50, dan saran koneksi hilang diam-diam. Rekaman tetap selesai (`workflow.ts:402-423`,
+    performance).
+  - Hop tambahan untuk lebih dari 5 brain mengulang langkah dasar (memuat seluruh transkrip dua kali). Ini tidak
+    melewati batas, tetapi boros (`workflow.ts`, performance).
+  - Catatan pemakaian satu potongan bisa tercatat dua kali bila hasil langkah hilang setelah commit. Ini bukan
+    regresi; celahnya lebih kecil dari sebelumnya (`store.ts:132-139`, code).
+
+### LOW (dari laporan sebelumnya, masih terbuka)
+
+- **Link berbagi:**
+  - Halaman publik menulis `view_count` di setiap kunjungan tanpa pembatas laju.
+  - `purge_share_links` dan `open_share_link` bisa dipanggil semua `app_user`. Tidak berbahaya.
+  - Tidak ada indeks `share_links (brain_id, recording_id)` dan `created_by`.
+  - Dua pembicara bernama sama mendapat satu label saat disamarkan. Nama tidak bocor.
 - **Panel Bagikan:**
-  - Efek pemuatan daftar link tanpa penanda batal (react).
-  - Pesan galat dari server yang tidak ada di kamus tampil dalam bahasa Indonesia (react).
+  - Efek pemuatan daftar link tanpa penanda batal.
+  - Pesan galat dari server yang tidak ada di kamus tampil dalam bahasa Indonesia.
 - **Alur pemrosesan dan AI:**
-  - Galat kuota AI masih dicoba ulang dua kali oleh Workflows sebelum gagal (code).
-  - Beberapa `console.error` lama mencatat objek galat utuh: `workflow.ts:332`, `brain.ts:175`,
-    `format/route.ts:75` (security).
-  - Cast ganda `AI as unknown as AiRunner` di tiga tempat (typescript).
-  - Langkah pembicara membaca seluruh transkrip berulang kali (performance).
-  - `findBrainCandidates` tidak memakai indeks HNSW untuk brain yang sangat besar (performance).
+  - Galat kuota AI masih dicoba ulang dua kali oleh Workflows sebelum gagal.
+  - Beberapa `console.error` lama mencatat objek galat utuh: `workflow.ts`, `brain.ts:175`, `format/route.ts:75`.
+  - Cast ganda `AI as unknown as AiRunner` di tiga tempat.
+  - Langkah pembicara membaca seluruh transkrip berulang kali.
+  - `findBrainCandidates` tidak memakai indeks HNSW untuk brain yang sangat besar.
+  - `status-panel.tsx:44` memakai cast tanpa Zod untuk respons polling status.
 - **Lain-lain:**
-  - `scheduled` tanpa tipe kembalian eksplisit (typescript).
-  - `extractJson` meneruskan `SyntaxError` tanpa konteks (typescript).
+  - `scheduled` tanpa tipe kembalian eksplisit.
+  - `extractJson` meneruskan `SyntaxError` tanpa konteks.
 
 ### Terverifikasi aman (ringkas)
 
-- **Akses data:**
-  - Aturan hak akses 1–9 dijaga RLS.
-  - Link berbagi hanya untuk summary dasar (oleh pemilik) atau versi Collective Brain. Private Brain dan Main Brain
-    tidak bisa dibagikan.
-  - Token disimpan sebagai hash, dan link yang tidak berlaku tampil sama.
-  - Jalur anonim tidak bisa membaca baris tabel. Fungsi SECURITY DEFINER memakai `search_path` aman.
-- **Salinan link:** tanpa transkrip dan audio, divalidasi Zod saat dibuat dan dibuka, dan ukurannya dibatasi.
-- **Pembuatan rekaman:** `brainIds` difilter `brain_role` owner/editor (aturan 4).
-- **Perekam:** jeda, lanjut, berhenti saat jeda, dan pembersihan saat halaman ditinggalkan benar.
-- **Alur pemrosesan:** tahap yang sudah tersimpan dilewati, dan `MAX_HOPS` membatasi rantai.
-- **Log:** log baru tidak mencetak rahasia.
-- Folder `src/components/graph/` belum ada.
+- Aturan hak akses bagian 6 tetap terjaga. Migrasi `0025` hanya mempersempit izin INSERT dan tidak mengubah GRANT.
+- Snapshot dan journal Drizzle `0025` konsisten dengan migrasinya.
+- `saveChunkSegments` memenuhi RLS `usage_log` dan `recordings`, dan rollback bersama bila gagal.
+- Rekaman 3 jam aman: setiap hop dibatasi konstanta, dan `MAX_HOPS` 100 cukup.
+- Tidak ada rahasia di client component, dan token link tidak masuk log.
+- Folder `src/lib/audio/` dan `src/components/graph/` belum ada.
 
 ## Langkah berikutnya
 
-1. Perbaiki MEDIUM 1–3 (keamanan batas waktu dan pemrosesan ganda), lalu 4–6, dengan persetujuan pemilik proyek.
-2. Merge ke `main` (deploy) setelah disetujui.
-3. Setelah deploy:
+1. Push `fase-1`, lalu merge ke `main` (deploy) setelah pemilik mengizinkan.
+2. Setelah deploy:
    - pastikan Cron Trigger `17 3 * * *` terdaftar di dasbor Cloudflare;
-   - uji link berbagi dari HP;
-   - uji jeda di HP;
-   - jalankan "Proses ulang" untuk rekaman 53 menit setelah jatah AI pulih.
+   - uji link berbagi dari HP (buat, buka, cabut);
+   - pantau rekaman panjang berikutnya: rantai instance (`…-h1`, `…-h2`) dan tidak ada pemrosesan ganda.
+3. Temuan LOW dikerjakan bila pemilik setuju. Yang paling layak: pisahkan `saran-koneksi` ke instance sendiri, dan
+   hitung `expires_at` link di database.
