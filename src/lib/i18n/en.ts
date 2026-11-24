@@ -53,6 +53,10 @@ export const EN: Record<string, string> = {
     "Appearance",
   "Mode terang atau gelap.":
     "Light or dark mode.",
+  "Aplikasi di HP":
+    "App on your phone",
+  "Pasang ke layar utama supaya Soedirman-Talx terbuka seperti aplikasi, tanpa bilah browser.":
+    "Add it to your home screen so Soedirman-Talx opens like an app, without the browser bar.",
   "Memuat halaman rekam":
     "Loading the record page",
   "Rekam sesi":
@@ -327,6 +331,16 @@ export const EN: Record<string, string> = {
     "Soedirman-Talx, home",
   "Menu utama":
     "Main menu",
+  "Sudah terpasang di perangkat ini.":
+    "Installed on this device.",
+  "Pasang aplikasi":
+    "Install app",
+  "Di Safari, ketuk tombol Bagikan (kotak dengan panah ke atas).":
+    "In Safari, tap the Share button (the square with an arrow pointing up).",
+  "Pilih “Tambahkan ke Layar Utama”, lalu ketuk Tambah.":
+    "Choose “Add to Home Screen”, then tap Add.",
+  "Buka Soedirman-Talx di Chrome (Android) atau Safari (iPhone), lalu pilih “Tambahkan ke layar utama” dari menu browser.":
+    "Open Soedirman-Talx in Chrome (Android) or Safari (iPhone), then choose “Add to Home screen” from the browser menu.",
   "Bahasa: {bahasa}":
     "Language: {bahasa}",
   "Bahasa: {bahasa}. Ganti ke {lain}":

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import "./globals.css";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import { InstallPromptListener } from "@/components/app/install-app";
 import { I18nProvider } from "@/lib/i18n/client";
 import { getLocale, messagesFor } from "@/lib/i18n/server";
 import { readTheme, THEME_COOKIE, themeClass } from "@/lib/theme/theme";
@@ -12,6 +13,8 @@ const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-sans",
 export const metadata: Metadata = {
   title: "Soedirman-Talx",
   description: "Rekam sesi, dapatkan ringkasan dan peta pengetahuannya.",
+  // Dipasang ke layar utama iPhone: terbuka tanpa bilah Safari (docs/PLAN.md bagian 25). Ikonnya src/app/apple-icon.png.
+  appleWebApp: { capable: true, title: "Soedirman-Talx", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
@@ -31,6 +34,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <I18nProvider locale={locale} messages={messagesFor(locale)}>
           {children}
         </I18nProvider>
+        <InstallPromptListener />
       </body>
     </html>
   );

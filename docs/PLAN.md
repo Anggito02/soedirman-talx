@@ -831,6 +831,8 @@ Selama uji coba dengan rekaman contoh, tingkat gratis masih sesuai keputusan awa
 dipakai untuk rekaman asli yang sensitif**, pemilik proyek perlu mengaktifkan Cloud Billing pada project API key Gemini,
 atau menonaktifkan rekap suara untuk rekaman tersebut.
 
+**Keputusan pemilik proyek, 24 November 2026:** tetap memakai tingkat gratis selama aplikasi masih fase testing.
+
 ## 21. Catatan uji dari pemilik proyek
 
 - 15 November 2026: perekaman mikrofon di halaman Rekam sudah dicoba pemilik proyek dan berhasil.
@@ -1022,4 +1024,14 @@ Disepakati dengan pemilik proyek lewat tanya jawab, 24 November 2026.
 gulir menyamping, perilaku merekam saat layar terkunci tercatat untuk kedua platform, dan summary yang pernah dibuka
 terbaca dalam mode pesawat.
 
-**Status 24 November 2026:** rencana disepakati, belum dikerjakan.
+**Status 24 November 2026:** bagian 1 (bisa dipasang ke layar utama) selesai di branch `fase-1`:
+- `src/app/manifest.ts`: nama, `start_url` `/beranda`, tampilan `standalone`, warna nila, pintasan Rekam dan Upload.
+- Ikon 192/512, ikon maskable untuk Android, dan `apple-icon.png` dibuat dari tanda logo oleh
+  `scripts/make-icons.mjs`. `appleWebApp` diisi di layout.
+- Bagian "Aplikasi di HP" di Pengaturan:
+  - tombol "Pasang aplikasi" di Chrome/Edge (event `beforeinstallprompt` ditangkap di layout akar);
+  - petunjuk menu Bagikan di iPhone/iPad;
+  - keterangan bila sudah terpasang.
+
+Diuji di browser dengan event pasang tiruan. Pemasangan sungguhan di HP Android dan iPhone belum dicoba dan menunggu
+pemilik proyek. Bagian 2 sampai 4 belum dikerjakan.

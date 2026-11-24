@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { InstallApp } from "@/components/app/install-app";
 import { LanguageSettings } from "@/components/app/language-switch";
 import { ThemeSettings } from "@/components/app/theme-settings";
 import { requirePageUser } from "@/lib/auth/page";
@@ -10,7 +11,7 @@ export async function generateMetadata() {
   return { title: `${t("Pengaturan")} — Soedirman-Talx` };
 }
 
-/** Pengaturan pengguna (docs/PLAN.md bagian 22): bahasa antarmuka (di akun) dan tema (di perangkat). */
+/** Pengaturan pengguna (docs/PLAN.md bagian 22 dan 25): bahasa (di akun), tema (di perangkat), dan pemasangan di HP. */
 export default async function PengaturanPage() {
   const t = await getT();
   await requirePageUser();
@@ -34,6 +35,17 @@ export default async function PengaturanPage() {
           <p className="mt-1 text-sm text-muted-foreground">{t("Mode terang atau gelap.")}</p>
         </div>
         <ThemeSettings initial={theme} />
+      </section>
+      <section aria-labelledby="aplikasi" className="flex flex-col gap-4 rounded-2xl border border-border bg-card px-5 py-5 sm:px-6">
+        <div>
+          <h2 id="aplikasi" className="text-xl font-bold text-nila-pekat">
+            {t("Aplikasi di HP")}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t("Pasang ke layar utama supaya Soedirman-Talx terbuka seperti aplikasi, tanpa bilah browser.")}
+          </p>
+        </div>
+        <InstallApp />
       </section>
     </main>
   );
