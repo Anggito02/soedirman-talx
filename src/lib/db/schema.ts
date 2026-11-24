@@ -827,3 +827,60 @@ export const linkSuggestions = pgTable(
     }),
   ],
 ).enableRLS();
+
+// ─── Link berbagi publik (docs/PLAN.md bagian 27) ────────────────────────────
+
+/** Yang boleh melihat dan mencabut link: pembuatnya, pemilik rekaman, dan pemilik brain untuk link versi brain. */
+const manageShare = (t: { createdBy: unknown; recordingId: unknown; brainId: unknown }) =>
+  sql`${t.createdBy} = ${currentUser} or ${ownsRecording(t.recordingId)} or (${t.brainId} is not null and ${isBrainOwner(t.brainId)})`;
+
+/**
+ * Link view only berbatas waktu berisi salinan summary dan peta pikiran sebuah rekaman. Hanya hash tokennya yang
+ * disimpan. Pembukaan oleh penerima tanpa login lewat fungsi `open_share_link` (SECURITY DEFINER), bukan lewat
+ * kebijakan di bawah (aturan 9 docs/PLAN.md bagian 6).
+ */
+export const shareLinks = pgTable(
+  "share_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    recordingId: uuid("recording_id")
+      .notNull()
+      .references(() => recordings.id, { onDelete: "cascade" }),
+    /** `null`: summary dasar rekaman (hanya pemilik rekaman). Selain itu versi Collective Brain ini. */
+    brainId: uuid("brain_id").references(() => brains.id, { onDelete: "cascade" }),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    /** SHA-256 (heks) dari token di URL; tokennya sendiri tidak pernah disimpan. */
+    tokenHash: text("token_hash").notNull(),
+    snapshot: jsonb("snapshot").notNull(),
+    anonymized: boolean("anonymized").notNull().default(false),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    viewCount: integer("view_count").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("share_links_token_idx").on(t.tokenHash),
+    index("share_links_recording_idx").on(t.recordingId),
+    index("share_links_expires_idx").on(t.expiresAt),
+    check("share_links_token_hash_valid", sql`token_hash ~ '^[0-9a-f]{64}$'`),
+    // Paling lama 30 hari (bagian 27), dengan kelonggaran satu menit untuk selisih jam server.
+    check("share_links_expiry_valid", sql`expires_at > created_at and expires_at <= created_at + interval '30 days 1 minute'`),
+    check("share_links_snapshot_size", sql`pg_column_size(snapshot) <= 262144`),
+    pgPolicy("share_links_read", { for: "select", using: manageShare(t) }),
+    // Summary dasar hanya oleh pemilik rekaman; versi brain hanya Collective Brain yang memuat rekaman itu dan boleh
+    // disunting pembuatnya (aturan 7: tanpa konteks pribadi).
+    pgPolicy("share_links_create", {
+      for: "insert",
+      withCheck: sql`created_by = ${currentUser} and revoked_at is null and view_count = 0 and (
+        (brain_id is null and ${ownsRecording(t.recordingId)})
+        or (brain_id is not null
+            and exists (select 1 from brains b where b.id = brain_id and b.type = 'collective')
+            and ${canEditBrain(t.brainId)} and ${recordingInBrain(t.recordingId, t.brainId)}))`,
+    }),
+    // Hanya kolom `revoked_at` yang boleh diubah (GRANT per kolom di migrasi).
+    pgPolicy("share_links_revoke", { for: "update", using: manageShare(t), withCheck: manageShare(t) }),
+    pgPolicy("share_links_delete", { for: "delete", using: manageShare(t) }),
+  ],
+).enableRLS();

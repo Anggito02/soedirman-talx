@@ -65,24 +65,8 @@ export const EN: Record<string, string> = {
     "The recording is saved every 5 minutes and uploaded right away, so long sessions stay safe even if the connection drops. On iPhone, keep the screen on while recording.",
   "Memuat rekaman":
     "Loading recording",
-  "Tindak lanjut":
-    "Follow-ups",
-  "Inti":
-    "Gist",
-  "Poin kunci":
-    "Key points",
-  "Tema dan kutipan":
-    "Themes and quotes",
-  "Pembagian tugas":
-    "Task assignments",
-  "Rincian per topik":
-    "Details by topic",
-  "Uji pemahaman":
-    "Check your understanding",
-  "Coba jawab dulu, lalu buka jawabannya.":
-    "Try answering first, then reveal the answer.",
-  "Peta pengetahuan":
-    "Knowledge map",
+  "Summary dasar":
+    "Base summary",
   "← Semua rekaman":
     "← All recordings",
   "Rekam langsung.":
@@ -95,6 +79,8 @@ export const EN: Record<string, string> = {
     "Recording stopped early because the microphone or the browser's recorder was stopped, for example by an incoming call or a locked screen. What was recorded is still being processed.",
   "Rekaman milik anggota lain, dibagikan lewat Collective Brain. Kamu bisa membaca dan mendengarnya; hanya pemiliknya yang bisa mengubah transkrip dan nama pembicara.":
     "This recording belongs to another member and is shared through a Collective Brain. You can read and listen to it; only its owner can edit the transcript and speaker names.",
+  "Bagikan summary":
+    "Share summary",
   "Versi summary":
     "Summary version",
   "Versi summary:":
@@ -223,6 +209,8 @@ export const EN: Record<string, string> = {
     "Only failed or stuck recordings can be processed again.",
   "Bagian transkrip tidak ditemukan.":
     "Transcript part not found.",
+  "Pilihan link tidak lengkap.":
+    "The link options are incomplete.",
   "Pembicara tidak ditemukan.":
     "Speaker not found.",
   "Nama paling panjang 60 huruf.":
@@ -231,6 +219,10 @@ export const EN: Record<string, string> = {
     "Connection suggestions can be found once the recording has finished processing.",
   "Saran koneksi gagal dicari. Coba lagi beberapa saat lagi.":
     "Couldn't find connection suggestions. Try again in a moment.",
+  "Link tidak ditemukan.":
+    "Link not found.",
+  "Link tidak ditemukan atau sudah dicabut.":
+    "Link not found or already revoked.",
   "Saran tidak ditemukan.":
     "Suggestion not found.",
   "Pilih terima atau tolak.":
@@ -241,6 +233,18 @@ export const EN: Record<string, string> = {
     "Couldn't save your decision. Try again.",
   "Saran tidak ditemukan atau sudah diputuskan.":
     "Suggestion not found or already decided.",
+  "Summary dibagikan":
+    "Shared summary",
+  "Link ini sudah tidak berlaku":
+    "This link is no longer valid",
+  "Masa berlakunya sudah habis, link sudah dicabut, atau alamatnya tidak lengkap. Minta link baru ke orang yang membagikannya.":
+    "It has expired, been revoked, or the address is incomplete. Ask the person who shared it for a new link.",
+  "Dibagikan untuk dibaca saja. Berlaku sampai {waktu}.":
+    "Shared as read-only. Valid until {waktu}.",
+  "Versi brain {nama}.":
+    "{nama} brain version.",
+  "Salinan ini dibuat saat link dibagikan dan tidak ikut berubah. Dibuat dengan Soedirman-Talx.":
+    "This copy was made when the link was shared and does not change. Made with Soedirman-Talx.",
   "Memuat halaman daftar":
     "Loading the sign-up page",
   "Daftar":
@@ -499,10 +503,18 @@ export const EN: Record<string, string> = {
     "Build brain summary",
   "Rekaman {n}":
     "Recording {n}",
+  "Inti":
+    "Gist",
+  "Poin kunci":
+    "Key points",
+  "Peta pengetahuan":
+    "Knowledge map",
   "Konsep yang sama dari rekaman berbeda sudah disatukan.":
     "Matching concepts from different recordings are merged.",
   " Menampilkan {v0} dari {v1} konsep yang paling sering disebut.":
     " Showing the {v0} most mentioned of {v1} concepts.",
+  "Tindak lanjut":
+    "Follow-ups",
   "Summary versi brain":
     "Brain version of the summary",
   "Sedang menyusun dari hasil olahan rekaman ini, tanpa memproses ulang audio. Biasanya satu sampai dua menit.":
@@ -873,6 +885,52 @@ export const EN: Record<string, string> = {
     "Main Brain is always included. Other brains can be chosen now or later from the recording page.",
   "Pastikan narasumber sudah setuju direkam sebelum mulai.":
     "Make sure everyone agrees to be recorded before you start.",
+  "1 jam":
+    "1 hour",
+  "6 jam":
+    "6 hours",
+  "24 jam":
+    "24 hours",
+  "3 hari":
+    "3 days",
+  "7 hari":
+    "7 days",
+  "30 hari":
+    "30 days",
+  "Link gagal dibuat. Coba lagi.":
+    "The link couldn't be created. Try again.",
+  "Link tidak bisa disalin otomatis. Salin dari kotak di atas.":
+    "The link couldn't be copied automatically. Copy it from the box above.",
+  "Link gagal dicabut. Coba lagi.":
+    "The link couldn't be revoked. Try again.",
+  "Penerima bisa membaca summary dan peta pikiran tanpa login, sampai masa berlakunya habis. Transkrip dan audio tidak ikut. Isinya salinan saat ini; perubahan berikutnya tidak ikut.":
+    "Recipients can read the summary and mind map without signing in until the link expires. The transcript and audio are not included. It is a copy of the current version; later changes are not included.",
+  "Berlaku selama":
+    "Valid for",
+  "Samarkan nama pembicara (diganti Pembicara 1, 2, …)":
+    "Hide speaker names (replaced with Speaker 1, 2, …)",
+  "Buat link":
+    "Create link",
+  "Link siap dibagikan, berlaku sampai {waktu}. Simpan sekarang: link ini hanya ditampilkan sekali.":
+    "The link is ready to share and valid until {waktu}. Save it now: it is shown only once.",
+  "Link berbagi":
+    "Share link",
+  "Tersalin":
+    "Copied",
+  "Salin link":
+    "Copy link",
+  "Bagikan…":
+    "Share…",
+  "Link aktif":
+    "Active links",
+  "nama disamarkan":
+    "names hidden",
+  "dibuat anggota lain":
+    "created by another member",
+  "Berlaku sampai {waktu}":
+    "Valid until {waktu}",
+  "dibuka {n} kali":
+    "opened {n} {n:time|times}",
   "Yang disampaikan":
     "Main points",
   "Kekhawatiran":
@@ -935,6 +993,16 @@ export const EN: Record<string, string> = {
     "If every part of the recording is uploaded, process it now. If not, open the Record page on the device you recorded with to upload the rest.",
   "Proses sekarang":
     "Process now",
+  "Tema dan kutipan":
+    "Themes and quotes",
+  "Pembagian tugas":
+    "Task assignments",
+  "Rincian per topik":
+    "Details by topic",
+  "Uji pemahaman":
+    "Check your understanding",
+  "Coba jawab dulu, lalu buka jawabannya.":
+    "Try answering first, then reveal the answer.",
   "Paling banyak {v0} file sekaligus.":
     "At most {v0} files at once.",
   "Lebih dari {v0}.":
@@ -1075,6 +1143,16 @@ export const EN: Record<string, string> = {
     "Other",
   "Silakan masuk dulu.":
     "Please sign in first.",
+  "Hanya pemilik rekaman yang bisa membagikan summary dasarnya.":
+    "Only the recording owner can share its base summary.",
+  "Summary versi ini belum tersedia.":
+    "This summary version isn't available yet.",
+  "Summary ini terlalu besar untuk dibagikan.":
+    "This summary is too large to share.",
+  "Rekaman ini sudah mencapai batas link aktif. Cabut salah satunya dulu.":
+    "This recording has reached its active link limit. Revoke one first.",
+  "Kamu tidak boleh membagikan versi ini.":
+    "You aren't allowed to share this version.",
   "Terang":
     "Light",
   "Gelap":

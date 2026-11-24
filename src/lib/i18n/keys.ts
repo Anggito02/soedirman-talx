@@ -26,7 +26,7 @@ const LABEL_CONSTANTS = new Set([
   "VIEW_LABEL",
   "PROGRESS_LABEL",
 ]);
-const MESSAGE_CALLS = new Set(["jsonError", "UserFacingError"]);
+const MESSAGE_CALLS = new Set(["jsonError", "UserFacingError", "ShareError"]);
 /** Komponen yang menerjemahkan prop `label`-nya sendiri. */
 const LABEL_COMPONENTS = new Set(["LoadingAnnouncement", "AuthFormSkeleton"]);
 /** Bukan teks antarmuka: skema database (`brains`) dan prompt AI (label sesi untuk model, tetap bahasa Indonesia). */

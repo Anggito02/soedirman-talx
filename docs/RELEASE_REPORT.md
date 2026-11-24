@@ -1,93 +1,106 @@
-# Release Report: Fase 5 bagian 1–3 (pasang di HP, layar kecil, perekaman andal)
+# Release Report — Soedirman-Talx
 
 - **Tanggal:** 24 November 2026
-- **Commit yang diperiksa:** `ff023db` di branch `fase-1`, ditambah perbaikan sesudah gate. Perubahan dibandingkan
-  `main` (`58727ef`): 6 commit, 33 berkas, +855 / −333 baris.
-- **Vonis: GO dengan catatan**, setelah perbaikan. Awalnya ada 1 HIGH (perekam), dan sudah diperbaiki serta diuji
-  ulang sebelum merge. MEDIUM yang ditemukan juga sudah diperbaiki. Sisanya LOW.
+- **Commit dasar:** `b2bde1f` (branch `fase-1`) ditambah perubahan link berbagi yang belum di-commit saat pemeriksaan.
+- **Cakupan:** semua perubahan sejak `main`:
+  - perbaikan rekaman panjang (alur berantai, proses ulang rekaman macet, pesan kuota AI);
+  - jeda saat merekam;
+  - pilih brain di Rekam dan Upload;
+  - link berbagi publik (docs/PLAN.md bagian 27).
 
-Cakupan:
-- Manifest PWA, ikon, dan "Aplikasi di HP" di Pengaturan.
-- Target ketuk 44 px dan audit layar kecil.
-- Penanganan gangguan saat merekam.
-- Perapian LOW sebelumnya: teks panel anggota, batas set uji, nama model REST.
-- Catatan kebijakan Gemini dan keputusannya (tingkat gratis selama testing).
+## Vonis: GO dengan catatan
 
-## Tahap 1: kesehatan build
+Tidak ada temuan CRITICAL atau HIGH, dan Tahap 1 lulus. Ada 6 temuan MEDIUM yang sebaiknya diperbaiki sebelum
+merge ke `main`, terutama M1 (batas 30 hari bisa dilewati) dan M2–M3 (risiko pemrosesan ganda).
+
+## Tahap 1 — Kesehatan build
 
 | Pemeriksaan | Hasil |
 |---|---|
-| `npm run check` (tipe, lint, unit) | Lulus: 132 tes |
-| `npm run build` | Lulus (ikon dan CSS `tap` ada di hasil build) |
-| `npm run test:db` (hak akses di Neon) | Lulus: 11 berkas, 93 tes |
-| `npx playwright test` | Lulus: 10 tes |
-| `npm audit --omit=dev` | Tetap 13 moderate, tidak ada high/critical |
-| File rahasia di git | Tidak ada (hanya `.env.example`) |
-| Uji di browser | Manifest dan ikon tersaji; tombol pasang (event tiruan); audit 360/375 px; perekam dengan mikrofon dan server tiruan (`mute`, `unmute`, `ended`, perekam berhenti sendiri) |
+| `npm run check` (tipe, lint, unit) | Lulus: 143 tes, 100 dilewati (tes DB) |
+| `npm run build` | Lulus |
+| `npm run test:db` (Neon) | Lulus: 12 berkas, 100 tes, termasuk 7 tes baru `share-links.test.ts` |
+| `npx playwright test` | Lulus: 12 tes |
+| `npm audit --omit=dev` | 13 moderate, tidak ada high/critical |
+| File rahasia ter-track git | Tidak ada |
 
-## Tahap 2: review
+## Tahap 2 — Temuan
 
-| Reviewer | Vonis |
-|---|---|
-| code-reviewer | Ada temuan (1 HIGH, 1 LOW) |
-| security-reviewer | Aman (1 LOW) |
-| performance-optimizer | Aman (1 LOW) |
-| typescript-reviewer | Ada temuan (1 MEDIUM, 5 LOW) |
-| react-reviewer | Aman (1 MEDIUM, 2 LOW) |
-| database-reviewer | Aman (tidak ada perubahan database) |
+### MEDIUM
 
-### HIGH (sudah diperbaiki)
-
-1. **Perekam yang berhenti sendiri bisa menandai rekaman selesai tanpa potongan terakhir.**
-   `src/components/recordings/recorder.tsx`.
-   - Penyebab: entri perekam dihapus dari daftar aktif sebelum potongan terakhir tersimpan dan masuk antrean unggah,
-     sehingga `stop()` tidak menunggunya.
-   - Akibat: `finishRecording` bisa jalan lebih dulu, padahal ini justru kasus yang ingin diselamatkan (browser
-     menghentikan perekam di latar belakang). Celah serupa ada di mode potongan.
-   - Perbaikan: di kedua mode, entri dilepas dan gangguan diproses hanya setelah potongan tersimpan dan antre.
-   - Diuji ulang dengan mematikan mikrofon langsung (`track.stop()`), sehingga perekam berhenti sendiri. Urutannya:
-     unggah potongan, lalu `finish`, lalu pindah ke `?terhenti=1`.
-
-### MEDIUM (sudah diperbaiki)
-
-- **Tombol "Pasang aplikasi" bisa macet nonaktif** bila `prompt()` gagal. Sekarang memakai `try/finally` di
-  `promptInstall` dan di tombolnya.
-- **Ref fungsi gangguan ditulis saat render.** Sekarang lewat `useEffect`. Pesan jeda memakai terjemahan terbaru
-  (`tRef`).
+1. **Batas 30 hari link berbagi bisa dilewati lewat `created_at`.**
+   - Lokasi: `db/migrations/0024_share_links.sql:14,35` (database-reviewer).
+   - Masalah: `GRANT INSERT` berlaku untuk semua kolom. CHECK `expires_at <= created_at + 30 hari` bisa diakali dengan
+     mengisi `created_at` di masa depan, sehingga link berlaku jauh lebih lama.
+   - Saran: batasi INSERT ke kolom tertentu (tanpa `id`, `created_at`, `view_count`), atau bandingkan dengan `now()`.
+     Tambahkan tesnya.
+2. **Status "macet" 30 menit bisa memicu pemrosesan ganda.**
+   - Lokasi: `src/app/api/recordings/[id]/retry/route.ts:21-31`, `workflow.ts:66` (code-reviewer).
+   - Masalah: langkah transkripsi boleh berjalan 30 menit per percobaan, sampai 3 kali. Rekaman sangat panjang yang
+     masih ditranskripsi sudah tampil "macet". Menekan "Proses ulang" menjalankan rantai kedua: Deepgram dibayar dua
+     kali dan transkrip bisa saling menimpa.
+   - Saran: naikkan ambang (mis. 100 menit), atau tolak instance kedua dengan id yang pasti per rekaman.
+3. **Langkah "lanjutkan" tidak aman diulang.**
+   - Lokasi: `src/lib/pipeline/workflow.ts:119-123` (code-reviewer).
+   - Masalah: id instance lanjutan memakai `Date.now()` di dalam `step.do`. Bila langkahnya diulang setelah instance
+     sempat dibuat, terbentuk dua rantai yang memproses rekaman yang sama.
+   - Saran: id deterministik, mis. `${recordingId}-h${hop + 1}`. Galat "id sudah ada" dianggap berhasil.
+4. **Hop transkripsi 6 potongan memakai ±36 dari 50 permintaan keluar.**
+   - Lokasi: `src/lib/pipeline/workflow.ts:186-239` (performance-optimizer).
+   - Masalah: percobaan ulang AI bisa mendekatkannya ke batas.
+   - Saran: hapus `updateRecording` per potongan, dan gabungkan `logUsage` ke transaksi penyimpanan segmen.
+5. **Langkah `versi-brain` tidak dibatasi jumlah brain.**
+   - Lokasi: `src/lib/pipeline/workflow.ts:391-395` (performance-optimizer).
+   - Masalah: hop terakhir memakai ±14 + 2N permintaan, dan baru melewati batas pada sekitar 18 Collective Brain.
+   - Saran: batasi per hop (mis. 5), atau jadikan instance tersendiri.
+6. **Respons API di panel Bagikan di-cast tanpa validasi.**
+   - Lokasi: `src/components/recordings/share-panel.tsx:40,46,88` (typescript-reviewer).
+   - Saran: validasi dengan skema Zod bersama.
 
 ### LOW
 
-Sudah diperbaiki:
-- **Wake Lock:** dilepas bila halaman ditinggalkan saat permintaannya masih berjalan.
-- **Catatan jeda:** wadah pengumumannya (`role="status"`) selalu ada.
-- **Set uji:** hitungan 429 direset oleh galat lain, dan `--maks-neuron` divalidasi.
-- **Regex nama model REST:** menolak segmen `.` dan `..`.
+- **Link berbagi:**
+  - Halaman publik menulis `view_count` di setiap kunjungan tanpa pembatas laju. Bisa dipasang rate limit Cloudflare
+    untuk `/bagikan/*` (security, performance).
+  - `purge_share_links` dan `open_share_link` bisa dipanggil semua `app_user`. Tidak berbahaya, karena hanya menghapus
+    link yang memang sudah mati (security, database).
+  - Tidak ada indeks `share_links (brain_id, recording_id)` dan `created_by` (database).
+  - Dua pembicara bernama sama mendapat satu label saat disamarkan. Nama tidak bocor (code).
+- **Panel Bagikan:**
+  - Efek pemuatan daftar link tanpa penanda batal (react).
+  - Pesan galat dari server yang tidak ada di kamus tampil dalam bahasa Indonesia (react).
+- **Alur pemrosesan dan AI:**
+  - Galat kuota AI masih dicoba ulang dua kali oleh Workflows sebelum gagal (code).
+  - Beberapa `console.error` lama mencatat objek galat utuh: `workflow.ts:332`, `brain.ts:175`,
+    `format/route.ts:75` (security).
+  - Cast ganda `AI as unknown as AiRunner` di tiga tempat (typescript).
+  - Langkah pembicara membaca seluruh transkrip berulang kali (performance).
+  - `findBrainCandidates` tidak memakai indeks HNSW untuk brain yang sangat besar (performance).
+- **Lain-lain:**
+  - `scheduled` tanpa tipe kembalian eksplisit (typescript).
+  - `extractJson` meneruskan `SyntaxError` tanpa konteks (typescript).
 
-Belum, dicatat:
-- **Area ketuk `tap` bisa tumpang tindih** pada cap waktu yang sangat berdekatan. Perlu dilihat saat uji di HP.
-- **Catatan jeda tidak hilang** sampai perekaman selesai.
-- **Mode potongan** (Jawa/Sunda) tidak mengenali perekam yang berhenti tanpa event `ended` atau `onerror`.
-- **Di luar cakupan:** pesan galat unggah di `src/lib/recordings/client.ts` ("Koneksi terputus.", "Upload gagal (…)")
-  belum lewat kamus terjemahan.
+### Terverifikasi aman (ringkas)
 
-### Terverifikasi aman
-
-- Tidak ada perubahan database, rute API, RLS, atau kueri. `finish` dengan potongan yang tidak lengkap aman: transkrip
-  menjadi parsial, data tidak rusak, dan sisanya bisa diunggah dari perangkat.
-- Manifest dan ikon publik, tanpa data pengguna. Middleware tidak membuka halaman terlindungi. `?terhenti=1` hanya
-  memunculkan teks statis untuk pemilik.
-- `tap` hanya aktif di layar sentuh, dan tampilan desktop tidak berubah. Ikon kecil (1,6–11 KB). Listener dibersihkan,
-  dan pembersihan saat halaman ditinggalkan tidak dianggap gangguan.
-
-## Sesudah perbaikan
-
-- `npm run check` (132 tes) dan Playwright (10 tes) lulus. Build dan `test:db` (93 tes) lulus pada putaran yang sama
-  dengan perbaikan perekam.
-- Satu tes kamus sempat gagal karena pesan jeda dipanggil lewat variabel bernama `tr`, sehingga kuncinya tidak
-  terkumpul. Variabel itu dinamai `t`, dan tesnya lulus.
+- **Akses data:**
+  - Aturan hak akses 1–9 dijaga RLS.
+  - Link berbagi hanya untuk summary dasar (oleh pemilik) atau versi Collective Brain. Private Brain dan Main Brain
+    tidak bisa dibagikan.
+  - Token disimpan sebagai hash, dan link yang tidak berlaku tampil sama.
+  - Jalur anonim tidak bisa membaca baris tabel. Fungsi SECURITY DEFINER memakai `search_path` aman.
+- **Salinan link:** tanpa transkrip dan audio, divalidasi Zod saat dibuat dan dibuka, dan ukurannya dibatasi.
+- **Pembuatan rekaman:** `brainIds` difilter `brain_role` owner/editor (aturan 4).
+- **Perekam:** jeda, lanjut, berhenti saat jeda, dan pembersihan saat halaman ditinggalkan benar.
+- **Alur pemrosesan:** tahap yang sudah tersimpan dilewati, dan `MAX_HOPS` membatasi rantai.
+- **Log:** log baru tidak mencetak rahasia.
+- Folder `src/components/graph/` belum ada.
 
 ## Langkah berikutnya
 
-1. Merge `fase-1` ke `main` (diminta pemilik proyek, untuk uji di HP).
-2. Pemilik proyek menjalankan daftar uji di HP (PLAN bagian 25) dan mencatat hasilnya di bagian 21.
-3. Fase 5 bagian 4 (membaca tanpa internet).
+1. Perbaiki MEDIUM 1–3 (keamanan batas waktu dan pemrosesan ganda), lalu 4–6, dengan persetujuan pemilik proyek.
+2. Merge ke `main` (deploy) setelah disetujui.
+3. Setelah deploy:
+   - pastikan Cron Trigger `17 3 * * *` terdaftar di dasbor Cloudflare;
+   - uji link berbagi dari HP;
+   - uji jeda di HP;
+   - jalankan "Proses ulang" untuk rekaman 53 menit setelah jatah AI pulih.

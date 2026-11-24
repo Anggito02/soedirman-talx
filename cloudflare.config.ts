@@ -1,4 +1,4 @@
-import { bindings, defineConfig, defineWorker, exports } from "cf/config";
+import { bindings, defineConfig, defineWorker, exports, triggers } from "cf/config";
 
 export default defineConfig({
   worker: defineWorker({
@@ -6,6 +6,8 @@ export default defineConfig({
     entrypoint: "./src/worker.ts",
     compatibilityDate: "2026-11-13",
     compatibilityFlags: ["nodejs_compat"],
+    // Pembersihan link berbagi yang kedaluwarsa, setiap hari 03.17 UTC (docs/PLAN.md bagian 27).
+    triggers: [triggers.scheduled({ schedule: "17 3 * * *" })],
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",

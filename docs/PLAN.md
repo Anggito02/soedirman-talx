@@ -1213,4 +1213,23 @@ waktu supaya data tidak menumpuk.
 - **Batas pemakaian**: paling banyak 20 link aktif per rekaman. Membuka link tidak memanggil AI sama sekali, jadi tidak
   memakai jatah Workers AI.
 
-**Status 24 November 2026:** rancangan disepakati, belum dikerjakan.
+**Status 24 November 2026:** dikerjakan di branch `fase-1`.
+- **Database:**
+  - migrasi `0024_share_links` sudah diterapkan ke Neon;
+  - 7 tes hak akses ada di `tests/db/share-links.test.ts`.
+- **Kode:**
+  - logika di `src/lib/share/`;
+  - API `/api/recordings/[id]/shares` (daftar, buat) dan `/api/shares/[id]` (cabut);
+  - halaman publik `/bagikan/[token]`;
+  - panel "Bagikan summary" di halaman rekaman;
+  - Cron Trigger harian `17 3 * * *` di `cloudflare.config.ts` dan `src/worker.ts`.
+- **Diuji di browser:** membuat link 1 jam dengan nama disamarkan, membuka tanpa login, tampilan HP, link salah, dan
+  mencabut. Header `noindex`, `no-referrer`, dan `no-store` terpasang.
+- **Catatan:**
+  - Pada rekaman wawancara, kutipan pendek di "Tema dan kutipan" ikut, karena bagian dari summary jenis itu. Kutipan
+    ikut disamarkan bila dipilih. Transkrip lengkap tetap tidak ikut.
+  - Pratinjau link di aplikasi chat (mis. WhatsApp) ikut terhitung sebagai "dibuka".
+  - Server pengembangan lokal tidak bisa memicu Cron; fungsi pembersihannya diuji lewat tes database. Jadwalnya
+    perlu dicek di dasbor Cloudflare setelah deploy.
+  - Link buatan editor tetap berlaku bila editor itu dikeluarkan dari Collective Brain, sampai kedaluwarsa atau
+    dicabut pemilik rekaman atau pemilik brain.
