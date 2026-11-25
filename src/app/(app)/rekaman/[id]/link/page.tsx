@@ -1,11 +1,13 @@
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { BackNav } from "@/components/nav/back-nav";
 import { ShareLinksManager } from "@/components/recordings/share-links-manager";
 import { requirePageUser } from "@/lib/auth/page";
 import { brainIdsOfRecording, listBrains } from "@/lib/brains/queries";
 import { getT } from "@/lib/i18n/server";
 import { isUuid } from "@/lib/recordings/server";
-import { shareOptionsFor } from "@/lib/share/options";
+import { shareOptionsFor, type ShareOption } from "@/lib/share/options";
 import { getShareContext, listShareLinks } from "@/lib/share/store";
 
 export async function generateMetadata() {
@@ -24,11 +26,10 @@ export default async function KelolaLinkPage({ params }: Props) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const { user, databaseUrl } = await requirePageUser();
-  const [recording, brainList, memberOf, links] = await Promise.all([
+  const [recording, brainList, memberOf] = await Promise.all([
     getShareContext(databaseUrl, user.id, id),
     listBrains(databaseUrl, user.id),
     brainIdsOfRecording(databaseUrl, user.id, id),
-    listShareLinks(databaseUrl, user.id, id),
   ]);
   if (!recording?.done) notFound();
   const versionBrains = brainList.filter((b) => b.type !== "main" && memberOf.includes(b.id));
@@ -56,7 +57,15 @@ export default async function KelolaLinkPage({ params }: Props) {
           <p className="mt-2 text-muted-foreground">{recording.title}</p>
         </div>
       </header>
-      <ShareLinksManager recordingId={id} options={options} initial={links} />
+      {/* Judul tampil lebih dulu; daftar link menyusul (docs/PLAN.md bagian 32). */}
+      <Suspense fallback={<ListSkeleton rows={2} label={t("Memuat link…")} />}>
+        <LinkList recordingId={id} options={options} me={{ id: user.id, databaseUrl }} />
+      </Suspense>
     </main>
   );
+}
+
+async function LinkList({ recordingId, options, me }: { recordingId: string; options: ShareOption[]; me: { id: string; databaseUrl: string } }) {
+  const links = await listShareLinks(me.databaseUrl, me.id, recordingId);
+  return <ShareLinksManager recordingId={recordingId} options={options} initial={links} />;
 }

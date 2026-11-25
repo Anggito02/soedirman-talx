@@ -967,6 +967,42 @@ export const EN: Record<string, string> = {
     "Delete this brain",
   "Lokasi halaman":
     "Breadcrumb",
+  "Rekamanmu":
+    "Your recordings",
+  "Cari judul rekaman":
+    "Search recording titles",
+  "Cari judul rekaman…":
+    "Search recording titles…",
+  "Memuat rekaman…":
+    "Loading recordings…",
+  "Memuat brain…":
+    "Loading brains…",
+  "Tidak ada rekaman dengan judul \"{kata}\".":
+    "No recordings with \"{kata}\" in the title.",
+  "Halaman ini kosong.":
+    "This page is empty.",
+  "Halaman daftar rekaman":
+    "Recording list pages",
+  "Halaman daftar brain":
+    "Brain list pages",
+  "Memuat summary brain…":
+    "Loading the brain summary…",
+  "Memuat preferensi summary…":
+    "Loading summary preferences…",
+  "Memuat kamus istilah…":
+    "Loading the glossary…",
+  "Memuat link…":
+    "Loading links…",
+  "Memuat summary dan transkrip…":
+    "Loading the summary and transcript…",
+  "Sebelumnya":
+    "Previous",
+  "Halaman {n} dari {total}":
+    "Page {n} of {total}",
+  "Berikutnya":
+    "Next",
+  "Hapus pencarian":
+    "Clear search",
   "Kelola Link":
     "Manage links",
   "{n} link aktif":

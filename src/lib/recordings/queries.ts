@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { readAsUser } from "@/lib/db/client";
+import { likePattern, offsetOf, pageCount, RECORDINGS_PER_PAGE, type Page } from "@/lib/paging";
 import { speakerSummarySchema, summarySchema, type SpeakerSummary, type SummaryLayers } from "@/lib/pipeline/schemas";
 
 /** Pembacaan untuk halaman (satu permintaan HTTP per kueri, tunduk pada Row Level Security). */
@@ -26,25 +27,54 @@ export interface RecordingListItem {
   recordedAt: string;
 }
 
-export async function listRecordings(databaseUrl: string, userId: string): Promise<RecordingListItem[]> {
-  const rows = await readAsUser(
-    databaseUrl,
-    userId,
-    (sql) => sql`select id, title, status, session_type, duration_ms, recorded_at
-                 from recordings where owner_id = current_setting('app.user_id', true)
-                 order by created_at desc limit 100`,
-  );
-  return z
-    .array(listRow)
-    .parse(rows)
-    .map((r) => ({
-      id: r.id,
-      title: r.title,
-      status: r.status,
-      sessionType: r.session_type,
-      durationMs: r.duration_ms,
-      recordedAt: r.recorded_at.toISOString(),
-    }));
+const countRow = z.object({ n: z.coerce.number() });
+
+/**
+ * Rekaman milik pengguna, terbaru lebih dulu, satu halaman (docs/PLAN.md bagian 32). `query` mencari di judul
+ * (`ilike`, berindeks trigram). Hitungan dan isi halaman berjalan bersamaan.
+ */
+export async function listRecordings(
+  databaseUrl: string,
+  userId: string,
+  { query, page }: { query: string | null; page: number },
+): Promise<Page<RecordingListItem>> {
+  const pattern = query ? likePattern(query) : null;
+  const [countRows, rows] = await Promise.all([
+    readAsUser(
+      databaseUrl,
+      userId,
+      (sql) => sql`select count(*) as n from recordings
+                   where owner_id = current_setting('app.user_id', true)
+                     and (${pattern}::text is null or title ilike ${pattern})`,
+    ),
+    readAsUser(
+      databaseUrl,
+      userId,
+      (sql) => sql`select id, title, status, session_type, duration_ms, recorded_at
+                   from recordings
+                   where owner_id = current_setting('app.user_id', true)
+                     and (${pattern}::text is null or title ilike ${pattern})
+                   order by created_at desc
+                   limit ${RECORDINGS_PER_PAGE} offset ${offsetOf(page, RECORDINGS_PER_PAGE)}`,
+    ),
+  ]);
+  const total = countRow.parse(countRows[0]).n;
+  return {
+    total,
+    page,
+    pageCount: pageCount(total, RECORDINGS_PER_PAGE),
+    items: z
+      .array(listRow)
+      .parse(rows)
+      .map((r) => ({
+        id: r.id,
+        title: r.title,
+        status: r.status,
+        sessionType: r.session_type,
+        durationMs: r.duration_ms,
+        recordedAt: r.recorded_at.toISOString(),
+      })),
+  };
 }
 
 const detailRow = listRow.extend({
@@ -56,6 +86,58 @@ const detailRow = listRow.extend({
   transcriber: z.string().nullable(),
   mine: z.boolean(),
 });
+
+const headerRow = detailRow.omit({ transcriber: true }).extend({ has_summary: z.boolean() });
+
+export interface RecordingHeader {
+  id: string;
+  title: string;
+  status: RecordingStatus;
+  sessionType: z.infer<typeof sessionSchema>;
+  durationMs: number | null;
+  recordedAt: string;
+  progress: string | null;
+  error: string | null;
+  source: "recorded" | "uploaded";
+  originalFilename: string | null;
+  layout: "standalone" | "stream";
+  mine: boolean;
+  /** Summary dasar (Main Brain pemilik) sudah ada. */
+  hasSummary: boolean;
+}
+
+/**
+ * Data ringan untuk bagian atas halaman rekaman, tanpa transkrip (docs/PLAN.md bagian 32): judul, status, keterangan,
+ * dan ada-tidaknya summary. Isi lengkap dimuat terpisah lewat `getRecordingDetail`.
+ */
+export async function getRecordingHeader(databaseUrl: string, userId: string, recordingId: string): Promise<RecordingHeader | null> {
+  const rows = await readAsUser(
+    databaseUrl,
+    userId,
+    (sql) => sql`select r.id, r.title, r.status, r.session_type, r.duration_ms, r.recorded_at, r.progress, r.error, r.source,
+                        r.original_filename, r.layout, r.owner_id = current_setting('app.user_id', true) as mine,
+                        exists (select 1 from summaries s join brains b on b.id = s.brain_id and b.type = 'main'
+                                where s.recording_id = r.id) as has_summary
+                 from recordings r where r.id = ${recordingId}`,
+  );
+  if (rows.length === 0) return null;
+  const r = headerRow.parse(rows[0]);
+  return {
+    id: r.id,
+    title: r.title,
+    status: r.status,
+    sessionType: r.session_type,
+    durationMs: r.duration_ms,
+    recordedAt: r.recorded_at.toISOString(),
+    progress: r.progress,
+    error: r.error,
+    source: r.source,
+    originalFilename: r.original_filename,
+    layout: r.layout,
+    mine: r.mine,
+    hasSummary: r.has_summary,
+  };
+}
 
 const chunkRow = z.object({ seq: z.number(), start_ms: z.number(), end_ms: z.number().nullable() });
 const segmentRow = z.object({
@@ -122,6 +204,19 @@ export interface RecordingDetail {
   speakers: SpeakerInfo[];
   summary: { layers: SummaryLayers; quality: z.infer<typeof qualitySchema>; createdAt: string } | null;
   recap: RecapInfo | null;
+}
+
+/** Potongan audio rekaman untuk pemutar, dimuat bersama bagian atas halaman (docs/PLAN.md bagian 32). */
+export async function listChunks(databaseUrl: string, userId: string, recordingId: string): Promise<RecordingDetail["chunks"]> {
+  const rows = await readAsUser(
+    databaseUrl,
+    userId,
+    (sql) => sql`select seq, start_ms, end_ms from recording_chunks where recording_id = ${recordingId} order by seq`,
+  );
+  return z
+    .array(chunkRow)
+    .parse(rows)
+    .map((c) => ({ seq: c.seq, startMs: c.start_ms, endMs: c.end_ms }));
 }
 
 export async function getRecordingDetail(

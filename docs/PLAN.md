@@ -26,8 +26,8 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
 - Perbaikan 6 temuan MEDIUM release-gate (release-gate 24 November 2026: GO dengan catatan, `docs/RELEASE_REPORT.md`).
 
 **Belum selesai, urut prioritas:**
-1. **Bagian 28 dan 31** (modal Bagikan dan halaman Kelola Link) sudah dikerjakan di `fase-1`, belum di produksi.
-   Sisa pekerjaannya:
+1. **Bagian 28, 31, dan 32** (modal Bagikan, halaman Kelola Link, navigasi, Zona berbahaya, cari judul, nomor halaman,
+   lazy-load) sudah dikerjakan di `fase-1`, belum di produksi. Sisa pekerjaannya:
    - pemilik mengisi `SHARE_TOKEN_KEY` di Cloudflare (di `.env.local` sudah, dan uji di browser sudah lulus);
    - `release-gate`, lalu merge;
    - salin otomatis dan lembar bagikan dicoba di HP;
@@ -35,7 +35,6 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
 2. **Fitur baru yang sudah disepakati, belum dikerjakan:**
    - bagian 29: summary dibuat lewat tombol, dengan pengaturan "Buat summary otomatis";
    - bagian 30: rekaman bisa lepas dari Main Brain. Bagian ini memakai tombol susun ulang dari bagian 29.
-   - bagian 32: tombol kembali, tombol halaman rekaman, Zona berbahaya, pencarian judul, nomor halaman, lazy-load.
 3. **Cek setelah deploy:** Cron Trigger `17 3 * * *` terdaftar di dasbor Cloudflare (Worker `soedirman-talx`).
 4. **Rekaman 53 menit:** "Pengarahan Komandan Martin" berstatus gagal karena jatah AI harian habis. Pemilik akan
    menekan "Proses ulang" setelah jatahnya pulih. Pemrosesan akan langsung lanjut ke tahap summary.
@@ -1491,7 +1490,7 @@ berbagi untuk satu rekaman. Modal Bagikan (bagian 28) menjadi ringkas, hanya unt
 
 ## 32. Navigasi, tombol halaman rekaman, pencarian, dan halaman daftar
 
-Disepakati dengan pemilik proyek lewat tanya jawab, 25 November 2026. Belum dikerjakan.
+Disepakati dengan pemilik proyek lewat tanya jawab, 25 November 2026.
 
 | Hal | Keputusan |
 |---|---|
@@ -1506,3 +1505,23 @@ Disepakati dengan pemilik proyek lewat tanya jawab, 25 November 2026. Belum dike
 **Sudah dikerjakan dari permintaan yang sama (25 November 2026):** indikator loading saat mengganti bahasa di
 Pengaturan dan tombol ID/EN. Pilihan tujuan langsung tersorot dengan spinner dan teks "Mengganti bahasa ke …" sampai
 halaman tampil dalam bahasa baru. Diuji di browser.
+
+**Status 26 November 2026:** selesai di branch `fase-1`, belum di produksi.
+- **Database:** migrasi `0027_recording_title_search` (ekstensi `pg_trgm` dan indeks GIN trigram pada judul rekaman)
+  sudah diterapkan ke Neon.
+- **Kode:**
+  - `src/components/nav/back-nav.tsx` (breadcrumb dan chevron), `pager.tsx`, `search-box.tsx` (jeda ketik 350 ms,
+    spinner selama mencari);
+  - `src/components/app/danger-zone.tsx` dan `src/lib/confirm-name.ts`; tombol hapus lama dihapus;
+  - `src/lib/paging.ts`: nomor halaman, kata pencarian, pola `ilike` yang aman untuk `%` dan `_`;
+  - kueri berhalaman: `listRecordings`, `listBrainsPage`, `listBrainRecordings`; kueri ringan untuk bagian atas
+    halaman rekaman (`getRecordingHeader`, `listChunks`);
+  - Suspense per bagian dengan kerangka abu-abu (`src/components/ui/skeleton.tsx`) di Beranda, halaman rekaman (isi
+    summary, pembicara, transkrip), halaman brain (summary, preferensi, kamus, daftar rekaman), dan Kelola Link.
+- **Tes:** `npm run check`; `tests/db/paging.test.ts` (20 per halaman, cari judul tanpa beda huruf besar, `%` dan `_`
+  dibaca apa adanya, orang luar tidak melihat apa pun, Main Brain lebih dulu).
+- **Diuji di browser:** breadcrumb di PC dan chevron di HP, susunan tombol, Zona berbahaya (tombol hanya aktif bila nama
+  cocok; tidak ada yang dihapus), cari judul di Beranda, dan semua bagian halaman rekaman serta brain tampil. Nomor
+  halaman belum terlihat di browser karena akun pemilik baru punya 8 rekaman; perilakunya dibuktikan tes database.
+- **Catatan:** `getBrain` masih memuat semua rekaman brain untuk judul sumber dan jumlah rekaman siap di summary
+  brain. Untuk brain dengan ratusan rekaman, ini bisa diganti kueri yang lebih sempit kelak.

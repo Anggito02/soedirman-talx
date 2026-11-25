@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { readAsUser } from "@/lib/db/client";
+import { BRAINS_PER_PAGE, likePattern, offsetOf, pageCount, RECORDINGS_PER_PAGE, type Page } from "@/lib/paging";
 import { loadBrainMembership } from "@/lib/pipeline/brain-store";
 import { readPrefs, type SummaryPrefs } from "@/lib/prefs/schemas";
 import { brainSummarySchema, type BrainSummary } from "@/lib/pipeline/schemas";
@@ -67,6 +68,25 @@ export async function listBrains(databaseUrl: string, userId: string): Promise<B
                  order by (b.type = 'main') desc, b.created_at desc`,
   );
   return z.array(brainRow).parse(rows).map(toItem);
+}
+
+const countRow = z.object({ n: z.coerce.number() });
+
+/** Satu halaman brain pengguna untuk Beranda (docs/PLAN.md bagian 32), urutannya sama dengan `listBrains`. */
+export async function listBrainsPage(databaseUrl: string, userId: string, page: number): Promise<Page<BrainItem>> {
+  const [countRows, rows] = await Promise.all([
+    readAsUser(databaseUrl, userId, (sql) => sql`select count(*) as n from brains`),
+    readAsUser(
+      databaseUrl,
+      userId,
+      (sql) => sql`select ${sql.unsafe(BRAIN_COLUMNS)}
+                   from brains b
+                   order by (b.type = 'main') desc, b.created_at desc
+                   limit ${BRAINS_PER_PAGE} offset ${offsetOf(page, BRAINS_PER_PAGE)}`,
+    ),
+  ]);
+  const total = countRow.parse(countRows[0]).n;
+  return { total, page, pageCount: pageCount(total, BRAINS_PER_PAGE), items: z.array(brainRow).parse(rows).map(toItem) };
 }
 
 const memberRow = z.object({
@@ -180,6 +200,54 @@ export async function getBrain(databaseUrl: string, userId: string, brainId: str
         mine: r.mine,
         addedBy: r.added_by,
       })),
+  };
+}
+
+const toRecording = (r: z.infer<typeof memberRow>): BrainRecording => ({
+  id: r.id,
+  title: r.title,
+  status: r.status,
+  sessionType: r.session_type,
+  durationMs: r.duration_ms,
+  recordedAt: r.recorded_at.toISOString(),
+  mine: r.mine,
+  addedBy: r.added_by,
+});
+
+/** Satu halaman rekaman di brain ini, dengan cari judul (docs/PLAN.md bagian 32). */
+export async function listBrainRecordings(
+  databaseUrl: string,
+  userId: string,
+  brainId: string,
+  { query, page }: { query: string | null; page: number },
+): Promise<Page<BrainRecording>> {
+  const pattern = query ? likePattern(query) : null;
+  const [countRows, rows] = await Promise.all([
+    readAsUser(
+      databaseUrl,
+      userId,
+      (sql) => sql`select count(*) as n from brain_recordings br join recordings r on r.id = br.recording_id
+                   where br.brain_id = ${brainId} and (${pattern}::text is null or r.title ilike ${pattern})`,
+    ),
+    readAsUser(
+      databaseUrl,
+      userId,
+      (sql) => sql`select r.id, r.title, r.status, r.session_type, r.duration_ms, r.recorded_at,
+                          r.owner_id = current_setting('app.user_id', true) as mine, p.name as added_by
+                   from brain_recordings br
+                   join recordings r on r.id = br.recording_id
+                   left join profiles p on p.id = br.added_by
+                   where br.brain_id = ${brainId} and (${pattern}::text is null or r.title ilike ${pattern})
+                   order by r.recorded_at desc
+                   limit ${RECORDINGS_PER_PAGE} offset ${offsetOf(page, RECORDINGS_PER_PAGE)}`,
+    ),
+  ]);
+  const total = countRow.parse(countRows[0]).n;
+  return {
+    total,
+    page,
+    pageCount: pageCount(total, RECORDINGS_PER_PAGE),
+    items: z.array(memberRow).parse(rows).map(toRecording),
   };
 }
 

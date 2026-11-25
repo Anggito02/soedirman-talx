@@ -297,6 +297,8 @@ export const recordings = pgTable(
   },
   (t) => [
     index("recordings_owner_created_idx").on(t.ownerId, t.createdAt),
+    // Cari judul dengan `ilike '%…%'` (docs/PLAN.md bagian 32); butuh ekstensi pg_trgm (migrasi 0027).
+    index("recordings_title_trgm_idx").using("gin", t.title.op("gin_trgm_ops")),
     pgPolicy("recordings_owner", {
       for: "all",
       using: sql`owner_id = ${currentUser}`,

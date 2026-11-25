@@ -1,38 +1,38 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { KhususAdd } from "@/components/recordings/khusus-add";
+import { Suspense, type ReactNode } from "react";
 import { DangerZone } from "@/components/app/danger-zone";
-import { BackNav } from "@/components/nav/back-nav";
-import { PlayerProvider, TimeButton } from "@/components/recordings/player";
+import { BrainVersionPanel } from "@/components/brains/brain-version-panel";
 import { RecordingBrains } from "@/components/brains/recording-brains";
+import { SummaryFeedback } from "@/components/feedback/summary-feedback";
+import { BackNav } from "@/components/nav/back-nav";
+import { ConnectionSuggestions } from "@/components/recordings/connection-suggestions";
+import { KhususAdd } from "@/components/recordings/khusus-add";
+import { PlayerProvider, TimeButton } from "@/components/recordings/player";
 import { RecapPanel } from "@/components/recordings/recap-panel";
-import { SpeakerPanel, type SpeakerCard } from "@/components/recordings/speaker-panel";
+import { ScrollToSegment } from "@/components/recordings/scroll-to-segment";
 import { SegmentText } from "@/components/recordings/segment-text";
+import { ManageLinksButton, ShareButton, ShareDialogProvider, ShareIconButton } from "@/components/recordings/share-dialog";
+import { SpeakerPanel, type SpeakerCard } from "@/components/recordings/speaker-panel";
 import { StatusBadge } from "@/components/recordings/status-badge";
 import { StatusPanel } from "@/components/recordings/status-panel";
+import { Section, Summary } from "@/components/recordings/summary-view";
+import { BlockSkeleton } from "@/components/ui/skeleton";
 import { requirePageUser } from "@/lib/auth/page";
-import { brainIdsOfRecording, listBrains } from "@/lib/brains/queries";
+import { canEdit } from "@/lib/brains/labels";
+import { brainIdsOfRecording, listBrains, type BrainItem } from "@/lib/brains/queries";
+import { listSuggestions } from "@/lib/connections/store";
+import { getRecordingFeedback } from "@/lib/feedback/queries";
+import type { Translate } from "@/lib/i18n/locales";
+import { getT } from "@/lib/i18n/server";
 import { hasFormat } from "@/lib/pipeline/format";
 import type { SpeakerSummary } from "@/lib/pipeline/schemas";
 import { formatDate, formatDuration } from "@/lib/recordings/format";
-import { SummaryFeedback } from "@/components/feedback/summary-feedback";
-import { getRecordingFeedback } from "@/lib/feedback/queries";
-import { BrainVersionPanel } from "@/components/brains/brain-version-panel";
-import { getBrainVersion, getRecordingDetail, SESSION_LABEL } from "@/lib/recordings/queries";
+import { getBrainVersion, getRecordingDetail, getRecordingHeader, listChunks, SESSION_LABEL, type RecordingHeader } from "@/lib/recordings/queries";
 import { isUuid } from "@/lib/recordings/server";
-import { canEdit } from "@/lib/brains/labels";
-import { listSuggestions } from "@/lib/connections/store";
-import { ConnectionSuggestions } from "@/components/recordings/connection-suggestions";
-import { ScrollToSegment } from "@/components/recordings/scroll-to-segment";
 import { nameLayers, namesOf, speakerColor, speakerName, withSpeakerNames, type SpeakerNames } from "@/lib/recordings/speakers";
-import { getT } from "@/lib/i18n/server";
-import { Section, Summary } from "@/components/recordings/summary-view";
-import { ManageLinksButton, ShareButton, ShareDialogProvider, ShareIconButton } from "@/components/recordings/share-dialog";
-import type { Translate } from "@/lib/i18n/locales";
-import { shareOptionsFor } from "@/lib/share/options";
+import { shareOptionsFor, type ShareOption } from "@/lib/share/options";
 import { countShareLinks } from "@/lib/share/store";
-import type { ReactNode } from "react";
-
 
 export async function generateMetadata() {
   const t = await getT();
@@ -87,6 +87,10 @@ function speakerCards(
   return [...groups.values()].sort((a, b) => b.spokenMs - a.spokenMs);
 }
 
+/**
+ * Halaman rekaman. Bagian atas (judul, status, tombol, brain) memakai kueri ringan dan tampil lebih dulu; summary,
+ * pembicara, dan transkrip dimuat terpisah dengan kerangka abu-abu (docs/PLAN.md bagian 32).
+ */
 export default async function RekamanPage({ params, searchParams }: Props) {
   const t = await getT();
   const { id } = await params;
@@ -95,15 +99,13 @@ export default async function RekamanPage({ params, searchParams }: Props) {
   const focusSeq = typeof segmenParam === "string" && /^\d{1,6}$/.test(segmenParam) ? Number(segmenParam) : null;
   if (!isUuid(id)) notFound();
   const { user, databaseUrl } = await requirePageUser();
-  const [detail, brainList, memberOf, ownFeedback, suggestions] = await Promise.all([
-    getRecordingDetail(databaseUrl, user.id, id),
+  const [recording, brainList, memberOf, chunks] = await Promise.all([
+    getRecordingHeader(databaseUrl, user.id, id),
     listBrains(databaseUrl, user.id),
     brainIdsOfRecording(databaseUrl, user.id, id),
-    getRecordingFeedback(databaseUrl, user.id, id),
-    listSuggestions(databaseUrl, user.id, id),
+    listChunks(databaseUrl, user.id, id),
   ]);
-  if (!detail) notFound();
-  const { recording, chunks, segments, summary, speakers, recap } = detail;
+  if (!recording) notFound();
   // Pemilik rekaman mengelola semuanya; anggota Collective Brain hanya membaca versi brain bersama (Fase 3).
   const owner = recording.mine;
   // Versi summary per brain (tahap 6 per brain): hanya brain selain Main Brain yang memuat rekaman ini.
@@ -112,14 +114,119 @@ export default async function RekamanPage({ params, searchParams }: Props) {
   const selectedBrain = versionBrains.find((b) => b.id === brainParam) ?? (owner ? null : (versionBrains[0] ?? null));
   // Brain yang bisa dicentang pemilik: miliknya, Collective Brain tempat ia editor/pemilik, dan yang sudah memuatnya.
   const placeable = brainList.filter((b) => b.type === "main" || canEdit(b.role) || memberOf.includes(b.id));
-  const baseReady = owner ? summary !== null : recording.status === "done";
   // Link berbagi (docs/PLAN.md bagian 27 dan 28): summary dasar oleh pemilik, versi Collective Brain oleh editor/pemiliknya.
-  const shareOptions = shareOptionsFor({ owner, hasSummary: summary !== null, baseLabel: t("Summary dasar"), versionBrains });
+  const shareOptions = shareOptionsFor({ owner, hasSummary: recording.hasSummary, baseLabel: t("Summary dasar"), versionBrains });
   const shareable = recording.status === "done" && shareOptions.length > 0;
-  const [version, linkCount] = await Promise.all([
-    selectedBrain ? getBrainVersion(databaseUrl, user.id, id, selectedBrain.id) : null,
-    shareable ? countShareLinks(databaseUrl, user.id, id) : 0,
+  const linkCount = shareable ? await countShareLinks(databaseUrl, user.id, id) : 0;
+
+  const page = (
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-5 py-10 sm:px-8 lg:py-12">
+      <header className="flex flex-col gap-4">
+        <BackNav trail={[{ label: t("Beranda"), href: "/beranda" }, { label: recording.title }]} backLabel={t("Semua rekaman")} />
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-3xl font-extrabold tracking-[-0.025em] text-nila-pekat sm:text-4xl">{recording.title}</h1>
+            {/* Status berada di baris keterangan, terpisah dari tombol aksi (docs/PLAN.md bagian 32). */}
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+              <StatusBadge status={recording.status} />
+              <span>
+                {t(SESSION_LABEL[recording.sessionType])}, {formatDate(recording.recordedAt, t)}, {formatDuration(recording.durationMs, t)}.{" "}
+                {recording.source === "recorded"
+                  ? t("Rekam langsung.")
+                  : recording.originalFilename
+                    ? t("Di-upload dari {v0}.", { v0: recording.originalFilename })
+                    : t("Di-upload.")}
+              </span>
+            </p>
+          </div>
+          {shareable && (
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <ManageLinksButton />
+              <ShareButton />
+            </div>
+          )}
+        </div>
+      </header>
+
+      {owner && terhenti === "1" && (
+        <p role="status" className="-mt-4 rounded-xl border border-kunyit/50 bg-accent px-4 py-3 text-sm text-accent-foreground">
+          {t("Perekaman berhenti lebih awal karena mikrofon atau perekam di browser dihentikan, misalnya oleh panggilan masuk atau layar terkunci. Bagian yang sudah terekam tetap diproses.")}
+        </p>
+      )}
+
+      {owner ? (
+        <StatusPanel recordingId={recording.id} status={recording.status} progress={recording.progress} error={recording.error} />
+      ) : (
+        <p className="-mt-4 rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+          {t("Rekaman milik anggota lain, dibagikan lewat Collective Brain. Kamu bisa membaca dan mendengarnya; hanya pemiliknya yang bisa mengubah transkrip dan nama pembicara.")}</p>
+      )}
+
+      {owner && (
+        <Section title={t("Brain")} id="brain">
+          <RecordingBrains recordingId={recording.id} brains={placeable} memberOf={memberOf} />
+        </Section>
+      )}
+
+      <Suspense fallback={<BlockSkeleton label={t("Memuat summary dan transkrip…")} className="min-h-64" />}>
+        <RecordingBody
+          me={{ id: user.id, databaseUrl }}
+          recording={recording}
+          versionBrains={versionBrains}
+          selectedBrain={selectedBrain}
+          shareable={shareable}
+          shareOptions={shareOptions}
+          focusSeq={focusSeq}
+        />
+      </Suspense>
+
+      {owner && <DangerZone kind="rekaman" id={recording.id} name={recording.title} />}
+    </main>
+  );
+
+  // Modal Bagikan membungkus seluruh halaman, supaya tombol header dan ikon di summary membuka modal yang sama. Pemutar
+  // di luar <main>, supaya bilahnya selebar layar.
+  return (
+    <PlayerProvider recordingId={recording.id} chunks={chunks} layout={recording.layout} durationMs={recording.durationMs}>
+      {shareable ? (
+        <ShareDialogProvider recordingId={recording.id} options={shareOptions} initialCount={linkCount}>
+          {page}
+        </ShareDialogProvider>
+      ) : (
+        page
+      )}
+    </PlayerProvider>
+  );
+}
+
+/** Isi halaman rekaman yang butuh transkrip lengkap: saran koneksi, rekap, summary, pembicara, dan transkrip. */
+async function RecordingBody({
+  me,
+  recording: header,
+  versionBrains,
+  selectedBrain,
+  shareable,
+  shareOptions,
+  focusSeq,
+}: {
+  me: { id: string; databaseUrl: string };
+  recording: RecordingHeader;
+  versionBrains: BrainItem[];
+  selectedBrain: BrainItem | null;
+  shareable: boolean;
+  shareOptions: ShareOption[];
+  focusSeq: number | null;
+}) {
+  const t = await getT();
+  const owner = header.mine;
+  const [detail, ownFeedback, suggestions, version] = await Promise.all([
+    getRecordingDetail(me.databaseUrl, me.id, header.id),
+    getRecordingFeedback(me.databaseUrl, me.id, header.id),
+    listSuggestions(me.databaseUrl, me.id, header.id),
+    selectedBrain ? getBrainVersion(me.databaseUrl, me.id, header.id, selectedBrain.id) : null,
   ]);
+  if (!detail) return null;
+  const { recording, chunks, segments, summary, speakers, recap } = detail;
+  const baseReady = owner ? summary !== null : recording.status === "done";
   /** Ikon share di summary dan peta, bila versi yang sedang dibaca boleh dibagikan. */
   const shareIcons = (brainId: string | null): { inti: ReactNode; peta: ReactNode } | undefined =>
     shareable && shareOptions.some((o) => o.brainId === brainId)
@@ -144,214 +251,144 @@ export default async function RekamanPage({ params, searchParams }: Props) {
       <KhususAdd recordingId={recording.id} sessionType={sessionType} />
     ) : undefined;
   const summarizing = recording.status !== "done" && recording.status !== "failed";
-  // Modal Bagikan membungkus seluruh halaman, supaya tombol header dan ikon di summary membuka modal yang sama.
-  const withShare = (content: ReactNode) =>
-    shareable ? (
-      <ShareDialogProvider recordingId={recording.id} options={shareOptions} initialCount={linkCount}>
-        {content}
-      </ShareDialogProvider>
-    ) : (
-      content
-    );
 
   return (
     <>
-      <PlayerProvider recordingId={recording.id} chunks={chunks} layout={recording.layout} durationMs={recording.durationMs}>
-        {withShare(
-        <main className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-5 py-10 sm:px-8 lg:py-12">
-          <header className="flex flex-col gap-4">
-            <BackNav
-              trail={[{ label: t("Beranda"), href: "/beranda" }, { label: recording.title }]}
-              backLabel={t("Semua rekaman")}
-            />
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0">
-                <h1 className="text-3xl font-extrabold tracking-[-0.025em] text-nila-pekat sm:text-4xl">{recording.title}</h1>
-                {/* Status berada di baris keterangan, terpisah dari tombol aksi (docs/PLAN.md bagian 32). */}
-                <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
-                  <StatusBadge status={recording.status} />
-                  <span>
-                    {t(SESSION_LABEL[recording.sessionType])}, {formatDate(recording.recordedAt, t)}, {formatDuration(recording.durationMs, t)}.{" "}
-                    {recording.source === "recorded"
-                      ? t("Rekam langsung.")
-                      : recording.originalFilename
-                        ? t("Di-upload dari {v0}.", { v0: recording.originalFilename })
-                        : t("Di-upload.")}
-                  </span>
-                </p>
-              </div>
-              {shareable && (
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  <ManageLinksButton />
-                  <ShareButton />
-                </div>
-              )}
-            </div>
-          </header>
+    {owner && recording.status === "done" && (
+      <ConnectionSuggestions recordingId={recording.id} initial={suggestions} />
+    )}
 
-          {owner && terhenti === "1" && (
-            <p role="status" className="-mt-4 rounded-xl border border-kunyit/50 bg-accent px-4 py-3 text-sm text-accent-foreground">
-              {t("Perekaman berhenti lebih awal karena mikrofon atau perekam di browser dihentikan, misalnya oleh panggilan masuk atau layar terkunci. Bagian yang sudah terekam tetap diproses.")}
-            </p>
-          )}
+    {owner && summary && recording.status === "done" && (
+      <RecapPanel recordingId={recording.id} recap={recap} />
+    )}
 
-          {owner ? (
-            <StatusPanel recordingId={recording.id} status={recording.status} progress={recording.progress} error={recording.error} />
-          ) : (
-            <p className="-mt-4 rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-              {t("Rekaman milik anggota lain, dibagikan lewat Collective Brain. Kamu bisa membaca dan mendengarnya; hanya pemiliknya yang bisa mengubah transkrip dan nama pembicara.")}</p>
-          )}
+    {baseReady && (owner ? versionBrains.length > 0 : versionBrains.length > 1) && (
+      <nav aria-label={t("Versi summary")} className="-mb-4 flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-muted-foreground">{t("Versi summary:")}</span>
+        {[...(owner ? [{ id: null, name: "Main Brain" }] : []), ...versionBrains.map((b) => ({ id: b.id, name: b.name }))].map((v) => {
+          const active = (selectedBrain?.id ?? null) === v.id;
+          return (
+            <Link
+              key={v.id ?? "main"}
+              href={v.id ? `/rekaman/${recording.id}?brain=${v.id}` : `/rekaman/${recording.id}`}
+              aria-current={active ? "page" : undefined}
+              scroll={false}
+              className={
+                active
+                  ? "rounded-full bg-nila-latar px-3 py-1 font-semibold text-white"
+                  : "rounded-full border border-border px-3 py-1 font-semibold text-nila-pekat hover:bg-secondary"
+              }
+            >
+              {v.name}
+            </Link>
+          );
+        })}
+      </nav>
+    )}
 
-          {owner && (
-            <Section title={t("Brain")} id="brain">
-              <RecordingBrains
-                recordingId={recording.id}
-                brains={placeable}
-                memberOf={memberOf}
-              />
-            </Section>
-          )}
-
-          {owner && recording.status === "done" && (
-            <ConnectionSuggestions recordingId={recording.id} initial={suggestions} />
-          )}
-
-          {owner && summary && recording.status === "done" && (
-            <RecapPanel recordingId={recording.id} recap={recap} />
-          )}
-
-          {baseReady && (owner ? versionBrains.length > 0 : versionBrains.length > 1) && (
-            <nav aria-label={t("Versi summary")} className="-mb-4 flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-muted-foreground">{t("Versi summary:")}</span>
-              {[...(owner ? [{ id: null, name: "Main Brain" }] : []), ...versionBrains.map((b) => ({ id: b.id, name: b.name }))].map((v) => {
-                const active = (selectedBrain?.id ?? null) === v.id;
-                return (
-                  <Link
-                    key={v.id ?? "main"}
-                    href={v.id ? `/rekaman/${recording.id}?brain=${v.id}` : `/rekaman/${recording.id}`}
-                    aria-current={active ? "page" : undefined}
-                    scroll={false}
-                    className={
-                      active
-                        ? "rounded-full bg-nila-latar px-3 py-1 font-semibold text-white"
-                        : "rounded-full border border-border px-3 py-1 font-semibold text-nila-pekat hover:bg-secondary"
-                    }
-                  >
-                    {v.name}
-                  </Link>
-                );
-              })}
-            </nav>
-          )}
-
-          {baseReady && selectedBrain && version && (
-            <>
-              <BrainVersionPanel
-                key={`${selectedBrain.id}|${version.job?.status ?? "none"}|${version.summary?.createdAt ?? ""}`}
-                brainId={selectedBrain.id}
-                brainName={selectedBrain.name}
-                recordingId={recording.id}
-                hasSummary={version.summary !== null}
-                job={version.job}
-                canEdit={canEdit(selectedBrain.role)}
-                shared={selectedBrain.type === "collective"}
-              />
-              {version.summary && (
-                <Summary
-                  layers={nameLayers(version.summary.layers, names)}
-                  title={recording.title}
-                  timeOf={timeOf}
-                  speakerOf={speakerOf}
-                  share={shareIcons(selectedBrain.id)}
-                />
-              )}
-            </>
-          )}
-
-          {owner && summary && !selectedBrain && (
-            <>
-              <p className="-mb-4 text-sm text-muted-foreground">
-                {t("Klik cap waktu kuning untuk mendengar bagian aslinya.")}{summary.quality && summary.quality.masalah.length > 0 &&
-                  t(" Pemeriksaan otomatis mencatat {v0} hal yang mungkin kurang tepat; cocokkan dengan rekamannya.", { v0: summary.quality.masalah.length })}
-              </p>
-              <Summary
-                layers={nameLayers(summary.layers, names)}
-                title={recording.title}
-                timeOf={timeOf}
-                speakerOf={speakerOf}
-                addKhusus={addKhusus}
-                share={shareIcons(null)}
-              />
-              <SummaryFeedback key={summary.createdAt} endpoint={`/api/recordings/${recording.id}/feedback`} initial={ownFeedback} />
-            </>
-          )}
-
-          {cards.length > 0 && (
-            <Section title={t("Pembicara")} id="pembicara">
-              <SpeakerPanel
-                recordingId={recording.id}
-                cards={cards}
-                summarizing={summarizing}
-                splitAcrossFiles={recording.layout === "standalone" && chunks.length > 1}
-                editable={owner}
-              />
-            </Section>
-          )}
-
-          {segments.length > 0 && (
-            <Section title={t("Transkrip")} id="transkrip">
-              {focusSeq !== null && <ScrollToSegment seq={focusSeq} />}
-              <details open={focusSeq !== null} className="group rounded-2xl border border-border bg-card">
-                <summary className="cursor-pointer list-none px-6 py-4 font-semibold text-nila-pekat [&::-webkit-details-marker]:hidden">
-                  <span className="group-open:hidden">{t("Tampilkan transkrip lengkap ({n} bagian)", { n: segments.length })}</span>
-                  <span className="hidden group-open:inline">{t("Sembunyikan transkrip")}</span>
-                </summary>
-                <ol className="flex flex-col gap-2.5 border-t border-border px-6 py-5">
-                  {segments.map((s, i) => (
-                    <li
-                      key={s.seq}
-                      id={`segmen-${s.seq}`}
-                      className={
-                        s.seq === focusSeq
-                          ? "-mx-3 flex scroll-mt-24 flex-col gap-1 rounded-lg bg-accent px-3 py-2 ring-2 ring-kunyit"
-                          : "flex scroll-mt-24 flex-col gap-1 [contain-intrinsic-size:auto_3.5rem] [content-visibility:auto]"
-                      }
-                    >
-                      {s.speaker !== null && s.speaker !== segments[i - 1]?.speaker && (
-                        <span
-                          className="mt-3 flex items-center gap-2 text-sm font-bold first:mt-0"
-                          style={{ color: speakerColor(s.speaker) }}
-                        >
-                          <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: speakerColor(s.speaker) }} />
-                          {speakerName(names, s.speaker, t)}
-                        </span>
-                      )}
-                      <span className="flex gap-3 text-[15px] leading-relaxed">
-                      <TimeButton ms={s.startMs} className="mt-0.5 h-fit shrink-0" />
-                      <SegmentText
-                        key={`${s.seq}:${s.text}:${s.isUncertain}`}
-                        recordingId={recording.id}
-                        seq={s.seq}
-                        text={s.text}
-                        isUncertain={s.isUncertain}
-                        editable={owner}
-                      />
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-                {segments.some((s) => s.isUncertain) && (
-                  <p className="border-t border-border px-6 py-3 text-sm text-muted-foreground">
-                    {t("Teks bergaris titik mungkin salah dengar. Dengarkan bagian aslinya untuk memastikan.")}</p>
-                )}
-              </details>
-            </Section>
-          )}
-
-          {owner && <DangerZone kind="rekaman" id={recording.id} name={recording.title} />}
-        </main>,
+    {baseReady && selectedBrain && version && (
+      <>
+        <BrainVersionPanel
+          key={`${selectedBrain.id}|${version.job?.status ?? "none"}|${version.summary?.createdAt ?? ""}`}
+          brainId={selectedBrain.id}
+          brainName={selectedBrain.name}
+          recordingId={recording.id}
+          hasSummary={version.summary !== null}
+          job={version.job}
+          canEdit={canEdit(selectedBrain.role)}
+          shared={selectedBrain.type === "collective"}
+        />
+        {version.summary && (
+          <Summary
+            layers={nameLayers(version.summary.layers, names)}
+            title={recording.title}
+            timeOf={timeOf}
+            speakerOf={speakerOf}
+            share={shareIcons(selectedBrain.id)}
+          />
         )}
-      </PlayerProvider>
+      </>
+    )}
+
+    {owner && summary && !selectedBrain && (
+      <>
+        <p className="-mb-4 text-sm text-muted-foreground">
+          {t("Klik cap waktu kuning untuk mendengar bagian aslinya.")}{summary.quality && summary.quality.masalah.length > 0 &&
+            t(" Pemeriksaan otomatis mencatat {v0} hal yang mungkin kurang tepat; cocokkan dengan rekamannya.", { v0: summary.quality.masalah.length })}
+        </p>
+        <Summary
+          layers={nameLayers(summary.layers, names)}
+          title={recording.title}
+          timeOf={timeOf}
+          speakerOf={speakerOf}
+          addKhusus={addKhusus}
+          share={shareIcons(null)}
+        />
+        <SummaryFeedback key={summary.createdAt} endpoint={`/api/recordings/${recording.id}/feedback`} initial={ownFeedback} />
+      </>
+    )}
+
+    {cards.length > 0 && (
+      <Section title={t("Pembicara")} id="pembicara">
+        <SpeakerPanel
+          recordingId={recording.id}
+          cards={cards}
+          summarizing={summarizing}
+          splitAcrossFiles={recording.layout === "standalone" && chunks.length > 1}
+          editable={owner}
+        />
+      </Section>
+    )}
+
+    {segments.length > 0 && (
+      <Section title={t("Transkrip")} id="transkrip">
+        {focusSeq !== null && <ScrollToSegment seq={focusSeq} />}
+        <details open={focusSeq !== null} className="group rounded-2xl border border-border bg-card">
+          <summary className="cursor-pointer list-none px-6 py-4 font-semibold text-nila-pekat [&::-webkit-details-marker]:hidden">
+            <span className="group-open:hidden">{t("Tampilkan transkrip lengkap ({n} bagian)", { n: segments.length })}</span>
+            <span className="hidden group-open:inline">{t("Sembunyikan transkrip")}</span>
+          </summary>
+          <ol className="flex flex-col gap-2.5 border-t border-border px-6 py-5">
+            {segments.map((s, i) => (
+              <li
+                key={s.seq}
+                id={`segmen-${s.seq}`}
+                className={
+                  s.seq === focusSeq
+                    ? "-mx-3 flex scroll-mt-24 flex-col gap-1 rounded-lg bg-accent px-3 py-2 ring-2 ring-kunyit"
+                    : "flex scroll-mt-24 flex-col gap-1 [contain-intrinsic-size:auto_3.5rem] [content-visibility:auto]"
+                }
+              >
+                {s.speaker !== null && s.speaker !== segments[i - 1]?.speaker && (
+                  <span
+                    className="mt-3 flex items-center gap-2 text-sm font-bold first:mt-0"
+                    style={{ color: speakerColor(s.speaker) }}
+                  >
+                    <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: speakerColor(s.speaker) }} />
+                    {speakerName(names, s.speaker, t)}
+                  </span>
+                )}
+                <span className="flex gap-3 text-[15px] leading-relaxed">
+                <TimeButton ms={s.startMs} className="mt-0.5 h-fit shrink-0" />
+                <SegmentText
+                  key={`${s.seq}:${s.text}:${s.isUncertain}`}
+                  recordingId={recording.id}
+                  seq={s.seq}
+                  text={s.text}
+                  isUncertain={s.isUncertain}
+                  editable={owner}
+                />
+                </span>
+              </li>
+            ))}
+          </ol>
+          {segments.some((s) => s.isUncertain) && (
+            <p className="border-t border-border px-6 py-3 text-sm text-muted-foreground">
+              {t("Teks bergaris titik mungkin salah dengar. Dengarkan bagian aslinya untuk memastikan.")}</p>
+          )}
+        </details>
+      </Section>
+    )}
     </>
   );
 }

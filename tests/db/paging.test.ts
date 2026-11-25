@@ -1,0 +1,86 @@
+import { neon } from "@neondatabase/serverless";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ensureAccount } from "@/lib/account/bootstrap";
+import { listBrainRecordings, listBrainsPage } from "@/lib/brains/queries";
+import { withUser } from "@/lib/db/client";
+import { brainRecordings, brains, recordings } from "@/lib/db/schema";
+import { getRecordingHeader, listChunks, listRecordings } from "@/lib/recordings/queries";
+
+/**
+ * Cari judul dan nomor halaman (docs/PLAN.md bagian 32) terhadap Neon sungguhan. Ayu punya 25 rekaman dan 12 Private
+ * Brain; Dodi orang luar. Jalankan dengan `npm run test:db`.
+ */
+const url = process.env.DATABASE_URL ?? "";
+const run = `paging-${Date.now()}`;
+const ayu = { id: `${run}-ayu`, name: "Ayu" };
+const dodi = { id: `${run}-dodi`, name: "Dodi" };
+
+describe.skipIf(!url)("cari judul dan nomor halaman", { timeout: 120_000 }, () => {
+  let topic = "";
+
+  beforeAll(async () => {
+    await Promise.all([ensureAccount(url, ayu), ensureAccount(url, dodi)]);
+    topic = await withUser(url, ayu.id, async (tx) => {
+      const titles = Array.from({ length: 25 }, (_, i) => (i < 3 ? `Rapat desa ${i}` : `Kuliah ${i}`));
+      titles.push("Diskon 100% _khusus_");
+      const recs = await tx
+        .insert(recordings)
+        .values(titles.map((title) => ({ ownerId: ayu.id, title, source: "uploaded" as const })))
+        .returning({ id: recordings.id, title: recordings.title });
+      const made = await tx
+        .insert(brains)
+        .values(Array.from({ length: 11 }, (_, i) => ({ type: "private" as const, ownerId: ayu.id, name: `Topik ${i}` })))
+        .returning({ id: brains.id });
+      await tx.insert(brainRecordings).values(recs.map((r) => ({ brainId: made[0].id, recordingId: r.id, addedBy: ayu.id })));
+      return made[0].id;
+    });
+  }, 120_000);
+
+  afterAll(async () => {
+    await neon(url)`delete from profiles where id in (${ayu.id}, ${dodi.id})`;
+  });
+
+  it("rekaman: 20 per halaman, total benar, halaman di luar jangkauan kosong", async () => {
+    const first = await listRecordings(url, ayu.id, { query: null, page: 1 });
+    expect(first).toMatchObject({ total: 26, pageCount: 2 });
+    expect(first.items).toHaveLength(20);
+    const second = await listRecordings(url, ayu.id, { query: null, page: 2 });
+    expect(second.items).toHaveLength(6);
+    expect(new Set([...first.items, ...second.items].map((r) => r.id)).size).toBe(26);
+    expect((await listRecordings(url, ayu.id, { query: null, page: 9 })).items).toEqual([]);
+  });
+
+  it("cari judul: bagian kata, tanpa beda huruf besar, dan % _ dibaca apa adanya", async () => {
+    const found = await listRecordings(url, ayu.id, { query: "RAPAT des", page: 1 });
+    expect(found.total).toBe(3);
+    expect(found.items.every((r) => r.title.startsWith("Rapat desa"))).toBe(true);
+    expect((await listRecordings(url, ayu.id, { query: "100% _khusus", page: 1 })).total).toBe(1);
+    expect((await listRecordings(url, ayu.id, { query: "100%_", page: 1 })).total).toBe(0);
+  });
+
+  it("orang luar tidak melihat rekaman, brain, atau isi brain Ayu", async () => {
+    expect((await listRecordings(url, dodi.id, { query: null, page: 1 })).total).toBe(0);
+    expect((await listBrainRecordings(url, dodi.id, topic, { query: null, page: 1 })).total).toBe(0);
+    const brainsOfDodi = await listBrainsPage(url, dodi.id, 1);
+    expect(brainsOfDodi.total).toBe(1);
+    expect(brainsOfDodi.items[0].type).toBe("main");
+  });
+
+  it("brain: 10 per halaman dengan Main Brain lebih dulu; rekaman di brain bisa dicari", async () => {
+    const page1 = await listBrainsPage(url, ayu.id, 1);
+    expect(page1).toMatchObject({ total: 12, pageCount: 2 });
+    expect(page1.items).toHaveLength(10);
+    expect(page1.items[0].type).toBe("main");
+    expect((await listBrainsPage(url, ayu.id, 2)).items).toHaveLength(2);
+    const inBrain = await listBrainRecordings(url, ayu.id, topic, { query: "kuliah", page: 2 });
+    expect(inBrain).toMatchObject({ total: 22, pageCount: 2 });
+    expect(inBrain.items).toHaveLength(2);
+  });
+
+  it("bagian atas halaman rekaman: data ringan tanpa transkrip", async () => {
+    const [first] = (await listRecordings(url, ayu.id, { query: "Rapat desa 0", page: 1 })).items;
+    expect(await getRecordingHeader(url, ayu.id, first.id)).toMatchObject({ title: "Rapat desa 0", mine: true, hasSummary: false });
+    expect(await getRecordingHeader(url, dodi.id, first.id)).toBeNull();
+    expect(await listChunks(url, dodi.id, first.id)).toEqual([]);
+  });
+});
