@@ -35,6 +35,7 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
 2. **Fitur baru yang sudah disepakati, belum dikerjakan:**
    - bagian 29: summary dibuat lewat tombol, dengan pengaturan "Buat summary otomatis";
    - bagian 30: rekaman bisa lepas dari Main Brain. Bagian ini memakai tombol susun ulang dari bagian 29.
+   - bagian 32: tombol kembali, tombol halaman rekaman, Zona berbahaya, pencarian judul, nomor halaman, lazy-load.
 3. **Cek setelah deploy:** Cron Trigger `17 3 * * *` terdaftar di dasbor Cloudflare (Worker `soedirman-talx`).
 4. **Rekaman 53 menit:** "Pengarahan Komandan Martin" berstatus gagal karena jatah AI harian habis. Pemilik akan
    menekan "Proses ulang" setelah jatahnya pulih. Pemrosesan akan langsung lanjut ke tahap summary.
@@ -1487,3 +1488,21 @@ berbagi untuk satu rekaman. Modal Bagikan (bagian 28) menjadi ringkas, hanya unt
   1. pemilik mengisi `SHARE_TOKEN_KEY` di Cloudflare (`npx wrangler secret put SHARE_TOKEN_KEY`) dengan nilai yang sama
      dengan `.env.local`. Tanpa kunci, membuat link gagal dengan pesan "kunci server belum diatur";
   2. setelah deploy, jalankan migrasi pencabutan link lama.
+
+## 32. Navigasi, tombol halaman rekaman, pencarian, dan halaman daftar
+
+Disepakati dengan pemilik proyek lewat tanya jawab, 25 November 2026. Belum dikerjakan.
+
+| Hal | Keputusan |
+|---|---|
+| Tombol kembali | Di layar besar (PC): breadcrumb, mis. "Beranda › Judul rekaman › Kelola Link". Di layar kecil dan sedang: tombol chevron berbingkai "‹ Semua rekaman" dengan area sentuh 44 px dan spinner saat memuat. Satu komponen untuk halaman rekaman, Kelola Link, dan brain. |
+| Tombol atas halaman rekaman | Status pindah ke baris keterangan di bawah judul. Di kanan: Kelola Link (kiri) lalu Bagikan (kanan, tombol utama). |
+| Hapus rekaman | Pindah ke bagian "Zona berbahaya" di paling bawah halaman, seperti menghapus repositori di GitHub: pengguna mengetik ulang judul rekaman. Huruf besar/kecil dan spasi berlebih diabaikan. |
+| Hapus brain | Sama: Zona berbahaya di bawah halaman brain, dengan mengetik ulang nama brain. |
+| Pencarian | Cari judul saja, di daftar rekaman Beranda dan di daftar rekaman halaman brain (pencarian isi di brain tetap ada). Harus efisien: kueri di server dengan batas dan nomor halaman, jeda ketik sebelum mencari, dan indeks yang sesuai (mis. `pg_trgm` untuk `ilike`). |
+| Halaman daftar | Nomor halaman (‹ Sebelumnya · Halaman 2 dari 5 · Berikutnya ›), posisi di alamat (`?halaman=`, `?q=`). 20 rekaman dan 10 brain per halaman. Berlaku untuk daftar rekaman dan brain di Beranda dan daftar rekaman di halaman brain. |
+| Lazy-load | Di semua halaman utama (Beranda, rekaman, brain, Kelola Link): judul dan tombol tampil seketika; daftar, summary, transkrip, dan peta menyusul masing-masing dengan kerangka abu-abu (Suspense per bagian). |
+
+**Sudah dikerjakan dari permintaan yang sama (25 November 2026):** indikator loading saat mengganti bahasa di
+Pengaturan dan tombol ID/EN. Pilihan tujuan langsung tersorot dengan spinner dan teks "Mengganti bahasa ke …" sampai
+halaman tampil dalam bahasa baru. Diuji di browser.

@@ -953,6 +953,8 @@ export const EN: Record<string, string> = {
     "No active links for this recording yet.",
   "Link berbagi belum bisa dibuat karena kunci server belum diatur.":
     "Share links can't be created yet because the server key hasn't been set.",
+  "Mengganti bahasa ke {bahasa}…":
+    "Switching the language to {bahasa}…",
   "Kelola Link":
     "Manage links",
   "{n} link aktif":
