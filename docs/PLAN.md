@@ -29,9 +29,11 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
 1. **Fitur baru yang sudah disepakati, belum dikerjakan:**
    - bagian 28: tombol Bagikan dengan modal;
    - bagian 29: summary dibuat lewat tombol, dengan pengaturan "Buat summary otomatis";
-   - bagian 30: rekaman bisa lepas dari Main Brain.
+   - bagian 30: rekaman bisa lepas dari Main Brain;
+   - bagian 31: halaman link berbagi per rekaman, dengan link yang bisa disalin lagi.
 
-   Urutan yang disarankan: 28, lalu 29, lalu 30. Bagian 30 memakai tombol susun ulang dari bagian 29.
+   Urutan yang disarankan: 28 bersama 31, lalu 29, lalu 30. Modal bagian 28 dipakai halaman bagian 31, dan bagian 30
+   memakai tombol susun ulang dari bagian 29. Bagian 31 butuh rahasia `SHARE_TOKEN_KEY` yang diisi pemilik.
 2. **Cek setelah deploy:** Cron Trigger `17 3 * * *` terdaftar di dasbor Cloudflare (Worker `soedirman-talx`).
 3. **Rekaman 53 menit:** "Pengarahan Komandan Martin" berstatus gagal karena jatah AI harian habis. Pemilik akan
    menekan "Proses ulang" setelah jatahnya pulih. Pemrosesan akan langsung lanjut ke tahap summary.
@@ -1239,7 +1241,8 @@ waktu supaya data tidak menumpuk.
 - **Token**:
   - 32 bita acak, ditulis base64url di URL `/bagikan/<token>`;
   - database hanya menyimpan hash SHA-256, jadi isi database yang bocor tidak bisa dipakai membuka link;
-  - token hanya tampil sekali saat dibuat, dengan tombol salin (dan bagikan di HP).
+  - token hanya tampil sekali saat dibuat, dengan tombol salin (dan bagikan di HP). Diubah oleh bagian 31: token juga
+    disimpan terenkripsi, jadi link bisa disalin lagi dari halaman link berbagi.
 - **Membuka link**:
   - halaman publik tanpa login lewat fungsi database `open_share_link(hash)` (`security definer`);
   - fungsi itu mengembalikan salinan hanya bila belum kedaluwarsa dan belum dicabut, lalu menambah `view_count`;
@@ -1295,8 +1298,10 @@ rekaman (bagian 27, Tampilan). Isi link, hak akses, dan API tidak berubah.
 | Tombol utama | Tombol ikon dan tulisan "Bagikan" (bahasa Inggris "Share", mengikuti bahasa antarmuka) di header halaman rekaman, di sebelah lencana status. |
 | Jalan pintas | Ikon share di judul bagian summary dan di judul peta konsep/mind map. |
 | Yang dibuka | Ketiga tombol membuka modal yang sama. Isi link tetap summary dan mind map sekaligus. |
-| Isi modal | Semuanya dalam satu modal, mirip berbagi di Google Drive. Bagian atas berisi pilihan versi, masa berlaku, samarkan nama, dan tombol "Buat link". Link baru tampil dengan tombol salin dan bagikan. Bagian bawah berisi daftar link aktif dengan sisa waktu, jumlah dibuka, dan tombol cabut. |
+| Isi modal | Modal ringkas, hanya untuk membuat link: pilihan versi, masa berlaku, samarkan nama, dan tombol "Buat link". Link baru tampil dengan tombol salin dan bagikan. Daftar link ada di halaman link berbagi (bagian 31), bukan di modal. |
 | Kapan tampil | Sama seperti blok lama: rekaman berstatus selesai, dan pengguna punya minimal satu versi yang boleh dibagikan. |
+
+Semula modal juga memuat daftar link aktif. Diubah oleh bagian 31 (tanya jawab 25 November 2026).
 
 ### Rancangan teknis
 
@@ -1307,9 +1312,9 @@ rekaman (bagian 27, Tampilan). Isi link, hak akses, dan API tidak berubah.
 - Di HP, modal tampil selebar layar dari bawah (gaya bottom sheet) dan isinya bisa digulir.
 - Satu komponen klien memegang keadaan modal. Tombol header dan kedua ikon jalan pintas memanggil pembuka yang sama,
   jadi modal tidak dirender tiga kali.
-- Daftar link aktif dimuat saat modal pertama kali dibuka, tidak saat halaman dimuat.
-- Link yang baru dibuat tetap hanya tampil sekali. Setelah modal ditutup, link itu hanya muncul di daftar link aktif,
-  tanpa token.
+- Modal yang sama dipakai di halaman link berbagi (bagian 31). Setelah link dibuat, modal memberi tahu halaman
+  pemanggilnya, supaya daftar di halaman itu diperbarui.
+- Setelah modal ditutup, link bisa disalin lagi dari halaman link berbagi (bagian 31).
 
 ## 29. Summary dibuat lewat tombol
 
@@ -1390,3 +1395,52 @@ Disepakati dengan pemilik proyek lewat tanya jawab, 25 November 2026. Sebelumnya
   - tes database untuk rekaman tanpa baris Main Brain: pemilik tetap bisa membaca, dan rekaman tidak muncul di peta
     Main Brain;
   - tes unit bahwa prompt summary netral tidak memuat konteks dan preferensi pribadi.
+
+## 31. Halaman link berbagi per rekaman
+
+Disepakati dengan pemilik proyek lewat tanya jawab, 25 November 2026. Halaman ini memudahkan melihat dan membuat link
+berbagi untuk satu rekaman. Modal Bagikan (bagian 28) menjadi ringkas, hanya untuk membuat link.
+
+### Keputusan
+
+| Hal | Keputusan |
+|---|---|
+| Halaman | Satu halaman per rekaman, terikat pada rekaman yang sedang dibuka. Link yang dibuat di halaman ini selalu untuk rekaman itu. |
+| Pintu masuk | Tombol di header halaman rekaman, di sebelah tombol Bagikan. Modal Bagikan tidak punya tombol ke halaman ini. |
+| Buat link | Tombol "Buat link" di halaman membuka modal Bagikan yang sama. Setelah link dibuat, daftar langsung diperbarui. |
+| Isi daftar | Hanya link aktif. Link yang dicabut atau kedaluwarsa hilang dari daftar. |
+| Salin lagi | Setiap link di daftar bisa disalin lagi (dan dibagikan di HP), seperti di Google Drive. Yang bisa menyalin adalah semua orang yang melihat link itu di daftar: pembuat link, pemilik rekaman, dan pemilik brain untuk link versi brain. Mereka sudah bisa membuat link yang setara, jadi aksesnya tidak bertambah. |
+| Link lama | Link yang dibuat sebelum fitur ini hanya tersimpan sebagai hash, jadi tidak bisa disalin lagi. Link itu dicabut otomatis saat fitur ini rilis, dan penerimanya kehilangan akses. |
+| Siapa yang membuka | Sama seperti tombol Bagikan: pemilik rekaman, serta editor dan pemilik Collective Brain yang memuat rekaman itu. Pengguna lain mendapat halaman tidak ditemukan. |
+
+### Rancangan teknis
+
+- **Alamat**: `/rekaman/[id]/link`. Halaman publik untuk penerima tetap `/bagikan/[token]`.
+- **Tombol header**: ikon daftar dan tulisan "Link berbagi", dengan jumlah link aktif bila ada. Tampil dengan syarat
+  yang sama seperti tombol Bagikan.
+- **Isi halaman**:
+  - judul rekaman dan tautan kembali ke halaman rekaman;
+  - tombol "Buat link";
+  - daftar link aktif. Setiap baris berisi versi, tanda nama disamarkan, pembuat bila bukan diri sendiri, berlaku
+    sampai, sisa waktu, jumlah dibuka, serta tombol salin, bagikan (di HP), dan cabut;
+  - pada layar kecil, setiap link tampil sebagai kartu.
+- **Token yang bisa disalin lagi**:
+  - kolom baru `share_links.token_ciphertext text` berisi token terenkripsi AES-GCM (Web Crypto) dengan IV acak per
+    link. Id link dipakai sebagai data tambahan, supaya isi terenkripsi tidak bisa dipindah ke baris lain;
+  - kunci 32 bita diambil dari rahasia Worker `SHARE_TOKEN_KEY`: di Cloudflare diisi pemilik lewat
+    `npx wrangler secret put`, dan di `.env.local` diisi pemilik sendiri. Namanya ditambahkan ke `.env.example` tanpa
+    nilai;
+  - hash SHA-256 tetap dipakai untuk membuka link (`open_share_link`). Database yang bocor tanpa kunci Worker tetap
+    tidak bisa dipakai membuka link;
+  - token tidak ikut di respons daftar. Tombol "Salin" mengambilnya lewat `GET /api/shares/[id]`, yang dijaga aturan
+    baris baca yang sudah ada. Token tidak pernah dicatat di log;
+  - bila kunci diganti, link lama tetap bisa dibuka tetapi tidak bisa disalin lagi. Penggantian kunci di luar
+    cakupan.
+- **Migrasi** (database bersama dengan produksi, jadi dibagi dua):
+  1. sebelum deploy: tambah kolom `token_ciphertext`. Kode lama tidak terpengaruh;
+  2. setelah deploy kode baru: cabut link aktif yang `token_ciphertext`-nya kosong. Link yang dibuat kode lama di
+     antara dua langkah ini ikut tercabut.
+- **Tes**:
+  - tes unit enkripsi dan dekripsi, termasuk isi terenkripsi yang dipindah ke id lain ditolak;
+  - tes database bahwa `GET /api/shares/[id]` hanya mengembalikan token bagi yang boleh melihat link itu;
+  - uji di browser: buat link dari halaman, salin ulang, cabut, dan tampilan HP.
