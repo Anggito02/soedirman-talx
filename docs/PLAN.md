@@ -1330,7 +1330,7 @@ kesempatan mengoreksi transkrip, nama pembicara, jenis sesi, dan brain sebelum s
 | Versi Collective Brain | Ikut disusun otomatis setelah summary dasar selesai, seperti sekarang. Anggota brain melihat versinya setelah pemilik mengklik. |
 | Letak tombol | Di halaman rekaman, di tempat summary nanti tampil, dengan keterangan bahwa transkrip bisa dikoreksi dulu. Juga tombol kecil di kartu rekaman di Beranda dan halaman brain. |
 | Status | Status baru "Transkrip siap". Rekaman dengan status ini tidak dianggap macet. |
-| Rekaman lama | Tidak berubah. Rekaman yang sudah punya summary tetap selesai. |
+| Rekaman lama | Tidak berubah. Rekaman yang sudah punya summary tetap selesai. Rekaman lama yang gagal atau macet sebelum punya summary tetap langsung lanjut ke summary saat diproses ulang. |
 
 ### Rancangan teknis
 
@@ -1343,6 +1343,14 @@ kesempatan mengoreksi transkrip, nama pembicara, jenis sesi, dan brain sebelum s
     - diisi saat rekaman dibuat bila `auto_summary` menyala;
     - diisi juga saat tombol diklik;
     - dibaca alur pemrosesan untuk menentukan apakah lanjut ke ekstraksi.
+  - **Rekaman lama.** Kolom ditambahkan dengan `default now()`. Akibatnya:
+    - semua rekaman yang sudah ada langsung terisi, jadi "Proses ulang" pada rekaman lama yang gagal atau macet
+      sebelum punya summary tetap lanjut ke summary, seperti sekarang (mis. rekaman 53 menit);
+    - rekaman yang dibuat kode lama di antara migrasi dan deploy juga terisi, sesuai perilaku kode lama yang selalu
+      menyusun summary.
+
+    Kode baru selalu mengisi kolom ini secara eksplisit (`null` bila `auto_summary` mati). Bawaan `now()` dihapus
+    dengan migrasi kedua setelah deploy.
 - **Alur pemrosesan** (`src/lib/pipeline/workflow.ts`):
   - setelah langkah `transkrip-selesai`, bila `summary_requested_at` kosong, status menjadi `transcribed` dan rantai
     berhenti tanpa memanggil AI lagi;
