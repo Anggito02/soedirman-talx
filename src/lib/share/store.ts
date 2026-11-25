@@ -8,6 +8,7 @@ import { getBrainVersion, getRecordingDetail } from "@/lib/recordings/queries";
 import type { CreatedShareLink, ShareLinkItem } from "./api";
 import { MAX_ACTIVE_LINKS, SHARE_DURATIONS, SHARE_TOKEN_PATTERN, type ShareDuration } from "./durations";
 import { buildShareSnapshot, MAX_SNAPSHOT_CHARS, shareSnapshotSchema, type ShareSnapshot } from "./snapshot";
+import { decryptShareToken, encryptShareToken } from "./token-crypto";
 
 /**
  * Link berbagi publik (docs/PLAN.md bagian 27). Membuat, mendaftar, dan mencabut berjalan atas nama pengguna lewat
@@ -29,11 +30,17 @@ export type { ShareLinkItem } from "./api";
 
 const brainRow = z.object({ name: z.string(), type: z.enum(["main", "private", "collective"]) });
 
+/**
+ * `tokenKey`: kunci dari `SHARE_TOKEN_KEY` (lihat `token-crypto.ts`). Tanpa kunci, link tidak dibuat, supaya setiap
+ * link baru bisa disalin lagi (bagian 31).
+ */
 export async function createShareLink(
   db: string,
   userId: string,
   input: { recordingId: string; brainId: string | null; duration: ShareDuration; anonymize: boolean },
+  tokenKey: CryptoKey | null,
 ): Promise<CreatedShareLink> {
+  if (!tokenKey) throw new ShareError("Link berbagi belum bisa dibuat karena kunci server belum diatur.", 503);
   const detail = await getRecordingDetail(db, userId, input.recordingId);
   if (!detail) throw new ShareError("Rekaman tidak ditemukan.", 404);
   if (detail.recording.status !== "done") throw new ShareError("Rekaman ini belum selesai diproses.", 409);
@@ -77,14 +84,19 @@ export async function createShareLink(
     throw new ShareError("Rekaman ini sudah mencapai batas link aktif. Cabut salah satunya dulu.", 409);
   }
 
+  // Id dibuat di sini karena menjadi data tambahan enkripsi token.
+  const id = crypto.randomUUID();
   const token = newInviteToken();
   const tokenHash = await hashInviteToken(token);
+  const tokenCiphertext = await encryptShareToken(tokenKey, id, token);
   const expiresAt = new Date(Date.now() + SHARE_DURATIONS[input.duration].ms);
   try {
     const [row] = await withUser(db, userId, (tx) =>
       tx
         .insert(shareLinks)
         .values({
+          id,
+          tokenCiphertext,
           recordingId: input.recordingId,
           brainId: input.brainId,
           createdBy: userId,
@@ -111,6 +123,8 @@ const itemRow = z.object({
   created_at: z.coerce.date(),
   view_count: z.number(),
   mine: z.boolean(),
+  creator_name: z.string().nullable(),
+  copyable: z.boolean(),
 });
 
 /** Link aktif sebuah rekaman yang boleh dikelola pengguna (pembuat, pemilik rekaman, pemilik brain). */
@@ -119,8 +133,11 @@ export async function listShareLinks(db: string, userId: string, recordingId: st
     db,
     userId,
     (sql) => sql`select l.id, l.brain_id, b.name as brain_name, l.anonymized, l.expires_at, l.created_at, l.view_count,
-                        l.created_by = current_setting('app.user_id', true) as mine
-                 from share_links l left join brains b on b.id = l.brain_id
+                        l.created_by = current_setting('app.user_id', true) as mine,
+                        p.name as creator_name, l.token_ciphertext is not null as copyable
+                 from share_links l
+                 left join brains b on b.id = l.brain_id
+                 left join profiles p on p.id = l.created_by
                  where l.recording_id = ${recordingId} and l.revoked_at is null and l.expires_at > now()
                  order by l.created_at desc`,
   );
@@ -136,7 +153,69 @@ export async function listShareLinks(db: string, userId: string, recordingId: st
       createdAt: r.created_at.toISOString(),
       viewCount: r.view_count,
       mine: r.mine,
+      creatorName: r.mine ? null : r.creator_name,
+      copyable: r.copyable,
     }));
+}
+
+const contextRow = z.object({ title: z.string(), status: z.string(), mine: z.boolean(), has_summary: z.boolean() });
+
+/**
+ * Data ringan untuk halaman Kelola Link (bagian 31): judul, status, kepemilikan, dan ada-tidaknya summary dasar, tanpa
+ * memuat transkrip. `null` bila rekaman tidak terlihat oleh pengguna.
+ */
+export async function getShareContext(
+  db: string,
+  userId: string,
+  recordingId: string,
+): Promise<{ title: string; done: boolean; mine: boolean; hasSummary: boolean } | null> {
+  const rows = await readAsUser(
+    db,
+    userId,
+    (sql) => sql`select r.title, r.status::text as status, r.owner_id = current_setting('app.user_id', true) as mine,
+                        exists (select 1 from summaries s join brains b on b.id = s.brain_id and b.type = 'main'
+                                where s.recording_id = r.id) as has_summary
+                 from recordings r where r.id = ${recordingId}`,
+  );
+  const row = contextRow.safeParse(rows[0]);
+  if (!row.success) return null;
+  return { title: row.data.title, done: row.data.status === "done", mine: row.data.mine, hasSummary: row.data.has_summary };
+}
+
+/** Jumlah link aktif rekaman ini yang terlihat oleh pengguna, untuk tombol Kelola Link. */
+export async function countShareLinks(db: string, userId: string, recordingId: string): Promise<number> {
+  const rows = await readAsUser(
+    db,
+    userId,
+    (sql) => sql`select count(*)::int as n from share_links
+                 where recording_id = ${recordingId} and revoked_at is null and expires_at > now()`,
+  );
+  return z.object({ n: z.number() }).parse(rows[0]).n;
+}
+
+const tokenRow = z.object({ id: z.string(), recording_id: z.string(), token_ciphertext: z.string().nullable() });
+
+/**
+ * Token link aktif untuk disalin lagi (bagian 31), hanya bagi yang boleh melihat link itu (Row Level Security baca).
+ * `null` bila link tidak ada, tidak terlihat, sudah tidak berlaku, buatan kode lama, atau kuncinya berbeda.
+ */
+export async function getShareLinkToken(
+  db: string,
+  userId: string,
+  linkId: string,
+  tokenKey: CryptoKey | null,
+): Promise<{ recordingId: string; token: string } | null> {
+  if (!tokenKey) return null;
+  const rows = await readAsUser(
+    db,
+    userId,
+    (sql) => sql`select id, recording_id, token_ciphertext from share_links
+                 where id = ${linkId} and revoked_at is null and expires_at > now()`,
+  );
+  const row = tokenRow.safeParse(rows[0]);
+  if (!row.success || !row.data.token_ciphertext) return null;
+  const token = await decryptShareToken(tokenKey, row.data.id, row.data.token_ciphertext);
+  return token ? { recordingId: row.data.recording_id, token } : null;
 }
 
 /** Mencabut link; `false` bila tidak ada, sudah dicabut, atau pengguna tidak boleh mengelolanya. */

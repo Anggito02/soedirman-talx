@@ -14,7 +14,7 @@ berubah di tengah jalan, ubah dokumen ini dulu, baru kodenya.
 
 Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menutup pekerjaan.
 
-**Sudah di produksi** (`main` = `fase-1` = commit `84fa838`):
+**Sudah di produksi** (`main` = commit `84fa838`):
 - Fase 0–4 selesai.
 - Fase 5 bagian 1–3: aplikasi bisa dipasang di HP, tampilan layar kecil, dan perekam tahan gangguan.
 - Bagian 26:
@@ -26,23 +26,24 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
 - Perbaikan 6 temuan MEDIUM release-gate (release-gate 24 November 2026: GO dengan catatan, `docs/RELEASE_REPORT.md`).
 
 **Belum selesai, urut prioritas:**
-1. **Fitur baru yang sudah disepakati, belum dikerjakan:**
-   - bagian 28: tombol Bagikan dengan modal;
+1. **Bagian 28 dan 31** (modal Bagikan dan halaman Kelola Link) sudah dikerjakan di `fase-1`, belum di produksi.
+   Sisa pekerjaannya:
+   - pemilik mengisi `SHARE_TOKEN_KEY` di `.env.local` dan Cloudflare;
+   - uji di browser saat login;
+   - `release-gate`, lalu merge;
+   - migrasi pencabutan link lama dijalankan setelah deploy (lihat status bagian 31).
+2. **Fitur baru yang sudah disepakati, belum dikerjakan:**
    - bagian 29: summary dibuat lewat tombol, dengan pengaturan "Buat summary otomatis";
-   - bagian 30: rekaman bisa lepas dari Main Brain;
-   - bagian 31: halaman link berbagi per rekaman, dengan link yang bisa disalin lagi.
-
-   Urutan yang disarankan: 28 bersama 31, lalu 29, lalu 30. Modal bagian 28 dipakai halaman bagian 31, dan bagian 30
-   memakai tombol susun ulang dari bagian 29. Bagian 31 butuh rahasia `SHARE_TOKEN_KEY` yang diisi pemilik.
-2. **Cek setelah deploy:** Cron Trigger `17 3 * * *` terdaftar di dasbor Cloudflare (Worker `soedirman-talx`).
-3. **Rekaman 53 menit:** "Pengarahan Komandan Martin" berstatus gagal karena jatah AI harian habis. Pemilik akan
+   - bagian 30: rekaman bisa lepas dari Main Brain. Bagian ini memakai tombol susun ulang dari bagian 29.
+3. **Cek setelah deploy:** Cron Trigger `17 3 * * *` terdaftar di dasbor Cloudflare (Worker `soedirman-talx`).
+4. **Rekaman 53 menit:** "Pengarahan Komandan Martin" berstatus gagal karena jatah AI harian habis. Pemilik akan
    menekan "Proses ulang" setelah jatahnya pulih. Pemrosesan akan langsung lanjut ke tahap summary.
-4. **Uji di HP oleh pemilik:**
+5. **Uji di HP oleh pemilik:**
    - jeda, link berbagi, dan perekaman di iPhone;
    - Android sudah lulus: layar terkunci, pindah aplikasi, dan jaringan mati.
-5. **Keputusan terbuka:** kutipan pendek di "Tema dan kutipan" rekaman wawancara ikut di link berbagi. Pemilik belum
+6. **Keputusan terbuka:** kutipan pendek di "Tema dan kutipan" rekaman wawancara ikut di link berbagi. Pemilik belum
    memutuskan apakah dikeluarkan (bagian 27, Status).
-6. **Belum dimulai:** Fase 5 bagian 4 (membaca summary dan transkrip tanpa internet, bagian 25), lalu usulan Fase 6 di bagian 14.
+7. **Belum dimulai:** Fase 5 bagian 4 (membaca summary dan transkrip tanpa internet, bagian 25), lalu usulan Fase 6 di bagian 14.
 
 **Tidak dikerjakan dulu, atas keputusan pemilik:** uji bahasa daerah, ganti ke model frontier, dan Workers Paid.
 Ketiganya menunggu setelah fase testing.
@@ -1453,3 +1454,22 @@ berbagi untuk satu rekaman. Modal Bagikan (bagian 28) menjadi ringkas, hanya unt
   - tes unit enkripsi dan dekripsi, termasuk isi terenkripsi yang dipindah ke id lain ditolak;
   - tes database bahwa `GET /api/shares/[id]` hanya mengembalikan token bagi yang boleh melihat link itu;
   - uji di browser: buat link dari halaman, salin ulang, cabut, dan tampilan HP.
+
+**Status 25 November 2026 (bagian 28 dan 31):** dikerjakan di branch `fase-1`, belum di produksi.
+- **Database:** migrasi `0026_share_token_ciphertext` (kolom `token_ciphertext` dan CHECK bentuknya) sudah diterapkan
+  ke Neon. Migrasi kedua (mencabut link tanpa `token_ciphertext`) belum dibuat; dibuat dan dijalankan setelah deploy.
+- **Kode:**
+  - enkripsi di `src/lib/share/token-crypto.ts`, kunci dari `src/lib/share/key.ts` (`SHARE_TOKEN_KEY`, terdaftar di
+    `cloudflare.config.ts` dan `.env.example`);
+  - `GET /api/shares/[id]` mengembalikan token untuk disalin lagi;
+  - modal di `src/components/recordings/share-dialog.tsx`; panel lama `share-panel.tsx` dihapus;
+  - halaman `/rekaman/[id]/link` dengan `share-links-manager.tsx`. Datanya dibaca dengan satu kueri ringan
+    (`getShareContext`), tanpa memuat transkrip.
+- **Tes:**
+  - lulus: `npm run check`, `npm run test:db` (103 tes, termasuk salin ulang, isi terenkripsi yang dipindah, dan
+    tanpa kunci), dan Playwright akses tamu untuk halaman dan API baru;
+  - belum: uji di browser saat login, karena `SHARE_TOKEN_KEY` belum ada di `.env.local` dan browser belum login.
+- **Sebelum merge ke `main`:**
+  1. pemilik mengisi `SHARE_TOKEN_KEY` di Cloudflare (`npx wrangler secret put SHARE_TOKEN_KEY`) dengan nilai yang sama
+     dengan `.env.local`. Tanpa kunci, membuat link gagal dengan pesan "kunci server belum diatur";
+  2. setelah deploy, jalankan migrasi pencabutan link lama.

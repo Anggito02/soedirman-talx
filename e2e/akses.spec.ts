@@ -14,6 +14,21 @@ for (const path of ["/beranda", "/rekam", "/unggah"]) {
   });
 }
 
+test("Kelola Link dan API link berbagi menolak tamu", async ({ page, request }) => {
+  const id = "00000000-0000-4000-8000-000000000000";
+  await page.goto(`/rekaman/${id}/link`);
+  await expect(page).toHaveURL(/\/masuk/);
+  for (const [method, path] of [
+    ["GET", `/api/shares/${id}`],
+    ["DELETE", `/api/shares/${id}`],
+    ["GET", `/api/recordings/${id}/shares`],
+    ["POST", `/api/recordings/${id}/shares`],
+  ] as const) {
+    const response = await request.fetch(path, { method, data: {} });
+    expect(response.status(), `${method} ${path}`).toBe(401);
+  }
+});
+
 test("API rekaman menolak tamu", async ({ request }) => {
   const res = await request.get("/api/brains");
   expect([401, 403]).toContain(res.status());

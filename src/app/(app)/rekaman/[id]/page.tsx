@@ -27,8 +27,11 @@ import { ScrollToSegment } from "@/components/recordings/scroll-to-segment";
 import { nameLayers, namesOf, speakerColor, speakerName, withSpeakerNames, type SpeakerNames } from "@/lib/recordings/speakers";
 import { getT } from "@/lib/i18n/server";
 import { Section, Summary } from "@/components/recordings/summary-view";
-import { SharePanel, type ShareOption } from "@/components/recordings/share-panel";
+import { ManageLinksButton, ShareButton, ShareDialogProvider, ShareIconButton } from "@/components/recordings/share-dialog";
 import type { Translate } from "@/lib/i18n/locales";
+import { shareOptionsFor } from "@/lib/share/options";
+import { countShareLinks } from "@/lib/share/store";
+import type { ReactNode } from "react";
 
 
 export async function generateMetadata() {
@@ -110,12 +113,18 @@ export default async function RekamanPage({ params, searchParams }: Props) {
   // Brain yang bisa dicentang pemilik: miliknya, Collective Brain tempat ia editor/pemilik, dan yang sudah memuatnya.
   const placeable = brainList.filter((b) => b.type === "main" || canEdit(b.role) || memberOf.includes(b.id));
   const baseReady = owner ? summary !== null : recording.status === "done";
-  // Link berbagi (docs/PLAN.md bagian 27): summary dasar oleh pemilik, versi Collective Brain oleh editor/pemiliknya.
-  const shareOptions: ShareOption[] = [
-    ...(owner && summary ? [{ brainId: null, label: t("Summary dasar") }] : []),
-    ...versionBrains.filter((b) => b.type === "collective" && canEdit(b.role)).map((b) => ({ brainId: b.id, label: b.name })),
-  ];
-  const version = selectedBrain ? await getBrainVersion(databaseUrl, user.id, id, selectedBrain.id) : null;
+  // Link berbagi (docs/PLAN.md bagian 27 dan 28): summary dasar oleh pemilik, versi Collective Brain oleh editor/pemiliknya.
+  const shareOptions = shareOptionsFor({ owner, hasSummary: summary !== null, baseLabel: t("Summary dasar"), versionBrains });
+  const shareable = recording.status === "done" && shareOptions.length > 0;
+  const [version, linkCount] = await Promise.all([
+    selectedBrain ? getBrainVersion(databaseUrl, user.id, id, selectedBrain.id) : null,
+    shareable ? countShareLinks(databaseUrl, user.id, id) : 0,
+  ]);
+  /** Ikon share di summary dan peta, bila versi yang sedang dibaca boleh dibagikan. */
+  const shareIcons = (brainId: string | null): { inti: ReactNode; peta: ReactNode } | undefined =>
+    shareable && shareOptions.some((o) => o.brainId === brainId)
+      ? { inti: <ShareIconButton brainId={brainId} tone="onDark" />, peta: <ShareIconButton brainId={brainId} /> }
+      : undefined;
   const names = namesOf(speakers);
 
   const startOf = new Map(segments.map((s) => [s.seq, s.startMs]));
@@ -135,10 +144,20 @@ export default async function RekamanPage({ params, searchParams }: Props) {
       <KhususAdd recordingId={recording.id} sessionType={sessionType} />
     ) : undefined;
   const summarizing = recording.status !== "done" && recording.status !== "failed";
+  // Modal Bagikan membungkus seluruh halaman, supaya tombol header dan ikon di summary membuka modal yang sama.
+  const withShare = (content: ReactNode) =>
+    shareable ? (
+      <ShareDialogProvider recordingId={recording.id} options={shareOptions} initialCount={linkCount}>
+        {content}
+      </ShareDialogProvider>
+    ) : (
+      content
+    );
 
   return (
     <>
       <PlayerProvider recordingId={recording.id} chunks={chunks} layout={recording.layout} durationMs={recording.durationMs}>
+        {withShare(
         <main className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-5 py-10 sm:px-8 lg:py-12">
           <header className="flex flex-col gap-4">
             <Link
@@ -159,8 +178,14 @@ export default async function RekamanPage({ params, searchParams }: Props) {
                       : t("Di-upload.")}
                 </p>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <StatusBadge status={recording.status} />
+                {shareable && (
+                  <>
+                    <ShareButton />
+                    <ManageLinksButton />
+                  </>
+                )}
                 {owner && <DeleteRecordingButton recordingId={recording.id} title={recording.title} />}
               </div>
             </div>
@@ -195,12 +220,6 @@ export default async function RekamanPage({ params, searchParams }: Props) {
 
           {owner && summary && recording.status === "done" && (
             <RecapPanel recordingId={recording.id} recap={recap} />
-          )}
-
-          {recording.status === "done" && shareOptions.length > 0 && (
-            <Section title={t("Bagikan summary")} id="bagikan">
-              <SharePanel recordingId={recording.id} options={shareOptions} />
-            </Section>
           )}
 
           {baseReady && (owner ? versionBrains.length > 0 : versionBrains.length > 1) && (
@@ -240,7 +259,13 @@ export default async function RekamanPage({ params, searchParams }: Props) {
                 shared={selectedBrain.type === "collective"}
               />
               {version.summary && (
-                <Summary layers={nameLayers(version.summary.layers, names)} title={recording.title} timeOf={timeOf} speakerOf={speakerOf} />
+                <Summary
+                  layers={nameLayers(version.summary.layers, names)}
+                  title={recording.title}
+                  timeOf={timeOf}
+                  speakerOf={speakerOf}
+                  share={shareIcons(selectedBrain.id)}
+                />
               )}
             </>
           )}
@@ -257,6 +282,7 @@ export default async function RekamanPage({ params, searchParams }: Props) {
                 timeOf={timeOf}
                 speakerOf={speakerOf}
                 addKhusus={addKhusus}
+                share={shareIcons(null)}
               />
               <SummaryFeedback key={summary.createdAt} endpoint={`/api/recordings/${recording.id}/feedback`} initial={ownFeedback} />
             </>
@@ -323,7 +349,8 @@ export default async function RekamanPage({ params, searchParams }: Props) {
               </details>
             </Section>
           )}
-        </main>
+        </main>,
+        )}
       </PlayerProvider>
     </>
   );

@@ -911,8 +911,8 @@ export const EN: Record<string, string> = {
     "Hide speaker names (replaced with Speaker 1, 2, …)",
   "Buat link":
     "Create link",
-  "Link siap dibagikan, berlaku sampai {waktu}. Simpan sekarang: link ini hanya ditampilkan sekali.":
-    "The link is ready to share and valid until {waktu}. Save it now: it is shown only once.",
+  "Link siap dibagikan, berlaku sampai {waktu}. Link ini bisa disalin lagi dari Kelola Link.":
+    "The link is ready to share and valid until {waktu}. You can copy it again from Manage links.",
   "Link berbagi":
     "Share link",
   "Tersalin":
@@ -921,14 +921,46 @@ export const EN: Record<string, string> = {
     "Copy link",
   "Bagikan…":
     "Share…",
-  "Link aktif":
-    "Active links",
   "nama disamarkan":
     "names hidden",
-  "dibuat anggota lain":
-    "created by another member",
-  "Berlaku sampai {waktu}":
-    "Valid until {waktu}",
+  "Berlaku sampai {waktu} ({sisa})":
+    "Valid until {waktu} ({sisa})",
+  "{n} menit lagi":
+    "{n} {n:minute|minutes} left",
+  "{n} jam lagi":
+    "{n} {n:hour|hours} left",
+  "{n} hari lagi":
+    "{n} {n:day|days} left",
+  "Dibuat oleh {nama}":
+    "Created by {nama}",
+  "Dibuat anggota lain":
+    "Created by another member",
+  "Tidak bisa disalin lagi; buat link baru bila perlu.":
+    "This link can't be copied again; create a new one if needed.",
+  "Link tidak bisa disalin. Coba lagi.":
+    "The link couldn't be copied. Try again.",
+  "Link ini tidak bisa disalin lagi.":
+    "This link can't be copied again.",
+  "Tekan Bagikan sekali lagi.":
+    "Press Share once more.",
+  "Cabut link ini? Penerima tidak bisa membukanya lagi.":
+    "Revoke this link? Recipients won't be able to open it anymore.",
+  "Penerima bisa membaca summary dan peta pikiran tanpa login, sampai masa berlakunya habis. Transkrip dan audio tidak ikut.":
+    "Recipients can read the summary and mind map without signing in until the link expires. The transcript and audio are not included.",
+  "Belum ada link aktif untuk rekaman ini.":
+    "No active links for this recording yet.",
+  "Link berbagi belum bisa dibuat karena kunci server belum diatur.":
+    "Share links can't be created yet because the server key hasn't been set.",
+  "Kelola Link":
+    "Manage links",
+  "{n} link aktif":
+    "{n} active {n:link|links}",
+  "← Kembali ke rekaman":
+    "← Back to the recording",
+  "Bagikan":
+    "Share",
+  "Tutup":
+    "Close",
   "dibuka {n} kali":
     "opened {n} {n:time|times}",
   "Yang disampaikan":

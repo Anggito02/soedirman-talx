@@ -37,6 +37,8 @@ export default defineConfig({
       DEEPGRAM_API_KEY: bindings.secret(),
       // Suara rekap (docs/PLAN.md bagian 20).
       GEMINI_API_KEY: bindings.secret(),
+      // Kunci enkripsi token link berbagi, 32 bita base64 (docs/PLAN.md bagian 31).
+      SHARE_TOKEN_KEY: bindings.secret(),
       PIPELINE: bindings.workflow({
         name: "soedirman-talx-pipeline",
         worker: "soedirman-talx",

@@ -853,6 +853,11 @@ export const shareLinks = pgTable(
       .references(() => profiles.id, { onDelete: "cascade" }),
     /** SHA-256 (heks) dari token di URL; tokennya sendiri tidak pernah disimpan. */
     tokenHash: text("token_hash").notNull(),
+    /**
+     * Token terenkripsi AES-GCM dengan kunci Worker `SHARE_TOKEN_KEY`, supaya link bisa disalin lagi (bagian 31).
+     * Kosong untuk link buatan kode lama, yang tidak bisa disalin lagi.
+     */
+    tokenCiphertext: text("token_ciphertext"),
     snapshot: jsonb("snapshot").notNull(),
     anonymized: boolean("anonymized").notNull().default(false),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
@@ -865,6 +870,10 @@ export const shareLinks = pgTable(
     index("share_links_recording_idx").on(t.recordingId),
     index("share_links_expires_idx").on(t.expiresAt),
     check("share_links_token_hash_valid", sql`token_hash ~ '^[0-9a-f]{64}$'`),
+    check(
+      "share_links_token_ciphertext_valid",
+      sql`token_ciphertext is null or token_ciphertext ~ '^v1\\.[A-Za-z0-9_-]{16}\\.[A-Za-z0-9_-]{22,}$'`,
+    ),
     // Paling lama 30 hari (bagian 27), dengan kelonggaran satu menit untuk selisih jam server.
     check("share_links_expiry_valid", sql`expires_at > created_at and expires_at <= created_at + interval '30 days 1 minute'`),
     check("share_links_snapshot_size", sql`pg_column_size(snapshot) <= 262144`),

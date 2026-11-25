@@ -5,7 +5,18 @@ import { ensureAccount } from "@/lib/account/bootstrap";
 import { hashInviteToken, newInviteToken } from "@/lib/brains/invites";
 import { callAsAnonymous, withUser } from "@/lib/db/client";
 import { brainInvites, brainRecordings, brains, recordings, shareLinks, summaries, transcriptSegments } from "@/lib/db/schema";
-import { createShareLink, listShareLinks, openShareLink, purgeShareLinks, revokeShareLink, ShareError } from "@/lib/share/store";
+import {
+  countShareLinks,
+  createShareLink,
+  getShareContext,
+  getShareLinkToken,
+  listShareLinks,
+  openShareLink,
+  purgeShareLinks,
+  revokeShareLink,
+  ShareError,
+} from "@/lib/share/store";
+import { importShareTokenKey, newShareTokenKey } from "@/lib/share/token-crypto";
 
 /**
  * Link berbagi publik (docs/PLAN.md bagian 27, aturan 9 bagian 6) terhadap Neon sungguhan. Ayu pemilik rekaman dan
@@ -36,8 +47,11 @@ describe.skipIf(!url)("link berbagi", { timeout: 120_000 }, () => {
   let collective = "";
   let rec = "";
   let other = "";
+  // Kunci uji sendiri; kunci aplikasi di `.env.local` tidak dipakai.
+  let key: CryptoKey | null = null;
 
   beforeAll(async () => {
+    key = await importShareTokenKey(newShareTokenKey());
     const [a] = await Promise.all([ensureAccount(url, ayu), ensureAccount(url, bima), ensureAccount(url, citra), ensureAccount(url, dodi)]);
     const editorToken = newInviteToken();
     const viewerToken = newInviteToken();
@@ -83,7 +97,7 @@ describe.skipIf(!url)("link berbagi", { timeout: 120_000 }, () => {
   });
 
   it("pemilik membagikan summary dasar; penerima membuka salinannya tanpa login", async () => {
-    const link = await createShareLink(url, ayu.id, { recordingId: rec, brainId: null, duration: "1h", anonymize: false });
+    const link = await createShareLink(url, ayu.id, { recordingId: rec, brainId: null, duration: "1h", anonymize: false }, key);
     const opened = await openShareLink(url, link.token);
     expect(opened?.snapshot.layers.inti).toBe("versi dasar");
     expect(opened?.snapshot.brainName).toBeNull();
@@ -99,7 +113,7 @@ describe.skipIf(!url)("link berbagi", { timeout: 120_000 }, () => {
   });
 
   it("samarkan nama: nama pembicara diganti label di judul dan teks", async () => {
-    const link = await createShareLink(url, ayu.id, { recordingId: rec, brainId: null, duration: "1h", anonymize: true });
+    const link = await createShareLink(url, ayu.id, { recordingId: rec, brainId: null, duration: "1h", anonymize: true }, key);
     const opened = await openShareLink(url, link.token);
     const text = JSON.stringify(opened?.snapshot);
     expect(text).not.toContain("Ayu Lestari");
@@ -108,16 +122,16 @@ describe.skipIf(!url)("link berbagi", { timeout: 120_000 }, () => {
   });
 
   it("hanya pemilik rekaman untuk summary dasar; versi brain oleh editor Collective Brain", async () => {
-    expect(await statusOf(createShareLink(url, bima.id, { recordingId: rec, brainId: null, duration: "1h", anonymize: false }))).toBe(403);
-    expect(await statusOf(createShareLink(url, dodi.id, { recordingId: rec, brainId: null, duration: "1h", anonymize: false }))).toBe(404);
+    expect(await statusOf(createShareLink(url, bima.id, { recordingId: rec, brainId: null, duration: "1h", anonymize: false }, key))).toBe(403);
+    expect(await statusOf(createShareLink(url, dodi.id, { recordingId: rec, brainId: null, duration: "1h", anonymize: false }, key))).toBe(404);
     // Viewer tidak boleh membagikan, editor boleh.
-    expect(await statusOf(createShareLink(url, citra.id, { recordingId: rec, brainId: collective, duration: "1h", anonymize: false }))).toBe(403);
-    const link = await createShareLink(url, bima.id, { recordingId: rec, brainId: collective, duration: "1h", anonymize: false });
+    expect(await statusOf(createShareLink(url, citra.id, { recordingId: rec, brainId: collective, duration: "1h", anonymize: false }, key))).toBe(403);
+    const link = await createShareLink(url, bima.id, { recordingId: rec, brainId: collective, duration: "1h", anonymize: false }, key);
     const opened = await openShareLink(url, link.token);
     expect(opened?.snapshot.layers.inti).toBe("versi tim");
     expect(opened?.snapshot.brainName).toBe("Tim Desa");
     // Rekaman yang belum selesai diproses tidak bisa dibagikan.
-    expect(await statusOf(createShareLink(url, ayu.id, { recordingId: other, brainId: null, duration: "1h", anonymize: false }))).toBe(409);
+    expect(await statusOf(createShareLink(url, ayu.id, { recordingId: other, brainId: null, duration: "1h", anonymize: false }, key))).toBe(409);
   });
 
   it("menulis langsung tetap dijaga Row Level Security", async () => {
@@ -170,7 +184,7 @@ describe.skipIf(!url)("link berbagi", { timeout: 120_000 }, () => {
   });
 
   it("siapa melihat dan mencabut: pembuat, pemilik rekaman, pemilik brain", async () => {
-    const link = await createShareLink(url, bima.id, { recordingId: rec, brainId: collective, duration: "24h", anonymize: false });
+    const link = await createShareLink(url, bima.id, { recordingId: rec, brainId: collective, duration: "24h", anonymize: false }, key);
     const ids = async (userId: string) => (await listShareLinks(url, userId, rec)).map((l) => l.id);
     expect(await ids(ayu.id)).toContain(link.id);
     expect(await ids(bima.id)).toContain(link.id);
@@ -184,8 +198,47 @@ describe.skipIf(!url)("link berbagi", { timeout: 120_000 }, () => {
     expect(await revokeShareLink(url, ayu.id, link.id)).toBe(false);
   });
 
+  it("menyalin lagi: hanya yang melihat link, selama link berlaku, dengan kunci yang sama", async () => {
+    const link = await createShareLink(url, bima.id, { recordingId: rec, brainId: collective, duration: "1h", anonymize: false }, key);
+    // Pembuat dan pemilik rekaman (yang juga pemilik brain) mendapat token yang sama dengan saat dibuat.
+    expect((await getShareLinkToken(url, bima.id, link.id, key))?.token).toBe(link.token);
+    expect((await getShareLinkToken(url, ayu.id, link.id, key))?.token).toBe(link.token);
+    // Viewer dan orang luar tidak.
+    expect(await getShareLinkToken(url, citra.id, link.id, key)).toBeNull();
+    expect(await getShareLinkToken(url, dodi.id, link.id, key)).toBeNull();
+    // Kunci lain atau tanpa kunci tidak membuka tokennya.
+    expect(await getShareLinkToken(url, bima.id, link.id, await importShareTokenKey(newShareTokenKey()))).toBeNull();
+    expect(await getShareLinkToken(url, bima.id, link.id, null)).toBeNull();
+    // Daftar menandai link yang bisa disalin dan nama pembuat lain, tanpa token.
+    const [item] = (await listShareLinks(url, ayu.id, rec)).filter((l) => l.id === link.id);
+    expect(item).toMatchObject({ copyable: true, mine: false, creatorName: "Bima" });
+    expect(JSON.stringify(item)).not.toContain(link.token);
+    expect(await countShareLinks(url, citra.id, rec)).toBe(0);
+    expect(await countShareLinks(url, bima.id, rec)).toBeGreaterThanOrEqual(1);
+    // Isi terenkripsi tidak bisa dipindah ke link lain: dekripsi memakai id link sebagai data tambahan.
+    const second = await createShareLink(url, bima.id, { recordingId: rec, brainId: collective, duration: "1h", anonymize: false }, key);
+    await neon(url)`update share_links set token_ciphertext = (select token_ciphertext from share_links where id = ${link.id}) where id = ${second.id}`;
+    expect(await getShareLinkToken(url, bima.id, second.id, key)).toBeNull();
+    // Setelah dicabut, token tidak bisa diambil lagi.
+    await revokeShareLink(url, bima.id, link.id);
+    await revokeShareLink(url, bima.id, second.id);
+    expect(await getShareLinkToken(url, bima.id, link.id, key)).toBeNull();
+  });
+
+  it("halaman Kelola Link: data rekaman hanya bagi yang bisa melihat rekaman", async () => {
+    expect(await getShareContext(url, ayu.id, rec)).toEqual({ title: "Rapat Ayu Lestari", done: true, mine: true, hasSummary: true });
+    // Editor Collective Brain melihat rekamannya, tapi bukan pemilik.
+    expect(await getShareContext(url, bima.id, rec)).toMatchObject({ mine: false, done: true });
+    expect(await getShareContext(url, dodi.id, rec)).toBeNull();
+    expect(await getShareContext(url, ayu.id, other)).toMatchObject({ done: false, hasSummary: false });
+  });
+
+  it("tanpa kunci server, link tidak dibuat", async () => {
+    expect(await statusOf(createShareLink(url, ayu.id, { recordingId: rec, brainId: null, duration: "1h", anonymize: false }, null))).toBe(503);
+  });
+
   it("link yang dicabut atau kedaluwarsa tidak terbuka, lalu dibersihkan", async () => {
-    const link = await createShareLink(url, ayu.id, { recordingId: rec, brainId: null, duration: "1h", anonymize: false });
+    const link = await createShareLink(url, ayu.id, { recordingId: rec, brainId: null, duration: "1h", anonymize: false }, key);
     await revokeShareLink(url, ayu.id, link.id);
     expect(await openShareLink(url, link.token)).toBeNull();
 
@@ -211,8 +264,8 @@ describe.skipIf(!url)("link berbagi", { timeout: 120_000 }, () => {
   });
 
   it("mengeluarkan rekaman dari Collective Brain mematikan link versi brain itu", async () => {
-    const link = await createShareLink(url, bima.id, { recordingId: rec, brainId: collective, duration: "1h", anonymize: false });
-    const base = await createShareLink(url, ayu.id, { recordingId: rec, brainId: null, duration: "1h", anonymize: false });
+    const link = await createShareLink(url, bima.id, { recordingId: rec, brainId: collective, duration: "1h", anonymize: false }, key);
+    const base = await createShareLink(url, ayu.id, { recordingId: rec, brainId: null, duration: "1h", anonymize: false }, key);
     await withUser(url, ayu.id, (tx) => tx.execute(sql`select remove_recording_from_brain(${rec}, ${collective})`));
     expect(await openShareLink(url, link.token)).toBeNull();
     // Link summary dasar tidak terpengaruh, dan ikut mati saat rekamannya dihapus.

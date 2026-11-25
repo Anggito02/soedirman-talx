@@ -14,12 +14,22 @@ import { buildMindMap } from "@/lib/recordings/mindmap";
  * Cap waktu hanya tampil bila `timeOf` mengenali sumbernya; di halaman publik selalu `null`, jadi tanpa pemutar.
  */
 
-export function Section({ title, children, id }: { title: string; children: ReactNode; id: string }) {
+export function Section({ title, children, id, action }: { title: string; children: ReactNode; id: string; action?: ReactNode }) {
+  const heading = (
+    <h2 id={id} className="text-xl font-bold text-nila-pekat">
+      {title}
+    </h2>
+  );
   return (
     <section aria-labelledby={id} className="flex flex-col gap-4">
-      <h2 id={id} className="text-xl font-bold text-nila-pekat">
-        {title}
-      </h2>
+      {action ? (
+        <div className="-my-2 flex items-center justify-between gap-3">
+          {heading}
+          {action}
+        </div>
+      ) : (
+        heading
+      )}
       {children}
     </section>
   );
@@ -34,9 +44,11 @@ interface SummaryProps {
   speakerOf: (sumber: number[]) => string | null;
   /** Tombol menyusun bagian khusus, untuk pemilik rekaman lama yang belum punya (docs/PLAN.md bagian 23). */
   addKhusus?: ReactNode;
+  /** Ikon share di judul summary (Inti) dan peta pengetahuan (docs/PLAN.md bagian 28); tidak ada di halaman publik. */
+  share?: { inti: ReactNode; peta: ReactNode };
 }
 
-export async function Summary({ layers, title, timeOf, speakerOf, addKhusus }: SummaryProps) {
+export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, share }: SummaryProps) {
   const t = await getT();
   const khusus = layers.khusus;
   // Rapat dengan tabel tugas: daftar "Tugas" di tindak lanjut digantikan tabel.
@@ -51,8 +63,11 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus }: S
   return (
     <div className="flex flex-col gap-12">
       <section aria-labelledby="inti" className="rounded-2xl bg-nila-latar px-6 py-6 text-white sm:px-8 sm:py-7">
-        <h2 id="inti" className="text-sm font-bold text-kunyit">
-          {t("Inti")}</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="inti" className="text-sm font-bold text-kunyit">
+            {t("Inti")}</h2>
+          {share && <div className="-my-2 -mr-2">{share.inti}</div>}
+        </div>
         <p className="mt-2 max-w-3xl text-lg leading-relaxed sm:text-xl">{layers.inti}</p>
       </section>
 
@@ -131,7 +146,7 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus }: S
       )}
 
       {(layers.peta.konsep.length > 0 || mindMap.branches.length > 0) && (
-        <Section title={t("Peta pengetahuan")} id="peta">
+        <Section title={t("Peta pengetahuan")} id="peta" action={share?.peta}>
           {layers.peta.konsep.length > 0 && mindMap.branches.length > 0 ? (
             <KnowledgeViews conceptMap={<ConceptMap peta={layers.peta} />} mindMap={<MindMapTree map={mindMap} />} />
           ) : layers.peta.konsep.length > 0 ? (
