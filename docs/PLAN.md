@@ -1406,7 +1406,7 @@ berbagi untuk satu rekaman. Modal Bagikan (bagian 28) menjadi ringkas, hanya unt
 | Hal | Keputusan |
 |---|---|
 | Halaman | Satu halaman per rekaman, terikat pada rekaman yang sedang dibuka. Link yang dibuat di halaman ini selalu untuk rekaman itu. |
-| Pintu masuk | Tombol di header halaman rekaman, di sebelah tombol Bagikan. Modal Bagikan tidak punya tombol ke halaman ini. |
+| Pintu masuk | Tombol "Kelola Link" di header halaman rekaman, di sebelah tombol Bagikan. Modal Bagikan tidak punya tombol ke halaman ini. |
 | Buat link | Tombol "Buat link" di halaman membuka modal Bagikan yang sama. Setelah link dibuat, daftar langsung diperbarui. |
 | Isi daftar | Hanya link aktif. Link yang dicabut atau kedaluwarsa hilang dari daftar. |
 | Salin lagi | Setiap link di daftar bisa disalin lagi (dan dibagikan di HP), seperti di Google Drive. Yang bisa menyalin adalah semua orang yang melihat link itu di daftar: pembuat link, pemilik rekaman, dan pemilik brain untuk link versi brain. Mereka sudah bisa membuat link yang setara, jadi aksesnya tidak bertambah. |
@@ -1416,7 +1416,8 @@ berbagi untuk satu rekaman. Modal Bagikan (bagian 28) menjadi ringkas, hanya unt
 ### Rancangan teknis
 
 - **Alamat**: `/rekaman/[id]/link`. Halaman publik untuk penerima tetap `/bagikan/[token]`.
-- **Tombol header**: ikon daftar dan tulisan "Link berbagi", dengan jumlah link aktif bila ada. Tampil dengan syarat
+- **Tombol header**: ikon daftar dan tulisan "Kelola Link" (bahasa Inggris "Manage links"), dengan jumlah link aktif
+  bila ada. Tampil dengan syarat
   yang sama seperti tombol Bagikan.
 - **Isi halaman**:
   - judul rekaman dan tautan kembali ke halaman rekaman;
