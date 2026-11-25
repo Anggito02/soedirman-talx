@@ -35,12 +35,15 @@ async function fetchLinks(recordingId: string): Promise<ShareLinkItem[] | null> 
   return list.success ? list.data : null;
 }
 
+/** Galat mengambil alamat link dari server; pesannya bahasa Indonesia dan diterjemahkan saat ditampilkan. */
+class LinkUrlError extends Error {}
+
 /** Alamat publik sebuah link yang sudah ada; tokennya diambil dari server hanya saat diminta (bagian 31). */
 async function fetchUrl(id: string): Promise<string> {
   const response = await fetch(`/api/shares/${id}`, { cache: "no-store" }).catch(() => null);
-  if (!response?.ok) throw new Error((await errorOf(response)) ?? "Link tidak bisa disalin. Coba lagi.");
+  if (!response?.ok) throw new LinkUrlError((await errorOf(response)) ?? "Link tidak bisa disalin. Coba lagi.");
   const parsed = shareTokenSchema.safeParse(await bodyOf(response));
-  if (!parsed.success) throw new Error("Link tidak bisa disalin. Coba lagi.");
+  if (!parsed.success) throw new LinkUrlError("Link tidak bisa disalin. Coba lagi.");
   return shareUrl(window.location.origin, parsed.data.token);
 }
 
@@ -68,6 +71,8 @@ export function ShareLinksManager({
   const [error, setError] = useState<string | null>(null);
   // Alamat yang sudah diambil, supaya "Bagikan" berikutnya langsung membuka lembar bagikan di HP.
   const [urls, setUrls] = useState<Record<string, string>>({});
+  // Link yang ditampilkan di kotak karena browser tidak mengizinkan salin otomatis.
+  const [revealed, setRevealed] = useState<string | null>(null);
 
   const load = useCallback(() => {
     void fetchLinks(recordingId).then((list) => list && setLinks(list));
@@ -84,18 +89,30 @@ export function ShareLinksManager({
   async function copy(id: string) {
     setError(null);
     setCopied(null);
+    setRevealed(null);
     setBusy(id);
+    const pending = urlOf(id);
+    // Galatnya ditangani di bawah; ini hanya mencegah peringatan janji yang tidak ditangkap.
+    pending.catch(() => undefined);
     try {
       if (typeof ClipboardItem !== "undefined" && typeof navigator.clipboard?.write === "function") {
         // Safari hanya mengizinkan salin bila isinya diberikan sebagai janji di dalam klik yang sama.
-        const blob = urlOf(id).then((url) => new Blob([url], { type: "text/plain" }));
+        const blob = pending.then((url) => new Blob([url], { type: "text/plain" }));
         await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
       } else {
-        await navigator.clipboard.writeText(await urlOf(id));
+        await navigator.clipboard.writeText(await pending);
       }
       setCopied(id);
-    } catch (cause) {
-      setError(t(cause instanceof Error && cause.message ? cause.message : "Link tidak bisa disalin. Coba lagi."));
+    } catch {
+      // Server menolak, atau browser tidak mengizinkan clipboard. Untuk yang kedua, link ditampilkan untuk disalin manual.
+      const url = await pending.catch((cause: unknown) => {
+        setError(t(cause instanceof LinkUrlError ? cause.message : "Link tidak bisa disalin. Coba lagi."));
+        return null;
+      });
+      if (url) {
+        setRevealed(id);
+        setError(t("Link tidak bisa disalin otomatis. Salin dari kotak di daftar."));
+      }
     } finally {
       setBusy(null);
     }
@@ -118,7 +135,7 @@ export function ShareLinksManager({
       // Browser menolak karena menunggu server terlalu lama; alamatnya sudah tersimpan untuk tekanan berikutnya.
       if (cause instanceof DOMException && cause.name === "NotAllowedError") setError(t("Tekan Bagikan sekali lagi."));
       else if (!(cause instanceof DOMException && cause.name === "AbortError")) {
-        setError(t(cause instanceof Error && cause.message ? cause.message : "Link tidak bisa disalin. Coba lagi."));
+        setError(t(cause instanceof LinkUrlError ? cause.message : "Link tidak bisa disalin. Coba lagi."));
       }
     }
   }
@@ -182,6 +199,16 @@ export function ShareLinksManager({
                   )}
                   {!link.copyable && (
                     <p className="mt-1 text-muted-foreground">{t("Tidak bisa disalin lagi; buat link baru bila perlu.")}</p>
+                  )}
+                  {revealed === link.id && urls[link.id] && (
+                    <input
+                      readOnly
+                      autoFocus
+                      value={urls[link.id]}
+                      aria-label={t("Link berbagi")}
+                      onFocus={(e) => e.currentTarget.select()}
+                      className="mt-3 h-11 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm"
+                    />
                   )}
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">

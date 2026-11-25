@@ -937,6 +937,8 @@ export const EN: Record<string, string> = {
     "Created by another member",
   "Tidak bisa disalin lagi; buat link baru bila perlu.":
     "This link can't be copied again; create a new one if needed.",
+  "Link tidak bisa disalin otomatis. Salin dari kotak di daftar.":
+    "The link couldn't be copied automatically. Copy it from the box in the list.",
   "Link tidak bisa disalin. Coba lagi.":
     "The link couldn't be copied. Try again.",
   "Link ini tidak bisa disalin lagi.":

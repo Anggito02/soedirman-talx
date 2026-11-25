@@ -28,9 +28,9 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
 **Belum selesai, urut prioritas:**
 1. **Bagian 28 dan 31** (modal Bagikan dan halaman Kelola Link) sudah dikerjakan di `fase-1`, belum di produksi.
    Sisa pekerjaannya:
-   - pemilik mengisi `SHARE_TOKEN_KEY` di `.env.local` dan Cloudflare;
-   - uji di browser saat login;
+   - pemilik mengisi `SHARE_TOKEN_KEY` di Cloudflare (di `.env.local` sudah, dan uji di browser sudah lulus);
    - `release-gate`, lalu merge;
+   - salin otomatis dan lembar bagikan dicoba di HP;
    - migrasi pencabutan link lama dijalankan setelah deploy (lihat status bagian 31).
 2. **Fitur baru yang sudah disepakati, belum dikerjakan:**
    - bagian 29: summary dibuat lewat tombol, dengan pengaturan "Buat summary otomatis";
@@ -1468,7 +1468,21 @@ berbagi untuk satu rekaman. Modal Bagikan (bagian 28) menjadi ringkas, hanya unt
 - **Tes:**
   - lulus: `npm run check`, `npm run test:db` (103 tes, termasuk salin ulang, isi terenkripsi yang dipindah, dan
     tanpa kunci), dan Playwright akses tamu untuk halaman dan API baru;
-  - belum: uji di browser saat login, karena `SHARE_TOKEN_KEY` belum ada di `.env.local` dan browser belum login.
+  - diuji di browser saat login, 25 November 2026, pada satu rekaman milik pemilik, dengan dua link uji 1 jam yang
+    dicabut lagi:
+    - tombol Share dan Manage links di header, dengan jumlah link aktif;
+    - ikon share di Inti dan peta;
+    - modal tertutup dengan Esc dan klik latar, dan fokus kembali ke tombol;
+    - membuat link dari halaman rekaman dan dari Kelola Link, dan daftar ikut diperbarui;
+    - link yang disalin ulang membuka halaman publik, dan jumlah dibuka bertambah;
+    - mencabut dengan konfirmasi;
+    - tampilan HP 375 px.
+  - Dua perbaikan dari uji itu:
+    - halaman di belakang modal tidak lagi ikut tergulir (`globals.css`);
+    - bila browser menolak clipboard, link ditampilkan di kotak pada baris itu untuk disalin manual, bukan pesan galat
+      mentah dari browser.
+  - Belum diuji: salin otomatis ke clipboard (panel browser bawaan menolak izin clipboard) dan lembar bagikan HP. Perlu
+    dicoba di HP sungguhan.
 - **Sebelum merge ke `main`:**
   1. pemilik mengisi `SHARE_TOKEN_KEY` di Cloudflare (`npx wrangler secret put SHARE_TOKEN_KEY`) dengan nilai yang sama
      dengan `.env.local`. Tanpa kunci, membuat link gagal dengan pesan "kunci server belum diatur";

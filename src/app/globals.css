@@ -233,6 +233,10 @@
 }
 
 @layer base {
+  /* Selama modal terbuka (mis. Bagikan), halaman di belakangnya tidak ikut tergulir. */
+  html:has(dialog[open]:modal) {
+    overflow: hidden;
+  }
   body {
     font-feature-settings: "ss01", "cv11";
     text-rendering: optimizeLegibility;
