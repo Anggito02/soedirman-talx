@@ -10,11 +10,11 @@ berubah di tengah jalan, ubah dokumen ini dulu, baru kodenya.
 
 ---
 
-## 0. Status terkini (24 November 2026)
+## 0. Status terkini (25 November 2026)
 
 Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menutup pekerjaan.
 
-**Sudah di produksi** (`main` = `fase-1` = commit `4f1705c`):
+**Sudah di produksi** (`main` = `fase-1` = commit `84fa838`):
 - Fase 0–4 selesai.
 - Fase 5 bagian 1–3: aplikasi bisa dipasang di HP, tampilan layar kecil, dan perekam tahan gangguan.
 - Bagian 26:
@@ -23,11 +23,15 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
   - jeda saat merekam;
   - pilih brain di Rekam dan Upload.
 - Bagian 27: link berbagi publik berbatas waktu.
+- Perbaikan 6 temuan MEDIUM release-gate (release-gate 24 November 2026: GO dengan catatan, `docs/RELEASE_REPORT.md`).
 
 **Belum selesai, urut prioritas:**
-1. **6 temuan MEDIUM release-gate** di `docs/RELEASE_REPORT.md`: sudah diperbaiki di `fase-1`, tapi belum di
-   produksi. Migrasi `0025` (aturan baris link berbagi) sudah berlaku di database. Langkah berikutnya:
-   `release-gate`, lalu merge ke `main` atas izin pemilik.
+1. **Fitur baru yang sudah disepakati, belum dikerjakan:**
+   - bagian 28: tombol Bagikan dengan modal;
+   - bagian 29: summary dibuat lewat tombol, dengan pengaturan "Buat summary otomatis";
+   - bagian 30: rekaman bisa lepas dari Main Brain.
+
+   Urutan yang disarankan: 28, lalu 29, lalu 30. Bagian 30 memakai tombol susun ulang dari bagian 29.
 2. **Cek setelah deploy:** Cron Trigger `17 3 * * *` terdaftar di dasbor Cloudflare (Worker `soedirman-talx`).
 3. **Rekaman 53 menit:** "Pengarahan Komandan Martin" berstatus gagal karena jatah AI harian habis. Pemilik akan
    menekan "Proses ulang" setelah jatahnya pulih. Pemrosesan akan langsung lanjut ke tahap summary.
@@ -287,7 +291,8 @@ Dijalankan sebagai alur bertahap di Cloudflare Workflows. Tiap tahap menyimpan h
 | 9 | Saran koneksi | Konsep dan embedding rekaman baru | `link_suggestions` | Lihat bagian 11. |
 
 Status rekaman yang dilihat pengguna: mengunggah → mentranskripsi → menyusun summary → selesai, atau gagal
-dengan tombol "coba lagi" yang melanjutkan dari tahap yang gagal.
+dengan tombol "coba lagi" yang melanjutkan dari tahap yang gagal. Sejak bagian 29, alur berhenti di "transkrip siap"
+sampai pengguna menekan "Buat summary", kecuali "Buat summary otomatis" dinyalakan.
 
 Menambahkan rekaman yang sudah diproses ke brain lain hanya menjalankan tahap 5 sampai 9.
 
@@ -1181,7 +1186,8 @@ Disepakati dengan pemilik proyek lewat tanya jawab, 24 November 2026.
 ### Pilih brain saat merekam dan upload
 
 - Di halaman **Rekam** dan **Upload** ada kotak centang brain: Private Brain milik sendiri dan Collective Brain tempat
-  pengguna menjadi editor atau pemilik. Boleh tidak memilih sama sekali, satu, atau beberapa. Main Brain selalu ikut.
+  pengguna menjadi editor atau pemilik. Boleh tidak memilih sama sekali, satu, atau beberapa. Main Brain selalu ikut
+  (diubah oleh bagian 30: Main Brain kini bisa dilepas).
 - Rekaman dimasukkan ke brain terpilih begitu dibuat, sama seperti mencentangnya di halaman rekaman. Versi
   Collective Brain disusun otomatis seperti biasa setelah pemrosesan selesai.
 
@@ -1248,7 +1254,8 @@ waktu supaya data tidak menumpuk.
   - Cron Trigger Worker harian (tersedia di paket gratis) menghapus link yang kedaluwarsa atau dicabut lebih dari 1 hari;
   - `remove_recording_from_brain` ikut menghapus link versi brain itu.
 - **Tampilan**:
-  - di halaman rekaman, tombol "Bagikan" membuka panel berisi pilihan versi, masa berlaku, dan samarkan nama;
+  - di halaman rekaman, tombol "Bagikan" membuka panel berisi pilihan versi, masa berlaku, dan samarkan nama
+    (diubah oleh bagian 28: panel menjadi modal);
   - panel itu juga menampilkan daftar link aktif dengan sisa waktu, jumlah dilihat, dan tombol cabut;
   - halaman publik berisi judul, tanggal, jenis sesi, summary, dan mind map (hanya baca), serta keterangan "Berlaku
     sampai …". Bahasa antarmukanya mengikuti browser penerima; isi summary tetap bahasa aslinya.
@@ -1275,3 +1282,111 @@ waktu supaya data tidak menumpuk.
     perlu dicek di dasbor Cloudflare setelah deploy.
   - Link buatan editor tetap berlaku bila editor itu dikeluarkan dari Collective Brain, sampai kedaluwarsa atau
     dicabut pemilik rekaman atau pemilik brain.
+
+## 28. Tombol Bagikan dengan modal
+
+Disepakati dengan pemilik proyek lewat tanya jawab, 25 November 2026. Mengganti blok "Bagikan summary" di halaman
+rekaman (bagian 27, Tampilan). Isi link, hak akses, dan API tidak berubah.
+
+### Keputusan
+
+| Hal | Keputusan |
+|---|---|
+| Tombol utama | Tombol ikon dan tulisan "Bagikan" (bahasa Inggris "Share", mengikuti bahasa antarmuka) di header halaman rekaman, di sebelah lencana status. |
+| Jalan pintas | Ikon share di judul bagian summary dan di judul peta konsep/mind map. |
+| Yang dibuka | Ketiga tombol membuka modal yang sama. Isi link tetap summary dan mind map sekaligus. |
+| Isi modal | Semuanya dalam satu modal, mirip berbagi di Google Drive. Bagian atas berisi pilihan versi, masa berlaku, samarkan nama, dan tombol "Buat link". Link baru tampil dengan tombol salin dan bagikan. Bagian bawah berisi daftar link aktif dengan sisa waktu, jumlah dibuka, dan tombol cabut. |
+| Kapan tampil | Sama seperti blok lama: rekaman berstatus selesai, dan pengguna punya minimal satu versi yang boleh dibagikan. |
+
+### Rancangan teknis
+
+- Isi `SharePanel` dipindah ke modal. Modal memakai elemen `<dialog>` bawaan browser (`showModal()`), tanpa paket baru:
+  - fokus terkunci di dalam modal;
+  - tombol Esc dan tombol tutup menutup modal;
+  - fokus kembali ke tombol pembuka.
+- Di HP, modal tampil selebar layar dari bawah (gaya bottom sheet) dan isinya bisa digulir.
+- Satu komponen klien memegang keadaan modal. Tombol header dan kedua ikon jalan pintas memanggil pembuka yang sama,
+  jadi modal tidak dirender tiga kali.
+- Daftar link aktif dimuat saat modal pertama kali dibuka, tidak saat halaman dimuat.
+- Link yang baru dibuat tetap hanya tampil sekali. Setelah modal ditutup, link itu hanya muncul di daftar link aktif,
+  tanpa token.
+
+## 29. Summary dibuat lewat tombol
+
+Disepakati dengan pemilik proyek lewat tanya jawab, 25 November 2026. Tujuannya menghemat jatah AI, dan memberi
+kesempatan mengoreksi transkrip, nama pembicara, jenis sesi, dan brain sebelum summary disusun.
+
+### Keputusan
+
+| Hal | Keputusan |
+|---|---|
+| Titik henti | Transkripsi dan pemisahan pembicara berjalan otomatis. Ekstraksi, summary, bagian khusus, ringkasan pembicara, versi Collective Brain, dan saran koneksi berjalan setelah tombol "Buat summary" diklik. |
+| Pengaturan | Pilihan "Buat summary otomatis" di halaman Pengaturan, bawaannya mati. Kalau dinyalakan, alurnya seperti sekarang. Berlaku untuk rekaman baru, baik rekam langsung maupun upload. |
+| Versi Collective Brain | Ikut disusun otomatis setelah summary dasar selesai, seperti sekarang. Anggota brain melihat versinya setelah pemilik mengklik. |
+| Letak tombol | Di halaman rekaman, di tempat summary nanti tampil, dengan keterangan bahwa transkrip bisa dikoreksi dulu. Juga tombol kecil di kartu rekaman di Beranda dan halaman brain. |
+| Status | Status baru "Transkrip siap". Rekaman dengan status ini tidak dianggap macet. |
+| Rekaman lama | Tidak berubah. Rekaman yang sudah punya summary tetap selesai. |
+
+### Rancangan teknis
+
+- **Data**: perubahan bersifat menambah, jadi aman untuk kode yang sedang berjalan.
+  - Status `recording_status` mendapat nilai baru `transcribed`. Nilai ini baru ditulis kode baru, jadi kode lama di
+    produksi tidak pernah membacanya sebelum deploy.
+  - Kolom baru `profiles.auto_summary boolean not null default false`. Profil dibaca dan diubah pemiliknya sendiri
+    lewat aturan baris yang sudah ada, dan tesnya ditambah di `tests/db/`.
+  - Kolom baru `recordings.summary_requested_at timestamptz`:
+    - diisi saat rekaman dibuat bila `auto_summary` menyala;
+    - diisi juga saat tombol diklik;
+    - dibaca alur pemrosesan untuk menentukan apakah lanjut ke ekstraksi.
+- **Alur pemrosesan** (`src/lib/pipeline/workflow.ts`):
+  - setelah langkah `transkrip-selesai`, bila `summary_requested_at` kosong, status menjadi `transcribed` dan rantai
+    berhenti tanpa memanggil AI lagi;
+  - tombol memanggil `POST /api/recordings/[id]/summary`, yang mengisi `summary_requested_at`, mengubah status menjadi
+    `queued`, lalu memulai rantai baru;
+  - rantai baru melewati transkripsi karena transkrip sudah tersimpan (bagian 26 poin 4), jadi Deepgram tidak dibayar
+    dua kali;
+  - API hanya bisa dipanggil pemilik rekaman. Klik ganda tidak memulai dua rantai, karena hanya status `transcribed`
+    (atau gagal di tahap summary) yang diterima.
+- **Proses ulang**: rekaman yang macet atau gagal sebelum transkrip selesai tetap berhenti di `transcribed` bila
+  summary belum diminta.
+- **Tampilan**:
+  - status-panel menampilkan "Transkrip siap" dan tombol "Buat summary";
+  - panel pembicara, rekap suara, saran koneksi, dan tombol Bagikan baru tampil setelah summary ada, seperti sekarang;
+  - halaman Pengaturan mendapat bagian "Summary" berisi sakelar "Buat summary otomatis".
+
+## 30. Rekaman lepas dari Main Brain
+
+Disepakati dengan pemilik proyek lewat tanya jawab, 25 November 2026. Sebelumnya rekaman selalu masuk Main Brain
+(bagian 26, "Pilih brain saat merekam dan upload").
+
+### Keputusan
+
+| Hal | Keputusan |
+|---|---|
+| Cara memilih | Main Brain menjadi kotak centang biasa (bawaannya tercentang) di Rekam, Upload, dan bagian Brain di halaman rekaman. Bisa dilepas atau dimasukkan lagi kapan saja. Rekaman boleh tidak masuk brain mana pun. |
+| Summary dasar | Bila rekaman tidak masuk Main Brain, summary disusun netral: tanpa konteks Main Brain, tanpa profil pengetahuan, dan tanpa preferensi summary (tingkat detail, fokus). Caranya sama dengan versi Collective Brain. |
+| Kamus istilah | Kamus Main Brain tetap dipakai untuk transkripsi dan koreksi, karena hanya membantu ejaan. Koreksi transkrip tetap menambah kamus Main Brain. |
+| Tampil | Tetap muncul di "Semua rekaman" di Beranda dan di pencarian pemiliknya. Tidak ikut summary tingkat Main Brain, peta gabungan Main Brain, dan saran koneksi Main Brain. |
+| Diubah setelah summary ada | Summary lama tetap tampil, dengan keterangan bahwa konteksnya sudah berubah dan tombol "Susun ulang summary". Jatah AI hanya terpakai bila tombol diklik. |
+
+### Rancangan teknis
+
+- **Penyimpanan summary dasar.** Summary dasar tetap disimpan dengan `brain_id` Main Brain pemilik, sebagai kunci
+  penyimpanan. Keanggotaan rekaman di Main Brain ditentukan oleh baris `brain_recordings`, bukan oleh baris summary.
+  Dengan begitu kueri yang ada (`recordings/queries.ts`, `recap-store.ts`, dan summary Private Brain di
+  `brain-store.ts`) tetap bekerja.
+- **Membuat rekaman** (`src/app/api/recordings/route.ts`): Main Brain hanya dimasukkan bila dipilih. Bawaan di
+  formulir tercentang, dan klien lama yang tidak mengirim pilihan tetap mendapat Main Brain.
+- **Melepas dan memasukkan lagi**: memakai jalur yang sama dengan brain lain. Konsep dan relasi rekaman di Main Brain
+  ikut dihapus atau disusun lagi (tahap 5), dan summary tingkat Main Brain diperbarui. Aturan baris
+  `brain_recordings_remove` sudah mengizinkan pemilik rekaman mengeluarkan rekamannya. Pemeriksaan `type = 'main'` di
+  `recording-brains.tsx`, `session-fields.tsx`, dan `brain-recording.ts` dilepas.
+- **Summary netral**: tahap summary memilih konteks dari keanggotaan Main Brain saat summary disusun. Tanda konteks
+  yang dipakai (pribadi atau netral) disimpan bersama summary, supaya halaman rekaman tahu kapan menawarkan "Susun
+  ulang summary".
+- **Susun ulang**: memakai jalur tombol "Buat summary" (bagian 29). Hanya tahap summary dan sesudahnya yang dijalankan;
+  ekstraksi yang tersimpan dipakai lagi.
+- **Tes**:
+  - tes database untuk rekaman tanpa baris Main Brain: pemilik tetap bisa membaca, dan rekaman tidak muncul di peta
+    Main Brain;
+  - tes unit bahwa prompt summary netral tidak memuat konteks dan preferensi pribadi.
