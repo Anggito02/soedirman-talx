@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { LinkPending } from "@/components/nav/link-pending";
 import { KhususAdd } from "@/components/recordings/khusus-add";
-import { DeleteRecordingButton } from "@/components/recordings/delete-button";
+import { DangerZone } from "@/components/app/danger-zone";
+import { BackNav } from "@/components/nav/back-nav";
 import { PlayerProvider, TimeButton } from "@/components/recordings/player";
 import { RecordingBrains } from "@/components/brains/recording-brains";
 import { RecapPanel } from "@/components/recordings/recap-panel";
@@ -160,34 +160,32 @@ export default async function RekamanPage({ params, searchParams }: Props) {
         {withShare(
         <main className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-5 py-10 sm:px-8 lg:py-12">
           <header className="flex flex-col gap-4">
-            <Link
-              href="/beranda"
-              className="tap inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-nila-pekat"
-            >
-              <LinkPending>{t("← Semua rekaman")}</LinkPending>
-            </Link>
-            <div className="flex flex-wrap items-start justify-between gap-4">
+            <BackNav
+              trail={[{ label: t("Beranda"), href: "/beranda" }, { label: recording.title }]}
+              backLabel={t("Semua rekaman")}
+            />
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <h1 className="text-3xl font-extrabold tracking-[-0.025em] text-nila-pekat sm:text-4xl">{recording.title}</h1>
-                <p className="mt-2 text-muted-foreground">
-                  {t(SESSION_LABEL[recording.sessionType])}, {formatDate(recording.recordedAt, t)}, {formatDuration(recording.durationMs, t)}.{" "}
-                  {recording.source === "recorded"
-                    ? t("Rekam langsung.")
-                    : recording.originalFilename
-                      ? t("Di-upload dari {v0}.", { v0: recording.originalFilename })
-                      : t("Di-upload.")}
+                {/* Status berada di baris keterangan, terpisah dari tombol aksi (docs/PLAN.md bagian 32). */}
+                <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+                  <StatusBadge status={recording.status} />
+                  <span>
+                    {t(SESSION_LABEL[recording.sessionType])}, {formatDate(recording.recordedAt, t)}, {formatDuration(recording.durationMs, t)}.{" "}
+                    {recording.source === "recorded"
+                      ? t("Rekam langsung.")
+                      : recording.originalFilename
+                        ? t("Di-upload dari {v0}.", { v0: recording.originalFilename })
+                        : t("Di-upload.")}
+                  </span>
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                <StatusBadge status={recording.status} />
-                {shareable && (
-                  <>
-                    <ShareButton />
-                    <ManageLinksButton />
-                  </>
-                )}
-                {owner && <DeleteRecordingButton recordingId={recording.id} title={recording.title} />}
-              </div>
+              {shareable && (
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <ManageLinksButton />
+                  <ShareButton />
+                </div>
+              )}
             </div>
           </header>
 
@@ -349,6 +347,8 @@ export default async function RekamanPage({ params, searchParams }: Props) {
               </details>
             </Section>
           )}
+
+          {owner && <DangerZone kind="rekaman" id={recording.id} name={recording.title} />}
         </main>,
         )}
       </PlayerProvider>

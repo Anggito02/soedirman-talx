@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BrainSettings } from "@/components/brains/brain-settings";
+import { DangerZone } from "@/components/app/danger-zone";
+import { BackNav } from "@/components/nav/back-nav";
 import { LinkPending } from "@/components/nav/link-pending";
 import { StatusBadge } from "@/components/recordings/status-badge";
 import { requirePageUser } from "@/lib/auth/page";
@@ -50,9 +52,7 @@ export default async function BrainPage({ params }: { params: Promise<{ id: stri
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-5 py-10 sm:px-8 lg:py-12">
       <header className="flex flex-col gap-4">
-        <Link href="/beranda" className="tap inline-flex w-fit text-sm font-semibold text-muted-foreground hover:text-nila-pekat">
-          <LinkPending>{t("Beranda")}</LinkPending>
-        </Link>
+        <BackNav trail={[{ label: t("Beranda"), href: "/beranda" }, { label: brain.name }]} />
         <div>
           <h1 className="text-3xl font-extrabold tracking-[-0.025em] text-nila-pekat sm:text-4xl">{brain.name}</h1>
           <p className="mt-2 text-muted-foreground">
@@ -68,7 +68,6 @@ export default async function BrainPage({ params }: { params: Promise<{ id: stri
             name={brain.name}
             topic={brain.topic}
             description={brain.description}
-            deletable={!main}
           />
         )}
       </header>
@@ -123,6 +122,9 @@ export default async function BrainPage({ params }: { params: Promise<{ id: stri
           </ul>
         )}
       </section>
+
+      {/* Main Brain tidak bisa dihapus; brain lain hanya oleh pemiliknya (docs/PLAN.md bagian 32). */}
+      {brain.role === "owner" && !main && <DangerZone kind="brain" id={brain.id} name={brain.name} />}
     </main>
   );
 }

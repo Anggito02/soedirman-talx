@@ -15,12 +15,10 @@ interface Props {
   name: string;
   topic: string | null;
   description: string | null;
-  /** Main Brain boleh diganti namanya, tetapi tidak bisa dihapus. */
-  deletable: boolean;
 }
 
-/** Mengubah nama, topik, dan deskripsi brain, serta menghapus Private Brain. */
-export function BrainSettings({ brainId, name, topic, description, deletable }: Props) {
+/** Mengubah nama, topik, dan deskripsi brain. Menghapus brain ada di Zona berbahaya (docs/PLAN.md bagian 32). */
+export function BrainSettings({ brainId, name, topic, description }: Props) {
   const t = useT();
   const router = useRouter();
   const ids = { name: useId(), topic: useId(), description: useId() };
@@ -49,41 +47,12 @@ export function BrainSettings({ brainId, name, topic, description, deletable }: 
     router.refresh();
   }
 
-  async function remove() {
-    if (!window.confirm(t("Hapus brain \"{v0}\"? Rekamannya tetap ada di Main Brain; hanya brain ini dan summary-nya yang hilang.", { v0: name }))) return;
-    setBusy(true);
-    setError(null);
-    const response = await fetch(`/api/brains/${brainId}`, { method: "DELETE" }).catch(() => null);
-    if (!response?.ok) {
-      setError(t("Brain gagal dihapus. Coba lagi."));
-      setBusy(false);
-      return;
-    }
-    router.push("/beranda");
-    router.refresh();
-  }
-
   if (!editing) {
     return (
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" className="h-11 gap-2 bg-card px-3 text-sm sm:h-9" onClick={() => setEditing(true)}>
           <Pencil className="size-3.5" aria-hidden="true" />
           {t("Ubah")}</Button>
-        {deletable && (
-          <Button
-            variant="outline"
-            className="h-11 gap-2 bg-card px-3 text-sm text-destructive hover:text-destructive sm:h-9"
-            onClick={remove}
-            disabled={busy}
-          >
-            {busy && <Spinner />}
-            {t("Hapus brain")}</Button>
-        )}
-        {error && (
-          <p role="alert" className="w-full text-sm text-destructive">
-            {error}
-          </p>
-        )}
       </div>
     );
   }

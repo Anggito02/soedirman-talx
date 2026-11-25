@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { LinkPending } from "@/components/nav/link-pending";
+import { BackNav } from "@/components/nav/back-nav";
 import { ShareLinksManager } from "@/components/recordings/share-links-manager";
 import { requirePageUser } from "@/lib/auth/page";
 import { brainIdsOfRecording, listBrains } from "@/lib/brains/queries";
@@ -44,12 +43,14 @@ export default async function KelolaLinkPage({ params }: Props) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-5 py-10 sm:px-8 lg:py-12">
       <header className="flex flex-col gap-4">
-        <Link
-          href={`/rekaman/${id}`}
-          className="tap inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-nila-pekat"
-        >
-          <LinkPending>{t("← Kembali ke rekaman")}</LinkPending>
-        </Link>
+        <BackNav
+          trail={[
+            { label: t("Beranda"), href: "/beranda" },
+            { label: recording.title, href: `/rekaman/${id}` },
+            { label: t("Kelola Link") },
+          ]}
+          backLabel={t("Kembali ke rekaman")}
+        />
         <div>
           <h1 className="text-3xl font-extrabold tracking-[-0.025em] text-nila-pekat sm:text-4xl">{t("Kelola Link")}</h1>
           <p className="mt-2 text-muted-foreground">{recording.title}</p>

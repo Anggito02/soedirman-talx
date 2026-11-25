@@ -67,8 +67,6 @@ export const EN: Record<string, string> = {
     "Loading recording",
   "Summary dasar":
     "Base summary",
-  "← Semua rekaman":
-    "← All recordings",
   "Rekam langsung.":
     "Recorded live.",
   "Di-upload dari {v0}.":
@@ -465,14 +463,10 @@ export const EN: Record<string, string> = {
     "{judul}, at {waktu}",
   "Perubahan gagal disimpan. Coba lagi.":
     "Couldn't save your changes. Try again.",
-  "Hapus brain \"{v0}\"? Rekamannya tetap ada di Main Brain; hanya brain ini dan summary-nya yang hilang.":
-    "Delete brain \"{v0}\"? Its recordings stay in your Main Brain; only this brain and its summary are removed.",
   "Brain gagal dihapus. Coba lagi.":
     "Couldn't delete the brain. Try again.",
   "Ubah":
     "Edit",
-  "Hapus brain":
-    "Delete brain",
   "Topik":
     "Topic",
   "Deskripsi":
@@ -715,12 +709,6 @@ export const EN: Record<string, string> = {
     "Decline",
   "Saran muncul otomatis setelah rekaman selesai diproses.":
     "Suggestions appear automatically once the recording has finished processing.",
-  "Hapus \"{v0}\"? Audio, transkrip, dan ringkasannya ikut terhapus dan tidak bisa dikembalikan.":
-    "Delete \"{v0}\"? Its audio, transcript, and summary are deleted too and can't be recovered.",
-  "Rekaman gagal dihapus.":
-    "Couldn't delete the recording.",
-  "Menghapus…":
-    "Deleting…",
   "Hapus":
     "Delete",
   "Keputusan":
@@ -955,12 +943,34 @@ export const EN: Record<string, string> = {
     "Share links can't be created yet because the server key hasn't been set.",
   "Mengganti bahasa ke {bahasa}…":
     "Switching the language to {bahasa}…",
+  "Kembali ke rekaman":
+    "Back to the recording",
+  "Semua rekaman":
+    "All recordings",
+  "Rekaman gagal dihapus. Coba lagi.":
+    "The recording couldn't be deleted. Try again.",
+  "Zona berbahaya":
+    "Danger zone",
+  "Menghapus rekaman ini beserta audio, transkrip, summary, dan link berbaginya. Tidak bisa dikembalikan.":
+    "Deletes this recording with its audio, transcript, summary, and share links. This can't be undone.",
+  "Menghapus brain ini beserta summary-nya. Rekamannya tetap ada di Main Brain. Tidak bisa dikembalikan.":
+    "Deletes this brain and its summary. Its recordings stay in your Main Brain. This can't be undone.",
+  "Hapus rekaman…":
+    "Delete recording…",
+  "Hapus brain…":
+    "Delete brain…",
+  "Untuk memastikan, ketik ulang namanya: {nama}":
+    "To confirm, type its name: {nama}",
+  "Hapus rekaman ini":
+    "Delete this recording",
+  "Hapus brain ini":
+    "Delete this brain",
+  "Lokasi halaman":
+    "Breadcrumb",
   "Kelola Link":
     "Manage links",
   "{n} link aktif":
     "{n} active {n:link|links}",
-  "← Kembali ke rekaman":
-    "← Back to the recording",
   "Bagikan":
     "Share",
   "Tutup":

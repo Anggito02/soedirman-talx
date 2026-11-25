@@ -272,7 +272,7 @@ export function ShareButton() {
   const t = useT();
   const { open } = useShareDialog();
   return (
-    <Button variant="outline" className="h-11 gap-2 bg-card px-3 text-sm sm:h-9" onClick={() => open()} aria-haspopup="dialog">
+    <Button className="h-11 gap-2 px-4 text-sm sm:h-10" onClick={() => open()} aria-haspopup="dialog">
       <Share2 aria-hidden="true" className="size-4" />
       {t("Bagikan")}
     </Button>
@@ -305,7 +305,7 @@ export function ManageLinksButton() {
   return (
     <Link
       href={`/rekaman/${recordingId}/link`}
-      className="tap inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium hover:bg-muted sm:h-9"
+      className="tap inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium hover:bg-muted sm:h-10"
     >
       <Link2 aria-hidden="true" className="size-4" />
       {t("Kelola Link")}
