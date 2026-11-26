@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ConceptMap } from "@/components/recordings/concept-map";
+import { KnowledgeMap } from "@/components/recordings/knowledge-map";
 import { FollowUpHeading } from "@/components/recordings/follow-up-heading";
 import type { BrainGraph } from "@/lib/concepts/queries";
 import type { BrainSummary } from "@/lib/pipeline/schemas";
@@ -48,11 +49,12 @@ export async function BrainSummaryView({
 }: {
   layers: BrainSummary;
   recordings: Array<{ id: string; title: string }>;
-  /** Peta dari konsep gabungan (tahap 5); bila belum ada, peta buatan AI dipakai. */
+  /** Peta berawan dari konsep gabungan (tahap 5, bagian 33); bila belum ada, peta buatan AI dipakai. */
   graph?: BrainGraph | null;
 }) {
   const t = await getT();
-  const peta = graph?.peta ?? layers.peta;
+  const peta = layers.peta;
+  const hasMap = Boolean(graph && graph.map.concepts.length > 0);
   const kinds = (["keputusan", "tugas", "pertanyaan"] as const).filter((k) => layers.tindakLanjut.some((t) => t.jenis === k));
   return (
     <div className="flex flex-col gap-10">
@@ -89,15 +91,19 @@ export async function BrainSummaryView({
         </Section>
       )}
 
-      {peta.konsep.length > 0 && (
+      {(hasMap || peta.konsep.length > 0) && (
         <Section id="peta-brain" title={t("Peta pengetahuan")}>
-          {graph && (
-            <p className="-mt-2 text-sm text-muted-foreground">
-              {t("Konsep yang sama dari rekaman berbeda sudah disatukan.")}{graph.totalConcepts > graph.peta.konsep.length &&
-                t(" Menampilkan {v0} dari {v1} konsep yang paling sering disebut.", { v0: graph.peta.konsep.length, v1: graph.totalConcepts })}
-            </p>
+          {graph && hasMap ? (
+            <>
+              <p className="-mt-2 text-sm text-muted-foreground">
+                {t("Konsep yang sama dari rekaman berbeda sudah disatukan dan dikelompokkan otomatis menurut keterkaitannya.")}{graph.totalConcepts > graph.map.concepts.length &&
+                  t(" Menampilkan {v0} dari {v1} konsep yang paling sering disebut.", { v0: graph.map.concepts.length, v1: graph.totalConcepts })}
+              </p>
+              <KnowledgeMap map={graph.map} kind="brain" />
+            </>
+          ) : (
+            <ConceptMap peta={peta} />
           )}
-          <ConceptMap peta={peta} />
         </Section>
       )}
 

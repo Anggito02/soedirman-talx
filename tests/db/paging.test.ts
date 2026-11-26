@@ -3,7 +3,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ensureAccount } from "@/lib/account/bootstrap";
 import { getBrainSummarySources, listBrainRecordings, listBrainsPage } from "@/lib/brains/queries";
 import { withUser } from "@/lib/db/client";
-import { brainRecordings, brainSummaries, brains, extractions, recordings } from "@/lib/db/schema";
+import { getBrainGraph } from "@/lib/concepts/queries";
+import { brainRecordings, brainSummaries, brains, conceptRecordings, concepts, extractions, recordings, relations } from "@/lib/db/schema";
+import { loadExtractionsOf } from "@/lib/pipeline/store";
 import { getRecordingHeader, listChunks, listExtractions, listRecordings } from "@/lib/recordings/queries";
 
 /**
@@ -110,6 +112,37 @@ describe.skipIf(!url)("cari judul dan nomor halaman", { timeout: 120_000 }, () =
     expect(mine).toHaveLength(1);
     expect(mine[0].konsep[0].nama).toBe("Dana desa");
     expect(await listExtractions(url, dodi.id, rec.id)).toEqual([]);
+  });
+
+  it("ekstraksi beberapa rekaman dalam satu kueri: hanya yang boleh dibaca pengguna", async () => {
+    const recs = (await listRecordings(url, ayu.id, { query: "Rapat desa", page: 1 })).items.map((r) => r.id);
+    const mine = await loadExtractionsOf(url, ayu.id, recs);
+    expect([...mine.values()].flat()).toHaveLength(1);
+    expect((await loadExtractionsOf(url, dodi.id, recs)).size).toBe(0);
+    expect((await loadExtractionsOf(url, ayu.id, [])).size).toBe(0);
+  });
+
+  it("peta brain berawan dari konsep gabungan: dua kelompok dan konsep penghubung; orang luar tidak melihat apa pun", async () => {
+    const [rec] = (await listRecordings(url, ayu.id, { query: "Rapat desa 2", page: 1 })).items;
+    await withUser(url, ayu.id, async (tx) => {
+      const made = await tx
+        .insert(concepts)
+        .values(["Dana", "Jalan", "Jembatan", "Posyandu", "Bidan", "Imunisasi"].map((name) => ({ brainId: topic, name, definition: `Arti ${name}.` })))
+        .returning({ id: concepts.id, name: concepts.name });
+      const id = (name: string) => made.find((c) => c.name === name)!.id;
+      await tx.insert(conceptRecordings).values(made.map((c) => ({ conceptId: c.id, recordingId: rec.id })));
+      const link = (a: string, b: string) => ({ brainId: topic, fromConcept: id(a), toConcept: id(b), label: "terkait", support: 1 });
+      await tx.insert(relations).values([
+        link("Dana", "Jalan"), link("Jalan", "Jembatan"), link("Dana", "Jembatan"),
+        link("Posyandu", "Bidan"), link("Bidan", "Imunisasi"), link("Posyandu", "Imunisasi"),
+        link("Dana", "Posyandu"),
+      ]);
+    });
+    const graph = await getBrainGraph(url, ayu.id, topic, "Lain-lain");
+    expect(graph?.totalConcepts).toBe(6);
+    expect(graph?.map.clouds).toHaveLength(2);
+    expect(graph?.map.concepts.filter((c) => c.bridge).map((c) => c.nama).sort()).toEqual(["Dana", "Posyandu"]);
+    expect(await getBrainGraph(url, dodi.id, topic, "Lain-lain")).toBeNull();
   });
 
   it("bagian atas halaman rekaman: data ringan tanpa transkrip", async () => {

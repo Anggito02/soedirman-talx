@@ -119,9 +119,10 @@ export default async function BrainPage({
 }
 
 async function BrainSummarySection({ brain, me }: { brain: BrainDetail; me: Me }) {
+  const t = await getT();
   const [summary, graph, ownFeedback, { readyCount, titles }] = await Promise.all([
     getBrainSummary(me.databaseUrl, me.id, brain.id),
-    getBrainGraph(me.databaseUrl, me.id, brain.id),
+    getBrainGraph(me.databaseUrl, me.id, brain.id, t("Lain-lain")),
     getBrainFeedback(me.databaseUrl, me.id, brain.id),
     getBrainSummarySources(me.databaseUrl, me.id, brain.id),
   ]);

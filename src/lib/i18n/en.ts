@@ -503,8 +503,6 @@ export const EN: Record<string, string> = {
     "Key points",
   "Peta pengetahuan":
     "Knowledge map",
-  "Konsep yang sama dari rekaman berbeda sudah disatukan.":
-    "Matching concepts from different recordings are merged.",
   " Menampilkan {v0} dari {v1} konsep yang paling sering disebut.":
     " Showing the {v0} most mentioned of {v1} concepts.",
   "Tindak lanjut":
@@ -1041,6 +1039,14 @@ export const EN: Record<string, string> = {
     "Full-screen concept map",
   "lemah":
     "weak",
+  "Konsep yang sama dari rekaman berbeda sudah disatukan dan dikelompokkan otomatis menurut keterkaitannya.":
+    "Matching concepts from different recordings are merged and grouped automatically by how closely they relate.",
+  "konsep penghubung antarkelompok":
+    "concept linking groups",
+  "Warna menandai kelompok konsep yang saling terkait. Garis tebal: hubungan yang disebut di lebih banyak rekaman. Bingkai kuning putus-putus: konsep penghubung antarkelompok.":
+    "Colours mark groups of related concepts. Thick line: a link mentioned in more recordings. Dashed yellow outline: a concept linking groups.",
+  "Penghubung":
+    "Link between groups",
   "Kelola Link":
     "Manage links",
   "{n} link aktif":

@@ -22,6 +22,8 @@ export const recordingMapSchema = z.object({
       sumber: seqs,
       /** Nilai PageRank; makin besar makin penting. */
       rank: z.number(),
+      /** Konsep penghubung antarkelompok (peta brain, docs/PLAN.md bagian 33 potongan 2). */
+      bridge: z.boolean().optional(),
     }),
   ),
   relations: z.array(

@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Expand, Minus, Plus, Scan, X } from "lucide-reac
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { edgeLabel, LABEL_HEIGHT, NODE_HEIGHT } from "@/lib/recordings/concept-layout";
 import { cloudNodeKey, initialOpenClouds, layoutRecordingMap, type MapEdge, type MapLayout, type MapNode } from "@/lib/recordings/cloud-layout";
-import type { RecordingMap } from "@/lib/recordings/recording-map";
+import { OTHER_CLOUD, type RecordingMap } from "@/lib/recordings/recording-map";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +20,10 @@ const START: View = { k: 1, x: 0, y: 0 };
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 4;
 const CLOUD_NODE_H = NODE_HEIGHT + 8;
+
+/** Warna awan; dipakai tipis sebagai latar dan tegas sebagai garis tepi, jadi terbaca di mode terang dan gelap. */
+const CLOUD_COLORS = ["#4263eb", "#1f8a70", "#c77d00", "#b03a7a", "#2f86c9", "#c2552c", "#6b8a1f", "#7a5bc4"];
+const cloudColor = (index: number) => (index < 0 ? "var(--muted-foreground)" : CLOUD_COLORS[index % CLOUD_COLORS.length]);
 
 const heightOf = (n: MapNode) => (n.kind === "cloud" ? CLOUD_NODE_H : NODE_HEIGHT);
 
@@ -169,14 +173,14 @@ function MapCanvas({
           .filter((c) => c.open)
           .map((c) => (
             <g key={c.id}>
-              <rect x={c.x} y={c.y} width={c.w} height={c.h} rx={22} fill="var(--secondary)" fillOpacity={0.55} stroke="var(--border)" strokeWidth={1.5} />
+              <rect x={c.x} y={c.y} width={c.w} height={c.h} rx={22} fill={cloudColor(c.color)} fillOpacity={0.07} stroke={cloudColor(c.color)} strokeOpacity={0.55} strokeWidth={1.5} />
               <g
                 role="button"
                 tabIndex={0}
                 aria-expanded="true"
                 aria-label={t("Tutup awan {judul}", { judul: c.judul })}
                 className="cursor-pointer focus:outline-none [&:focus-visible>rect]:stroke-kunyit [&:focus-visible>rect]:stroke-[3]"
-                {...nodeHandlers({ key: cloudNodeKey(c.id), kind: "cloud", nama: c.judul, shown: c.judul, cloud: c.id, x: 0, y: 0, w: 0, center: false })}
+                {...nodeHandlers({ key: cloudNodeKey(c.id), kind: "cloud", nama: c.judul, shown: c.judul, cloud: c.id, x: 0, y: 0, w: 0, center: false, bridge: false })}
               >
                 <rect x={c.x + 10} y={c.y + 8} width={Math.min(c.w - 20, c.judul.length * 7.4 + 70)} height={26} rx={13} fill="transparent" stroke="transparent" />
                 <text x={c.x + 22} y={c.y + 26} fontSize={13} fontWeight={700} fill="var(--nila-pekat)">
@@ -225,7 +229,9 @@ function MapCanvas({
           const isSelected = n.key === selected;
           const dim = near !== null && !near.has(n.key);
           const h = heightOf(n);
-          const cloudCount = n.kind === "cloud" ? layout.clouds.find((c) => c.id === n.cloud)?.count ?? 0 : 0;
+          const box = layout.clouds.find((c) => c.id === n.cloud);
+          const cloudCount = n.kind === "cloud" ? box?.count ?? 0 : 0;
+          const color = cloudColor(box?.color ?? -1);
           return (
             <g
               key={n.key}
@@ -239,7 +245,10 @@ function MapCanvas({
               className="cursor-pointer focus:outline-none [&:focus-visible>rect]:stroke-kunyit [&:focus-visible>rect]:stroke-[3]"
               {...nodeHandlers(n)}
             >
-              <title>{n.nama}</title>
+              <title>{n.bridge ? `${n.nama} — ${t("konsep penghubung antarkelompok")}` : n.nama}</title>
+              {n.bridge && !isSelected && (
+                <rect x={-n.w / 2 - 5} y={-h / 2 - 5} width={n.w + 10} height={h + 10} rx={(h + 10) / 2} fill="none" stroke="var(--kunyit)" strokeWidth={2.5} strokeDasharray="3 3" />
+              )}
               <rect
                 x={-n.w / 2}
                 y={-h / 2}
@@ -247,7 +256,7 @@ function MapCanvas({
                 height={h}
                 rx={h / 2}
                 fill={isSelected ? "var(--kunyit)" : n.center ? "var(--nila-latar)" : n.kind === "cloud" ? "var(--secondary)" : "var(--card)"}
-                stroke={isSelected ? "var(--kunyit-foreground)" : "var(--nila)"}
+                stroke={isSelected ? "var(--kunyit-foreground)" : n.center ? "var(--nila)" : color}
                 strokeWidth={n.center || isSelected ? 2 : 1.5}
                 strokeDasharray={n.kind === "cloud" ? "4 3" : undefined}
               />
@@ -345,7 +354,11 @@ function Toolbar({
   );
 }
 
-export function KnowledgeMap({ map }: { map: RecordingMap }) {
+/**
+ * `kind`: `recording` untuk peta rekaman (garis putus-putus = hubungan lemah), `brain` untuk peta brain (garis tebal =
+ * disebut di lebih banyak rekaman, bingkai kuning = konsep penghubung antarkelompok).
+ */
+export function KnowledgeMap({ map, kind = "recording" }: { map: RecordingMap; kind?: "recording" | "brain" }) {
   const t = useT();
   const [open, setOpen] = useState<ReadonlySet<string>>(() => initialOpenClouds(map));
   const [picked, setPicked] = useState<string | null>(null);
@@ -426,7 +439,9 @@ export function KnowledgeMap({ map }: { map: RecordingMap }) {
         <p className="text-sm text-muted-foreground">
           <span className="hidden sm:inline">{t("Seret latar untuk menggeser, Ctrl + gulir untuk memperbesar.")} </span>
           <span className="sm:hidden">{t("Ketuk Layar penuh untuk menggeser dan mencubit peta.")} </span>
-          {t("Garis tebal: hubungan yang sering disebut. Garis putus-putus: hubungan yang belum tampak disebut di bagian transkrip sumbernya.")}</p>
+          {kind === "brain"
+            ? t("Warna menandai kelompok konsep yang saling terkait. Garis tebal: hubungan yang disebut di lebih banyak rekaman. Bingkai kuning putus-putus: konsep penghubung antarkelompok.")
+            : t("Garis tebal: hubungan yang sering disebut. Garis putus-putus: hubungan yang belum tampak disebut di bagian transkrip sumbernya.")}</p>
         {toolbar}
         <div className="h-[min(65vh,620px)] min-h-72 overflow-hidden rounded-2xl border border-border bg-card">{!full && canvas(false)}</div>
       </div>
@@ -449,7 +464,7 @@ export function KnowledgeMap({ map }: { map: RecordingMap }) {
         <h3 className="text-base font-bold text-nila-pekat">
           {t("Daftar konsep")}{" "}<span className="font-semibold text-muted-foreground">({map.concepts.length})</span>
         </h3>
-        {map.clouds.map((cloud) => {
+        {map.clouds.map((cloud, ci) => {
           const members = map.concepts.filter((c) => c.cloud === cloud.id).sort((a, b) => b.rank - a.rank);
           return (
             <details key={cloud.id} open={open.has(cloud.id)} className="group rounded-xl border border-border bg-card">
@@ -460,7 +475,10 @@ export function KnowledgeMap({ map }: { map: RecordingMap }) {
                   toggleCloud(cloud.id);
                 }}
               >
-                <span>{cloud.judul}</span>
+                <span className="flex items-center gap-2">
+                  <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: cloudColor(cloud.id === OTHER_CLOUD ? -1 : ci) }} />
+                  {cloud.judul}
+                </span>
                 <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold text-secondary-foreground">
                   {t("{n} konsep", { n: members.length })}</span>
               </summary>
@@ -487,8 +505,13 @@ export function KnowledgeMap({ map }: { map: RecordingMap }) {
                             {c.nama}
                           </button>
                         </h4>
-                        <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold text-secondary-foreground">
-                          {t("{n} hubungan", { n: mine.length })}</span>
+                        <span className="flex shrink-0 flex-wrap justify-end gap-1">
+                          {c.bridge && (
+                            <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">{t("Penghubung")}</span>
+                          )}
+                          <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold text-secondary-foreground">
+                            {t("{n} hubungan", { n: mine.length })}</span>
+                        </span>
                       </div>
                       {c.definisi && <p className="text-sm leading-relaxed text-foreground/80">{c.definisi}</p>}
                       {mine.length > 0 && (

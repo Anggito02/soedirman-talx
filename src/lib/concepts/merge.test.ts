@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectCandidates, conceptKey, decide, embeddingText, mergeRelations, toVectorLiteral } from "./merge";
+import { collectCandidates, conceptKey, decide, decideWithNeighbors, embeddingText, mergeRelations, neighborKeys, sharedNeighbors, toVectorLiteral } from "./merge";
 
 describe("penggabungan konsep", () => {
   it("memutuskan dari kemiripan: satukan, tanyakan AI, atau konsep baru", () => {
@@ -54,5 +54,28 @@ describe("penggabungan konsep", () => {
     expect(embeddingText({ name: "CNN", definition: "Jaringan saraf konvolusi" })).toBe("CNN: Jaringan saraf konvolusi");
     expect(embeddingText({ name: "CNN", definition: "" })).toBe("CNN");
     expect(toVectorLiteral([0.5, -1, 0])).toBe("[0.5,-1,0]");
+  });
+});
+
+describe("sinyal tetangga", () => {
+  it("hanya menaikkan pasangan 0,78–0,82 dengan tetangga bersama untuk ditanyakan AI, tidak menyatukan langsung", () => {
+    expect(decideWithNeighbors(0.8, 2)).toBe("confirm");
+    expect(decideWithNeighbors(0.8, 1)).toBe("new");
+    expect(decideWithNeighbors(0.77, 5)).toBe("new");
+    expect(decideWithNeighbors(0.85, 5)).toBe("confirm");
+    expect(decideWithNeighbors(0.95, 0)).toBe("merge");
+    expect(decideWithNeighbors(null, 5)).toBe("new");
+  });
+
+  it("tetangga dikumpulkan dua arah dari hubungan semua rekaman; tetangga bersama tidak menghitung kedua konsep itu sendiri", () => {
+    const n = neighborKeys([
+      { recordingId: "r1", konsep: [], hubungan: [{ dari: "Dana Desa", ke: "Jalan", label: "membiayai" }] },
+      { recordingId: "r2", konsep: [], hubungan: [{ dari: "Posyandu", ke: "dana desa", label: "dibiayai" }, { dari: "Anggaran desa", ke: "Jalan", label: "membiayai" }] },
+    ]);
+    expect([...n.get("dana desa")!].sort()).toEqual(["jalan", "posyandu"]);
+    expect([...n.get("jalan")!].sort()).toEqual(["anggaran desa", "dana desa"]);
+    expect(sharedNeighbors(n.get("dana desa"), n.get("anggaran desa"))).toBe(1);
+    expect(sharedNeighbors(new Set(["a", "b", "x"]), new Set(["a", "b", "y"]), ["a"])).toBe(1);
+    expect(sharedNeighbors(undefined, new Set(["a"]))).toBe(0);
   });
 });

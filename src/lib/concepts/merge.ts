@@ -17,6 +17,49 @@ export function decide(similarity: number | null): MatchDecision {
   return "new";
 }
 
+/**
+ * Sinyal tetangga (docs/PLAN.md bagian 33, potongan 2): dua konsep yang tersambung ke konsep-konsep yang sama lebih
+ * mungkin gagasan yang sama. Sinyal ini hanya menaikkan pasangan sedikit di bawah ambang konfirmasi untuk ditanyakan
+ * ke AI; tidak pernah menyatukan tanpa konfirmasi, sesuai aturan "bila ragu, anggap berbeda".
+ */
+export const NEIGHBOR_CONFIRM_THRESHOLD = 0.78;
+/** Jumlah tetangga bersama yang dianggap sinyal. */
+export const SHARED_NEIGHBORS = 2;
+
+export function decideWithNeighbors(similarity: number | null, shared: number): MatchDecision {
+  const base = decide(similarity);
+  if (base === "new" && similarity !== null && similarity >= NEIGHBOR_CONFIRM_THRESHOLD && shared >= SHARED_NEIGHBORS) return "confirm";
+  return base;
+}
+
+/** Tetangga tiap konsep (kunci nama) menurut hubungan di peta rekaman-rekaman. */
+export function neighborKeys(maps: RecordingMap[]): Map<string, Set<string>> {
+  const result = new Map<string, Set<string>>();
+  const add = (a: string, b: string) => {
+    if (!a || !b || a === b) return;
+    const set = result.get(a) ?? new Set<string>();
+    set.add(b);
+    result.set(a, set);
+  };
+  for (const map of maps) {
+    for (const h of map.hubungan) {
+      const a = conceptKey(h.dari);
+      const b = conceptKey(h.ke);
+      add(a, b);
+      add(b, a);
+    }
+  }
+  return result;
+}
+
+/** Jumlah tetangga bersama; tetangga yang adalah salah satu dari kedua konsep itu sendiri tidak dihitung. */
+export function sharedNeighbors(a: ReadonlySet<string> | undefined, b: ReadonlySet<string> | undefined, exclude: readonly string[] = []): number {
+  if (!a || !b) return 0;
+  let n = 0;
+  for (const key of a) if (b.has(key) && !exclude.includes(key)) n++;
+  return n;
+}
+
 /** Kunci pembanding nama: huruf kecil, spasi dirapikan, tanda baca di tepi dibuang. */
 export function conceptKey(name: string): string {
   return name

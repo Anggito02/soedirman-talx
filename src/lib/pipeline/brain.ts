@@ -10,7 +10,7 @@ import { cleanBrainSummary, cleanSummary } from "./postprocess";
 import { loadBrainFocus, updateSummaryJob } from "./brain-recording";
 import { brainSummaryPrompt, conceptMatchPrompt, summaryPrompt } from "./prompts";
 import { brainSummarySchema, conceptMatchSchema, summarySchema } from "./schemas";
-import { loadExtractions, loadJob, loadSegments, logUsage, saveSummary, seqSet } from "./store";
+import { loadExtractions, loadExtractionsOf, loadJob, loadSegments, logUsage, saveSummary, seqSet } from "./store";
 
 export interface BrainParams {
   brainId: string;
@@ -45,11 +45,21 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
         const source = await loadBrainSource(db, ownerId, brainId);
         if (!source || source.recordings.length === 0) return { concepts: 0 };
         const generator = new WorkersAiJsonGenerator(ai);
+        // Bahan: peta ringkas tiap rekaman ditambah konsep dan hubungan dari ekstraksinya (bagian 33, potongan 2),
+        // sama dengan bahan peta berawan rekaman.
+        const extracted = await loadExtractionsOf(db, ownerId, source.recordings.map((r) => r.id));
         const result = await mergeBrainConcepts(
           db,
           ownerId,
           brainId,
-          source.recordings.map((r) => ({ recordingId: r.id, konsep: r.layers.peta.konsep, hubungan: r.layers.peta.hubungan })),
+          source.recordings.map((r) => {
+            const parts = extracted.get(r.id) ?? [];
+            return {
+              recordingId: r.id,
+              konsep: [...r.layers.peta.konsep, ...parts.flatMap((p) => p.konsep)],
+              hubungan: [...r.layers.peta.hubungan, ...parts.flatMap((p) => p.hubungan)],
+            };
+          }),
           {
             embed: (texts) => new WorkersAiEmbedder(ai).embed(texts),
             confirm: async (pairs) => {

@@ -1,5 +1,5 @@
 import { conceptKey, layoutConcepts, NODE_HEIGHT } from "./concept-layout";
-import type { RecordingMap } from "./recording-map";
+import { OTHER_CLOUD, type RecordingMap } from "./recording-map";
 
 /**
  * Tata letak peta konsep berawan (docs/PLAN.md bagian 33). Awan yang terbuka menampilkan konsepnya, disusun dengan
@@ -18,6 +18,8 @@ export interface MapNode {
   y: number;
   w: number;
   center: boolean;
+  /** Konsep penghubung antarkelompok (peta brain). */
+  bridge: boolean;
 }
 
 export interface MapEdge {
@@ -36,6 +38,8 @@ export interface MapEdge {
 export interface CloudBox {
   id: string;
   judul: string;
+  /** Nomor warna awan, urut seperti `map.clouds`; -1 untuk awan "Lain-lain". */
+  color: number;
   open: boolean;
   count: number;
   x: number;
@@ -188,17 +192,19 @@ export function layoutRecordingMap(map: RecordingMap, open: ReadonlySet<string>)
   separate(boxes);
 
   const nodes: MapNode[] = [];
+  const bridgeOf = new Set(map.concepts.filter((c) => c.bridge).map((c) => c.key));
+  const colorOf = (id: string) => (id === OTHER_CLOUD ? -1 : map.clouds.findIndex((c) => c.id === id));
   const clouds: CloudBox[] = placed.map((p, i) => {
     const b = boxes[i];
     if (p.open) {
       for (const n of p.nodes) {
-        nodes.push({ key: n.key, kind: "concept", nama: n.nama, shown: n.shown, cloud: p.cloud.id, x: b.x + n.x, y: b.y + n.y, w: n.w, center: n.key === map.center });
+        nodes.push({ key: n.key, kind: "concept", nama: n.nama, shown: n.shown, cloud: p.cloud.id, x: b.x + n.x, y: b.y + n.y, w: n.w, center: n.key === map.center, bridge: bridgeOf.has(n.key) });
       }
     } else {
       const label = shorten(p.cloud.judul, 28);
-      nodes.push({ key: cloudNodeKey(p.cloud.id), kind: "cloud", nama: p.cloud.judul, shown: label, cloud: p.cloud.id, x: b.x + b.w / 2, y: b.y + b.h / 2, w: b.w - 16, center: false });
+      nodes.push({ key: cloudNodeKey(p.cloud.id), kind: "cloud", nama: p.cloud.judul, shown: label, cloud: p.cloud.id, x: b.x + b.w / 2, y: b.y + b.h / 2, w: b.w - 16, center: false, bridge: false });
     }
-    return { id: p.cloud.id, judul: p.cloud.judul, open: p.open, count: p.count, x: b.x, y: b.y, w: b.w, h: b.h };
+    return { id: p.cloud.id, judul: p.cloud.judul, color: colorOf(p.cloud.id), open: p.open, count: p.count, x: b.x, y: b.y, w: b.w, h: b.h };
   });
 
   // Hubungan: ujung di awan tertutup diarahkan ke simpul awannya; garis yang sama digabung.

@@ -217,6 +217,26 @@ export async function loadExtractions(
   return rows.map((r) => ({ ...r, data: extractionSchema.parse(r.data) }));
 }
 
+/**
+ * Ekstraksi beberapa rekaman sekaligus dalam satu kueri, untuk bahan penyatuan konsep brain (docs/PLAN.md bagian 33,
+ * potongan 2). Lewat Row Level Security pengguna; baris yang rusak dilewati.
+ */
+export async function loadExtractionsOf(databaseUrl: string, userId: string, recordingIds: string[]): Promise<Map<string, Extraction[]>> {
+  const result = new Map<string, Extraction[]>();
+  if (recordingIds.length === 0) return result;
+  const rows = await readAsUser(
+    databaseUrl,
+    userId,
+    (q) => q`select recording_id, data from extractions where recording_id = any(${recordingIds}::uuid[]) order by recording_id, part_seq`,
+  );
+  for (const row of z.array(z.object({ recording_id: z.string(), data: z.unknown() })).parse(rows)) {
+    const parsed = extractionSchema.safeParse(row.data);
+    if (!parsed.success) continue;
+    result.set(row.recording_id, [...(result.get(row.recording_id) ?? []), parsed.data]);
+  }
+  return result;
+}
+
 /** Hapus ekstraksi lama di luar jumlah bagian sekarang (bila transkrip berubah lalu diproses ulang). */
 export async function pruneExtractions(databaseUrl: string, ownerId: string, recordingId: string, partCount: number) {
   await withUser(databaseUrl, ownerId, async (tx) => {

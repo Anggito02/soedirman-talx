@@ -1669,8 +1669,37 @@ Disepakati dengan pemilik proyek 26 November 2026 lewat tanya-jawab, berdasarkan
   - cubit dan geser di layar penuh;
   - sembunyikan hubungan lemah;
   - tidak ada gulir ke samping.
-- **Belum:** potongan 2 sampai 4. Ekstraksi hampir tidak menghasilkan hubungan, sehingga sebagian besar hubungan
-  di peta masih berasal dari peta ringkas.
+- **Catatan:** ekstraksi hampir tidak menghasilkan hubungan, sehingga sebagian besar hubungan di peta masih
+  berasal dari peta ringkas.
+
+**Potongan 2 selesai di branch `fase-1`, belum di produksi:**
+- **Peta brain berawan:**
+  - komponen yang sama dengan peta rekaman (`KnowledgeMap`, `kind="brain"`);
+  - awan dibentuk dari deteksi komunitas Louvain (`louvain` di `src/lib/recordings/concept-graph.ts`) dan diberi
+    nama konsep terpentingnya; kelompok berisi satu konsep masuk "Lain-lain";
+  - tiap awan diberi warna (latar tipis dan garis tepi, terbaca di kedua mode), dan titik warna yang sama ada di
+    daftar kartu;
+  - konsep penghubung: tetangganya berada di dua kelompok atau lebih, diurutkan *betweenness* (Brandes), paling
+    banyak 5. Ditandai bingkai kuning putus-putus dan lencana "Penghubung";
+  - ketebalan garis menunjukkan jumlah rekaman yang mendukung hubungan;
+  - batas tampil naik dari 15 menjadi 400 konsep, karena awan bisa ditutup;
+  - kode: `src/lib/concepts/brain-map.ts` dan `getBrainGraph` di `src/lib/concepts/queries.ts`.
+- **Penyatuan konsep:**
+  - embedding sudah memakai nama + definisi sejak potongan kelima Fase 2 (`embeddingText`);
+  - baru: **sinyal tetangga** (`decideWithNeighbors`). Pasangan dengan kemiripan 0,78–0,82 yang berbagi minimal 2
+    tetangga ditanyakan ke AI. Sinyal ini tidak pernah menyatukan tanpa konfirmasi AI, sesuai aturan "bila ragu,
+    anggap berbeda";
+  - bahan penyatuan kini peta ringkas ditambah konsep dan hubungan dari ekstraksi tiap rekaman
+    (`loadExtractionsOf`, satu kueri untuk semua rekaman). Konsep yang diberi embedding dan pasangan yang ditanyakan
+    ke AI bisa bertambah saat "Susun ringkasan brain" ditekan.
+- **Tes:**
+  - unit: Louvain, betweenness, peta brain, dan sinyal tetangga;
+  - database: ekstraksi beberapa rekaman dan peta brain (dua kelompok dan dua penghubung; orang luar tidak melihat
+    apa pun).
+- **Diuji di browser** (Main Brain pemilik, laptop dan lebar HP): 6 kelompok berwarna, buka semua awan, dan fokus
+  awal di HP. Konsep gabungan Main Brain masih hasil penyusunan lama. Bahan baru dan sinyal tetangga baru berlaku
+  setelah pemilik menekan "Susun ringkasan brain", yang belum dijalankan supaya jatah AI tidak terpakai.
+- **Belum:** potongan 3 (mind map per jenis sesi) dan 4 (set uji).
 
 ## 34. Warna mode gelap yang lebih nyaman
 

@@ -5,9 +5,11 @@ import {
   collectCandidates,
   conceptKey,
   cosine,
-  decide,
+  decideWithNeighbors,
   embeddingText,
   mergeRelations,
+  neighborKeys,
+  sharedNeighbors,
   toVectorLiteral,
   type Candidate,
   type RecordingMap,
@@ -69,16 +71,35 @@ export async function mergeBrainConcepts(
 ): Promise<MergeResult> {
   const candidates = collectCandidates(maps);
 
-  // Nama dan ejaan lain konsep yang sudah ada dikenali tanpa embedding.
-  const known = await withUser(databaseUrl, ownerId, async (tx) => {
+  // Nama dan ejaan lain konsep yang sudah ada dikenali tanpa embedding; hubungan tersimpan untuk sinyal tetangga.
+  const { known, storedRelations } = await withUser(databaseUrl, ownerId, async (tx) => {
     const result = await tx.execute(sql`select id, name, aliases from concepts where brain_id = ${brainId}`);
-    return z.array(knownRow).parse(result.rows);
+    const rels = await tx.execute(sql`select from_concept, to_concept from relations where brain_id = ${brainId}`);
+    return {
+      known: z.array(knownRow).parse(result.rows),
+      storedRelations: z.array(z.object({ from_concept: z.string(), to_concept: z.string() })).parse(rels.rows),
+    };
   });
   const storedOf = new Map<string, string>();
   for (const k of known) {
     storedOf.set(conceptKey(k.name), k.id);
     for (const a of k.aliases) storedOf.set(conceptKey(a), k.id);
   }
+
+  // Tetangga konsep tersimpan, sebagai kunci nama dan ejaan lain tetangganya.
+  const keysOfStored = new Map(known.map((k) => [k.id, [k.name, ...k.aliases].map(conceptKey)]));
+  const storedNeighbors = new Map<string, Set<string>>();
+  for (const r of storedRelations) {
+    for (const [a, b] of [
+      [r.from_concept, r.to_concept],
+      [r.to_concept, r.from_concept],
+    ]) {
+      const set = storedNeighbors.get(a) ?? new Set<string>();
+      for (const key of keysOfStored.get(b) ?? []) set.add(key);
+      storedNeighbors.set(a, set);
+    }
+  }
+  const candidateNeighbors = neighborKeys(maps);
 
   const unknown = candidates.filter((c) => !storedOf.has(c.key));
   const vectors: number[][] = [];
@@ -146,9 +167,18 @@ export async function mergeBrainConcepts(
     else fresh[target.index].aliases.push(candidate.name);
   };
 
+  const sharedWith = (candidate: Candidate, target: Target) => {
+    const mine = candidateNeighbors.get(candidate.key);
+    if (target.kind === "stored") {
+      return sharedNeighbors(mine, storedNeighbors.get(target.id), [candidate.key, ...(keysOfStored.get(target.id) ?? [])]);
+    }
+    const other = fresh[target.index].candidate;
+    return sharedNeighbors(mine, candidateNeighbors.get(other.key), [candidate.key, other.key]);
+  };
+
   for (const [index, candidate] of unknown.entries()) {
     const match = best(index);
-    const decision = decide(match?.sim ?? null);
+    const decision = decideWithNeighbors(match?.sim ?? null, match ? sharedWith(candidate, match.target) : 0);
     if (decision === "merge" && match) {
       mergeInto(candidate, match.target);
       merged++;
