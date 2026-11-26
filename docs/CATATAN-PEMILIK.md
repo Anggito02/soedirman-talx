@@ -12,7 +12,14 @@ Anda, setelah release-gate.
    - Pilih A "Batu nila", B "Malam lembut", atau C "Nila redup". Tombol "Bandingkan berdampingan" menampilkan
      keempatnya sekaligus.
    - Setelah dipilih, nilainya saya pasang ke aplikasi.
-2. **Temuan LOW release-gate lama:** 15 temuan (7 dari bagian 28/31/32, 8 dari bagian 33). Rinciannya ada di
+2. **Release-gate baru (27 November): GO dengan catatan**, laporannya di `docs/RELEASE_REPORT.md`. Tidak ada
+   CRITICAL/HIGH. Ada 4 MEDIUM yang menunggu keputusan Anda; belum ada yang saya perbaiki.
+   - Saran saya, perbaiki sebelum merge:
+     - jeda untuk "Susun ulang summary", supaya jatah AI tidak bisa dihabiskan lewat bolak-balik centang Main Brain;
+     - validasi Zod di sakelar "Buat summary otomatis".
+   - **Merge ke `main` menunggu izin Anda.** Sampai deploy, jangan membuat rekaman lewat server lokal di laptop. Kode
+     baru bisa membuat rekaman "Transkrip siap" yang belum dikenali kode produksi.
+3. **Temuan LOW release-gate lama:** 15 temuan (7 dari bagian 28/31/32, 8 dari bagian 33). Rinciannya ada di
    `docs/RELEASE_REPORT.md` versi sebelumnya (git: commit `2727349`).
 
 ## Uji manual

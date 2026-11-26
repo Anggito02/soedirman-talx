@@ -908,3 +908,89 @@ export const shareLinks = pgTable(
     pgPolicy("share_links_delete", { for: "delete", using: manageShare(t) }),
   ],
 ).enableRLS();
+
+/**
+ * Suntingan mind map dan peta konsep (docs/PLAN.md bagian 35): satu baris per rekaman, versi summary (brain), dan jenis
+ * peta. `version` naik setiap simpan; simpan mensyaratkan kunci masih dipegang dan `version` sama dengan yang dibaca
+ * penyunting, jadi suntingan tidak pernah saling menimpa diam-diam.
+ */
+export const mapKind = pgEnum("map_kind", ["mindmap", "concept"]);
+
+/** Baca sama dengan summary versi itu: pemilik rekaman, atau anggota Collective Brain untuk versi tim. */
+const readMapEdit = (recordingId: unknown, brainId: unknown) =>
+  sql`${ownsRecording(recordingId)}
+    or (${canReadBrain(brainId)} and exists (select 1 from brains b where b.id = ${brainId} and b.type = 'collective'))`;
+/**
+ * Tulis: pemilik rekaman untuk versi Main Brain dan Private Brain miliknya; editor dan pemilik Collective Brain untuk
+ * versi tim, selama rekamannya ada di brain itu.
+ */
+const writeMapEdit = (recordingId: unknown, brainId: unknown) =>
+  sql`${canEditBrain(brainId)} and (
+    (${ownsRecording(recordingId)} and exists (select 1 from brains b where b.id = ${brainId} and b.type <> 'collective'))
+    or (${recordingInBrain(recordingId, brainId)} and exists (select 1 from brains b where b.id = ${brainId} and b.type = 'collective')))`;
+
+export const mapEdits = pgTable(
+  "map_edits",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    recordingId: uuid("recording_id")
+      .notNull()
+      .references(() => recordings.id, { onDelete: "cascade" }),
+    brainId: uuid("brain_id")
+      .notNull()
+      .references(() => brains.id, { onDelete: "cascade" }),
+    kind: mapKind("kind").notNull(),
+    doc: jsonb("doc").notNull(),
+    version: integer("version").notNull().default(1),
+    /** Sidik bahan AI yang menjadi dasar suntingan; berbeda dari sekarang berarti ada versi AI baru. */
+    sourceHash: text("source_hash"),
+    editedBy: text("edited_by").references(() => profiles.id, { onDelete: "set null" }),
+    editedAt: timestamp("edited_at", { withTimezone: true }),
+    lockedBy: text("locked_by").references(() => profiles.id, { onDelete: "set null" }),
+    lockExpiresAt: timestamp("lock_expires_at", { withTimezone: true }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    uniqueIndex("map_edits_target_idx").on(t.recordingId, t.brainId, t.kind),
+    index("map_edits_brain_id_idx").on(t.brainId),
+    check("map_edits_doc_size", sql`octet_length(${t.doc}::text) <= 300000`),
+    pgPolicy("map_edits_read", { for: "select", using: readMapEdit(t.recordingId, t.brainId) }),
+    pgPolicy("map_edits_insert", { for: "insert", withCheck: writeMapEdit(t.recordingId, t.brainId) }),
+    pgPolicy("map_edits_update", {
+      for: "update",
+      using: writeMapEdit(t.recordingId, t.brainId),
+      withCheck: writeMapEdit(t.recordingId, t.brainId),
+    }),
+    pgPolicy("map_edits_delete", { for: "delete", using: writeMapEdit(t.recordingId, t.brainId) }),
+  ],
+).enableRLS();
+
+/** Riwayat suntingan: satu salinan per sesi menyunting, paling banyak 10 per peta (bagian 35). */
+export const mapEditVersions = pgTable(
+  "map_edit_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    editId: uuid("edit_id")
+      .notNull()
+      .references(() => mapEdits.id, { onDelete: "cascade" }),
+    doc: jsonb("doc").notNull(),
+    version: integer("version").notNull(),
+    savedBy: text("saved_by").references(() => profiles.id, { onDelete: "set null" }),
+    savedAt: timestamp("saved_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("map_edit_versions_edit_idx").on(t.editId, t.savedAt),
+    pgPolicy("map_edit_versions_read", {
+      for: "select",
+      using: sql`exists (select 1 from map_edits e where e.id = ${t.editId})`,
+    }),
+    pgPolicy("map_edit_versions_write", {
+      for: "insert",
+      withCheck: sql`exists (select 1 from map_edits e where e.id = ${t.editId} and ${writeMapEdit(sql`e.recording_id`, sql`e.brain_id`)})`,
+    }),
+    pgPolicy("map_edit_versions_delete", {
+      for: "delete",
+      using: sql`exists (select 1 from map_edits e where e.id = ${t.editId} and ${writeMapEdit(sql`e.recording_id`, sql`e.brain_id`)})`,
+    }),
+  ],
+).enableRLS();

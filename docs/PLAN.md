@@ -2050,4 +2050,22 @@ untuk orang yang menerima link berbagi.
 4. Link berbagi menampilkan suntingan terbaru, penanda "disunting", dan unduh PNG/PDF.
 5. Tanda "Ada versi AI baru" dengan perbandingan, dan peta brain memakai suntingan rekaman.
 
-**Status 26 November 2026:** disepakati, belum dikerjakan. Dijadwalkan paling akhir, sesudah bagian 33.
+**Status 27 November 2026:** potongan 1 selesai di `fase-1`, belum di produksi.
+- **Migrasi `0031` sudah dijalankan.** Isinya enum `map_kind`, tabel `map_edits` dan `map_edit_versions` dengan RLS,
+  dan `GRANT` ke `app_user`. Hanya menambah; kode lama tidak memakainya.
+- **Dokumen** divalidasi `src/lib/maps/edit-doc.ts`:
+  - batas 200 KB per dokumen, ditambah pemeriksaan ukuran di database;
+  - mind map paling banyak 500 simpul dan kedalaman 6;
+  - peta konsep paling banyak 400 konsep dan 1.500 hubungan;
+  - warna dipilih dari palet token peta 1–8.
+- **Penyimpanan** ada di `src/lib/maps/edit-store.ts`:
+  - kunci diambil dengan baris yang dikunci `for update`, ditambah indeks unik untuk pembuatan baris bersamaan;
+  - simpan mensyaratkan kunci dan `version`;
+  - pengambilalihan oleh pemilik Collective Brain menaikkan `version`;
+  - riwayat 10 salinan, satu per sesi menyunting.
+- **Tes `tests/db/map-edits.test.ts`** mencakup:
+  - dua penyunting berebut kunci;
+  - simpan tanpa kunci, versi kedaluwarsa, dan dokumen tidak sah;
+  - pengambilalihan;
+  - hak viewer dan orang luar, serta batas 10 versi;
+  - penghapusan berantai.
