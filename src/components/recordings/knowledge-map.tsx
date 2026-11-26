@@ -1,10 +1,21 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, Expand, Minus, Plus, Scan, X } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { edgeLabel, LABEL_HEIGHT, NODE_HEIGHT } from "@/lib/recordings/concept-layout";
 import { cloudNodeKey, initialOpenClouds, layoutRecordingMap, type MapEdge, type MapLayout, type MapNode } from "@/lib/recordings/cloud-layout";
-import { OTHER_CLOUD, type RecordingMap } from "@/lib/recordings/recording-map";
+import { OTHER_CLOUD, type MapRelation, type RecordingMap } from "@/lib/recordings/recording-map";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
@@ -65,7 +76,6 @@ function MapCanvas({
   const svg = useRef<SVGSVGElement>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<{ start: { x: number; y: number }; origin: View; dist: number; mid: { x: number; y: number } } | null>(null);
-  const byKey = new Map(layout.nodes.map((n) => [n.key, n]));
   const box = layout.viewBox;
 
   /** Koordinat layar menjadi koordinat peta (sebelum geser dan perbesar). */
@@ -136,19 +146,6 @@ function MapCanvas({
     startGesture();
   }
 
-  const dimEdge = (e: MapEdge) => near !== null && !(near.has(e.from) && near.has(e.to) && (e.from === selected || e.to === selected));
-  const nodeHandlers = (n: MapNode) => ({
-    // Tekan simpul tidak memulai geser latar.
-    onPointerDown: (event: ReactPointerEvent) => event.stopPropagation(),
-    onClick: () => (n.kind === "cloud" ? onToggleCloud(n.cloud) : onSelect(n.key)),
-    onKeyDown: (event: KeyboardEvent) => {
-      if (event.key !== "Enter" && event.key !== " ") return;
-      event.preventDefault();
-      if (n.kind === "cloud") onToggleCloud(n.cloud);
-      else onSelect(n.key);
-    },
-  });
-
   return (
     <svg
       ref={svg}
@@ -169,6 +166,49 @@ function MapCanvas({
         </marker>
       </defs>
       <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
+        <MapContent layout={layout} selected={selected} near={near} onSelect={onSelect} onToggleCloud={onToggleCloud} arrow={arrow} />
+      </g>
+    </svg>
+  );
+}
+
+/**
+ * Isi peta (awan, garis, label, simpul). Ber-memo: saat peta digeser atau diperbesar, hanya atribut `transform` di
+ * induknya yang berubah, jadi isi ini tidak digambar ulang setiap frame (docs/PLAN.md bagian 33, perbaikan
+ * release-gate).
+ */
+const MapContent = memo(function MapContent({
+  layout,
+  selected,
+  near,
+  onSelect,
+  onToggleCloud,
+  arrow,
+}: {
+  layout: MapLayout;
+  selected: string | null;
+  near: Set<string> | null;
+  onSelect: (key: string) => void;
+  onToggleCloud: (id: string) => void;
+  arrow: string;
+}) {
+  const t = useT();
+  const byKey = new Map(layout.nodes.map((n) => [n.key, n]));
+  const cloudById = new Map(layout.clouds.map((c) => [c.id, c]));
+  const dimEdge = (e: MapEdge) => near !== null && !(near.has(e.from) && near.has(e.to) && (e.from === selected || e.to === selected));
+  const nodeHandlers = (n: MapNode) => ({
+    // Tekan simpul tidak memulai geser latar.
+    onPointerDown: (event: ReactPointerEvent) => event.stopPropagation(),
+    onClick: () => (n.kind === "cloud" ? onToggleCloud(n.cloud) : onSelect(n.key)),
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      if (n.kind === "cloud") onToggleCloud(n.cloud);
+      else onSelect(n.key);
+    },
+  });
+  return (
+    <>
         {layout.clouds
           .filter((c) => c.open)
           .map((c) => (
@@ -229,7 +269,7 @@ function MapCanvas({
           const isSelected = n.key === selected;
           const dim = near !== null && !near.has(n.key);
           const h = heightOf(n);
-          const box = layout.clouds.find((c) => c.id === n.cloud);
+          const box = cloudById.get(n.cloud);
           const cloudCount = n.kind === "cloud" ? box?.count ?? 0 : 0;
           const color = cloudColor(box?.color ?? -1);
           return (
@@ -277,10 +317,12 @@ function MapCanvas({
             </g>
           );
         })}
-      </g>
-    </svg>
+    </>
   );
-}
+});
+
+/** Tidak pernah berubah: dipakai untuk tahu apakah komponen sudah berjalan di browser (bukan render server). */
+const subscribeNever = () => () => {};
 
 const SMALL_QUERY = "(max-width: 639px)";
 const subscribeSmall = (onChange: () => void) => {
@@ -355,115 +397,46 @@ function Toolbar({
 }
 
 /**
- * `kind`: `recording` untuk peta rekaman (garis putus-putus = hubungan lemah), `brain` untuk peta brain (garis tebal =
- * disebut di lebih banyak rekaman, bingkai kuning = konsep penghubung antarkelompok).
+ * Daftar kartu konsep per awan. Ber-memo, jadi tidak ikut digambar ulang saat peta digeser. Lompatan dari kartu ke
+ * konsep lain menggulir dan memfokuskan kartu tujuan setelah awannya terbuka (bukan pada render yang sama).
  */
-export function KnowledgeMap({ map, kind = "recording" }: { map: RecordingMap; kind?: "recording" | "brain" }) {
+const ConceptCards = memo(function ConceptCards({
+  map,
+  relationsOf,
+  open,
+  selected,
+  onToggleCloud,
+  onSelect,
+  onJump,
+  jump,
+}: {
+  map: RecordingMap;
+  relationsOf: ReadonlyMap<string, MapRelation[]>;
+  open: ReadonlySet<string>;
+  selected: string | null;
+  onToggleCloud: (id: string) => void;
+  onSelect: (key: string) => void;
+  onJump: (key: string) => void;
+  /** Lompatan terakhir dari kartu; `n` berubah setiap kali, supaya lompatan ke konsep yang sama tetap jalan. */
+  jump: { key: string; n: number } | null;
+}) {
   const t = useT();
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => initialOpenClouds(map));
-  const [picked, setPicked] = useState<string | null>(null);
-  const [hideWeak, setHideWeak] = useState(false);
-  const [full, setFull] = useState(false);
-  const [view, setViewState] = useState<View>(START);
-  const dialog = useRef<HTMLDialogElement>(null);
   const cards = useRef(new Map<string, HTMLElement>());
-
-  const shown = useMemo(() => (hideWeak ? { ...map, relations: map.relations.filter((r) => !r.weak) } : map), [map, hideWeak]);
-  const layout = useMemo(() => layoutRecordingMap(shown, open), [shown, open]);
-  const setView = (update: (v: View) => View) => setViewState(update);
-
-  // Layar sempit: peta utuh terlalu kecil untuk dibaca, jadi tampilan awal langsung fokus ke awan pusat. Disesuaikan
-  // saat render (bukan di effect), sekali saja; "Pas layar" tetap menampilkan seluruh peta.
-  const small = useSyncExternalStore(subscribeSmall, isSmallScreen, () => false);
-  const [focused, setFocused] = useState(false);
-  if (small && !focused) {
-    setFocused(true);
-    setViewState(focusView(layout));
-  }
+  const nameOf = useMemo(() => new Map(map.concepts.map((c) => [c.key, c.nama])), [map]);
+  const select = onSelect;
+  const toggleCloud = onToggleCloud;
+  const jumpTo = onJump;
 
   useEffect(() => {
-    const el = dialog.current;
-    if (!el) return;
-    if (full && !el.open) el.showModal();
-    if (!full && el.open) el.close();
-  }, [full]);
-
-  const nameOf = useMemo(() => new Map(map.concepts.map((c) => [c.key, c.nama])), [map]);
-  const cloudOf = useMemo(() => new Map(map.concepts.map((c) => [c.key, c.cloud])), [map]);
-  const selected = picked !== null && nameOf.has(picked) ? picked : null;
-  const near = selected
-    ? new Set([selected, ...shown.relations.filter((r) => r.from === selected || r.to === selected).flatMap((r) => [r.from, r.to])])
-    : null;
-  const toggleCloud = (id: string) =>
-    setOpen((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  const select = (key: string) => setPicked((current) => (current === key ? null : key));
-  /** Dari kartu: pilih konsep lain, buka awannya di peta, lalu bawa kartunya ke layar. */
-  const jump = (key: string) => {
-    setPicked(key);
-    const cloud = cloudOf.get(key);
-    if (cloud) setOpen((current) => (current.has(cloud) ? current : new Set([...current, cloud])));
-    const card = cards.current.get(key);
+    if (!jump) return;
+    const card = cards.current.get(jump.key);
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     card?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "nearest" });
     card?.focus({ preventScroll: true });
-  };
-
-  if (map.concepts.length === 0) return null;
-  const allOpen = map.clouds.every((c) => open.has(c.id));
-  const box = layout.viewBox;
-  const toolbar = (
-    <Toolbar
-      full={full}
-      onFull={() => setFull((f) => !f)}
-      setView={setView}
-      center={{ x: box.x + box.w / 2, y: box.y + box.h / 2 }}
-      hideWeak={hideWeak}
-      onHideWeak={() => setHideWeak((h) => !h)}
-      hasWeak={map.relations.some((r) => r.weak)}
-      allOpen={allOpen}
-      onAll={() => setOpen(allOpen ? new Set() : new Set(map.clouds.map((c) => c.id)))}
-    />
-  );
-  const canvas = (isFull: boolean) => (
-    <MapCanvas layout={layout} selected={selected} near={near} onSelect={select} onToggleCloud={toggleCloud} full={isFull} view={view} setView={setView} />
-  );
+  }, [jump]);
 
   return (
-    <figure className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3">
-        <p className="text-sm text-muted-foreground">
-          <span className="hidden sm:inline">{t("Seret latar untuk menggeser, Ctrl + gulir untuk memperbesar.")} </span>
-          <span className="sm:hidden">{t("Ketuk Layar penuh untuk menggeser dan mencubit peta.")} </span>
-          {kind === "brain"
-            ? t("Warna menandai kelompok konsep yang saling terkait. Garis tebal: hubungan yang disebut di lebih banyak rekaman. Bingkai kuning putus-putus: konsep penghubung antarkelompok.")
-            : t("Garis tebal: hubungan yang sering disebut. Garis putus-putus: hubungan yang belum tampak disebut di bagian transkrip sumbernya.")}</p>
-        {toolbar}
-        <div className="h-[min(65vh,620px)] min-h-72 overflow-hidden rounded-2xl border border-border bg-card">{!full && canvas(false)}</div>
-      </div>
-
-      <dialog
-        ref={dialog}
-        onClose={() => setFull(false)}
-        aria-label={t("Peta konsep layar penuh")}
-        className="m-0 h-dvh max-h-none w-screen max-w-none bg-background p-0 backdrop:bg-black/40"
-      >
-        {full && (
-          <div className="flex h-full flex-col gap-3 p-3 sm:p-4">
-            {toolbar}
-            <div className="min-h-0 flex-1 overflow-hidden rounded-2xl border border-border bg-card">{canvas(true)}</div>
-          </div>
-        )}
-      </dialog>
-
-      <div className="flex flex-col gap-3">
-        <h3 className="text-base font-bold text-nila-pekat">
-          {t("Daftar konsep")}{" "}<span className="font-semibold text-muted-foreground">({map.concepts.length})</span>
-        </h3>
+    <>
         {map.clouds.map((cloud, ci) => {
           const members = map.concepts.filter((c) => c.cloud === cloud.id).sort((a, b) => b.rank - a.rank);
           return (
@@ -484,7 +457,7 @@ export function KnowledgeMap({ map, kind = "recording" }: { map: RecordingMap; k
               </summary>
               <div className="columns-1 gap-3 px-3 pb-3 md:columns-2">
                 {members.map((c) => {
-                  const mine = shown.relations.filter((r) => r.from === c.key || r.to === c.key);
+                  const mine = relationsOf.get(c.key) ?? [];
                   const isSelected = c.key === selected;
                   return (
                     <article
@@ -521,7 +494,7 @@ export function KnowledgeMap({ map, kind = "recording" }: { map: RecordingMap; k
                             const other = outgoing ? r.to : r.from;
                             const Icon = outgoing ? ArrowRight : ArrowLeft;
                             const otherButton = (
-                              <button type="button" onClick={() => jump(other)} className="tap rounded font-semibold text-nila underline-offset-2 hover:underline">
+                              <button type="button" onClick={() => jumpTo(other)} className="tap rounded font-semibold text-nila underline-offset-2 hover:underline">
                                 {nameOf.get(other)}
                               </button>
                             );
@@ -553,6 +526,141 @@ export function KnowledgeMap({ map, kind = "recording" }: { map: RecordingMap; k
             </details>
           );
         })}
+    </>
+  );
+});
+
+/**
+ * `kind`: `recording` untuk peta rekaman (garis putus-putus = hubungan lemah), `brain` untuk peta brain (garis tebal =
+ * disebut di lebih banyak rekaman, bingkai kuning = konsep penghubung antarkelompok).
+ */
+export function KnowledgeMap({ map, kind = "recording" }: { map: RecordingMap; kind?: "recording" | "brain" }) {
+  const t = useT();
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => initialOpenClouds(map));
+  const [picked, setPicked] = useState<string | null>(null);
+  const [hideWeak, setHideWeak] = useState(false);
+  const [full, setFull] = useState(false);
+  const [view, setViewState] = useState<View>(START);
+  const [jump, setJump] = useState<{ key: string; n: number } | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  const shown = useMemo(() => (hideWeak ? { ...map, relations: map.relations.filter((r) => !r.weak) } : map), [map, hideWeak]);
+  // Tata letak dihitung di browser saja, bukan di server saat render pertama: biayanya tumbuh dengan ukuran peta, dan
+  // batas CPU Worker paket gratis 10 ms (docs/PLAN.md bagian 33, perbaikan release-gate).
+  const mounted = useSyncExternalStore(subscribeNever, () => true, () => false);
+  const layout = useMemo(() => (mounted ? layoutRecordingMap(shown, open) : null), [mounted, shown, open]);
+  const setView = useCallback((update: (v: View) => View) => setViewState(update), []);
+
+  // Layar sempit: peta utuh terlalu kecil untuk dibaca, jadi tampilan awal langsung fokus ke awan pusat. Disesuaikan
+  // saat render (bukan di effect), sekali saja; "Pas layar" tetap menampilkan seluruh peta.
+  const small = useSyncExternalStore(subscribeSmall, isSmallScreen, () => false);
+  const [focused, setFocused] = useState(false);
+  if (small && !focused && layout) {
+    setFocused(true);
+    setViewState(focusView(layout));
+  }
+
+  useEffect(() => {
+    const el = dialog.current;
+    if (!el) return;
+    if (full && !el.open) el.showModal();
+    if (!full && el.open) el.close();
+  }, [full]);
+
+  const keys = useMemo(() => new Set(map.concepts.map((c) => c.key)), [map]);
+  const cloudOf = useMemo(() => new Map(map.concepts.map((c) => [c.key, c.cloud])), [map]);
+  /** Hubungan tiap konsep, dikelompokkan sekali (bukan disaring ulang untuk setiap kartu). */
+  const relationsOf = useMemo(() => {
+    const result = new Map<string, MapRelation[]>();
+    for (const r of shown.relations) {
+      for (const key of r.from === r.to ? [r.from] : [r.from, r.to]) result.set(key, [...(result.get(key) ?? []), r]);
+    }
+    return result;
+  }, [shown]);
+  const selected = picked !== null && keys.has(picked) ? picked : null;
+  const near = useMemo(
+    () => (selected ? new Set([selected, ...(relationsOf.get(selected) ?? []).flatMap((r) => [r.from, r.to])]) : null),
+    [selected, relationsOf],
+  );
+  const toggleCloud = useCallback(
+    (id: string) =>
+      setOpen((current) => {
+        const next = new Set(current);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      }),
+    [],
+  );
+  const select = useCallback((key: string) => setPicked((current) => (current === key ? null : key)), []);
+  /** Dari kartu: pilih konsep lain, buka awannya, lalu (setelah awan terbuka) bawa kartunya ke layar. */
+  const jumpTo = useCallback(
+    (key: string) => {
+      setPicked(key);
+      const cloud = cloudOf.get(key);
+      if (cloud) setOpen((current) => (current.has(cloud) ? current : new Set([...current, cloud])));
+      setJump((current) => ({ key, n: (current?.n ?? 0) + 1 }));
+    },
+    [cloudOf],
+  );
+
+  if (map.concepts.length === 0) return null;
+  const allOpen = map.clouds.every((c) => open.has(c.id));
+  const box = layout?.viewBox ?? { x: 0, y: 0, w: 0, h: 0 };
+  const toolbar = (
+    <Toolbar
+      full={full}
+      onFull={() => setFull((f) => !f)}
+      setView={setView}
+      center={{ x: box.x + box.w / 2, y: box.y + box.h / 2 }}
+      hideWeak={hideWeak}
+      onHideWeak={() => setHideWeak((h) => !h)}
+      hasWeak={map.relations.some((r) => r.weak)}
+      allOpen={allOpen}
+      onAll={() => setOpen(allOpen ? new Set() : new Set(map.clouds.map((c) => c.id)))}
+    />
+  );
+  const canvas = (isFull: boolean) =>
+    layout ? (
+      <MapCanvas layout={layout} selected={selected} near={near} onSelect={select} onToggleCloud={toggleCloud} full={isFull} view={view} setView={setView} />
+    ) : (
+      <p role="status" className="flex h-full items-center justify-center text-sm text-muted-foreground">
+        {t("Menyusun peta…")}
+      </p>
+    );
+
+  return (
+    <figure className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-muted-foreground">
+          <span className="hidden sm:inline">{t("Seret latar untuk menggeser, Ctrl + gulir untuk memperbesar.")} </span>
+          <span className="sm:hidden">{t("Ketuk Layar penuh untuk menggeser dan mencubit peta.")} </span>
+          {kind === "brain"
+            ? t("Warna menandai kelompok konsep yang saling terkait. Garis tebal: hubungan yang disebut di lebih banyak rekaman. Bingkai kuning putus-putus: konsep penghubung antarkelompok.")
+            : t("Garis tebal: hubungan yang sering disebut. Garis putus-putus: hubungan yang belum tampak disebut di bagian transkrip sumbernya.")}</p>
+        {toolbar}
+        <div className="h-[min(65vh,620px)] min-h-72 overflow-hidden rounded-2xl border border-border bg-card">{!full && canvas(false)}</div>
+      </div>
+
+      <dialog
+        ref={dialog}
+        onClose={() => setFull(false)}
+        aria-label={t("Peta konsep layar penuh")}
+        className="m-0 h-dvh max-h-none w-screen max-w-none bg-background p-0 backdrop:bg-black/40"
+      >
+        {full && (
+          <div className="flex h-full flex-col gap-3 p-3 sm:p-4">
+            {toolbar}
+            <div className="min-h-0 flex-1 overflow-hidden rounded-2xl border border-border bg-card">{canvas(true)}</div>
+          </div>
+        )}
+      </dialog>
+
+      <div className="flex flex-col gap-3">
+        <h3 className="text-base font-bold text-nila-pekat">
+          {t("Daftar konsep")}{" "}<span className="font-semibold text-muted-foreground">({map.concepts.length})</span>
+        </h3>
+        <ConceptCards map={map} relationsOf={relationsOf} open={open} selected={selected} onToggleCloud={toggleCloud} onSelect={select} onJump={jumpTo} jump={jump} />
         <p className="text-xs text-muted-foreground">
           <ArrowRight className="inline size-3 text-kunyit" aria-hidden="true" /> {t("hubungan dari konsep itu,")}{" "}
           <ArrowLeft className="inline size-3 text-kunyit" aria-hidden="true" /> {t("hubungan menuju konsep itu.")}</p>

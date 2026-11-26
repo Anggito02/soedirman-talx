@@ -20,32 +20,38 @@ export function pageRank(
   { damping = 0.85, iterations = 60 }: { damping?: number; iterations?: number } = {},
 ): Map<string, number> {
   const n = keys.length;
-  const rank = new Map<string, number>(keys.map((k) => [k, n === 0 ? 0 : 1 / n]));
-  if (n === 0) return rank;
+  if (n === 0) return new Map();
 
-  const neighbors = new Map<string, Array<{ key: string; weight: number }>>(keys.map((k) => [k, []]));
+  // Array angka, bukan Map per iterasi: peta berawan disusun di setiap render halaman, dan batas CPU Worker paket
+  // gratis 10 ms (docs/PLAN.md bagian 33, perbaikan release-gate).
+  const index = new Map(keys.map((k, i) => [k, i]));
+  const from: number[] = [];
+  const to: number[] = [];
+  const weight: number[] = [];
+  const total = new Float64Array(n);
   for (const e of edges) {
-    if (e.from === e.to || !neighbors.has(e.from) || !neighbors.has(e.to)) continue;
+    const a = index.get(e.from);
+    const b = index.get(e.to);
+    if (a === undefined || b === undefined || a === b) continue;
     const w = Math.max(0, e.weight);
-    neighbors.get(e.from)!.push({ key: e.to, weight: w });
-    neighbors.get(e.to)!.push({ key: e.from, weight: w });
+    from.push(a, b);
+    to.push(b, a);
+    weight.push(w, w);
+    total[a] += w;
+    total[b] += w;
   }
-  const total = new Map([...neighbors].map(([k, list]) => [k, list.reduce((sum, x) => sum + x.weight, 0)]));
 
-  for (let i = 0; i < iterations; i++) {
+  let rank = new Float64Array(n).fill(1 / n);
+  let next = new Float64Array(n);
+  for (let iter = 0; iter < iterations; iter++) {
     // Konsep tanpa hubungan membagi nilainya rata ke semua konsep.
     let dangling = 0;
-    for (const k of keys) if ((total.get(k) ?? 0) === 0) dangling += rank.get(k)!;
-    const next = new Map<string, number>(keys.map((k) => [k, (1 - damping) / n + (damping * dangling) / n]));
-    for (const k of keys) {
-      const sum = total.get(k) ?? 0;
-      if (sum === 0) continue;
-      const share = (damping * rank.get(k)!) / sum;
-      for (const nb of neighbors.get(k)!) next.set(nb.key, next.get(nb.key)! + share * nb.weight);
-    }
-    for (const k of keys) rank.set(k, next.get(k)!);
+    for (let i = 0; i < n; i++) if (total[i] === 0) dangling += rank[i];
+    next.fill((1 - damping) / n + (damping * dangling) / n);
+    for (let e = 0; e < from.length; e++) next[to[e]] += (damping * rank[from[e]] * weight[e]) / total[from[e]];
+    [rank, next] = [next, rank];
   }
-  return rank;
+  return new Map(keys.map((k, i) => [k, rank[i]]));
 }
 
 /** Kunci dengan nilai tertinggi; seri dimenangkan yang lebih dulu di `keys`. */

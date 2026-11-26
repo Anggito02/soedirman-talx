@@ -55,13 +55,18 @@ const STOPWORDS = new Set([
   "tentang", "secara", "antara", "serta", "juga", "adalah", "ialah", "sebagai", "tahun", "hari", "baru",
 ]);
 
+const ASCII = /^[\x20-\x7E\s]*$/;
+
+/** Huruf kecil, tanpa tanda diakritik, tanda baca jadi spasi. Jalur cepat untuk teks ASCII (kebanyakan transkrip). */
 const normalize = (text: string) =>
-  text
-    .toLocaleLowerCase("id")
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
+  ASCII.test(text)
+    ? text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+    : text
+        .toLocaleLowerCase("id")
+        .normalize("NFD")
+        .replace(/\p{M}/gu, "")
+        .replace(/[^\p{L}\p{N}]+/gu, " ")
+        .trim();
 
 /**
  * Apakah nama konsep tampak disebut di teks: nama lengkapnya, atau semua kata utamanya (urutan bebas). Satu kata umum
@@ -69,16 +74,30 @@ const normalize = (text: string) =>
  * ("pembangunan" / "pembangunannya") tetap cocok.
  */
 export function mentions(text: string, name: string): boolean {
-  return mentionsIn(` ${normalize(text)} `, name);
+  return matches(` ${normalize(text)} `, matcher(name));
 }
 
-/** Seperti `mentions`, untuk teks yang sudah dinormalkan dan diapit spasi (supaya transkrip panjang dinormalkan sekali). */
-function mentionsIn(hay: string, name: string): boolean {
-  const needle = normalize(name);
-  if (!needle) return false;
-  if (hay.includes(` ${needle}`)) return true;
-  const words = needle.split(" ").filter((w) => w.length >= 4 && !STOPWORDS.has(w));
-  return words.length > 0 && words.every((w) => hay.includes(` ${w.length > 6 ? w.slice(0, -2) : w}`));
+/** Nama konsep yang sudah dinormalkan sekali: nama lengkap dan kata utamanya (dipotong imbuhan akhirnya). */
+interface Matcher {
+  needle: string;
+  words: string[];
+}
+
+/** Nama dan kata utama sudah diawali spasi, supaya pencarian di ribuan segmen tidak membuat string baru tiap kali. */
+function matcher(name: string): Matcher {
+  const normalized = normalize(name);
+  const words = normalized
+    .split(" ")
+    .filter((w) => w.length >= 4 && !STOPWORDS.has(w))
+    .map((w) => ` ${w.length > 6 ? w.slice(0, -2) : w}`);
+  return { needle: normalized ? ` ${normalized}` : "", words };
+}
+
+/** Teks harus sudah dinormalkan dan diapit spasi (supaya transkrip panjang dinormalkan sekali). */
+function matches(hay: string, m: Matcher): boolean {
+  if (!m.needle) return false;
+  if (hay.includes(m.needle)) return true;
+  return m.words.length > 0 && m.words.every((w) => hay.includes(w));
 }
 
 const SPEAKER_LABEL = /^pembicara \d+$/;
@@ -103,8 +122,70 @@ export function buildRecordingMap(input: RecordingMapInput): RecordingMap {
   const rename = input.rename ?? ((text: string) => text);
   const segments = [...input.segments].sort((a, b) => a.seq - b.seq).map((s) => ({ seq: s.seq, hay: ` ${normalize(s.text)} ` }));
   const hayOf = new Map(segments.map((s) => [s.seq, s.hay]));
+  // Biaya CPU (batas Worker paket gratis 10 ms): nama dinormalkan sekali, dan daftar segmen yang menyebut tiap nama
+  // dihitung sekali, lalu dipakai ulang untuk konsep dan semua hubungannya.
+  const matchers = new Map<string, Matcher>();
+  const matcherOf = (name: string) => {
+    let m = matchers.get(name);
+    if (!m) matchers.set(name, (m = matcher(name)));
+    return m;
+  };
+  const mentionsIn = (hay: string, name: string) => matches(hay, matcherOf(name));
+
+  // Indeks kata: tiap segmen dipecah sekali, lalu pencarian hanya memeriksa segmen yang memuat kata-katanya, bukan
+  // memindai semua segmen per konsep. Hasilnya sama dengan `matches` pada setiap segmen.
+  const tokenSegments = new Map<string, number[]>();
+  segments.forEach((s, i) => {
+    for (const token of new Set(s.hay.split(" "))) {
+      if (!token) continue;
+      const list = tokenSegments.get(token);
+      if (list) list.push(i);
+      else tokenSegments.set(token, [i]);
+    }
+  });
+  const sortedTokens = [...tokenSegments.keys()].sort();
+  /** Segmen yang memuat kata berawalan `prefix` (sama dengan `hay.includes(" " + prefix)`). */
+  const withPrefix = (prefix: string): Set<number> => {
+    let lo = 0;
+    let hi = sortedTokens.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (sortedTokens[mid] < prefix) lo = mid + 1;
+      else hi = mid;
+    }
+    const found = new Set<number>();
+    for (let i = lo; i < sortedTokens.length && sortedTokens[i].startsWith(prefix); i++) for (const s of tokenSegments.get(sortedTokens[i])!) found.add(s);
+    return found;
+  };
+  const indexCache = new Map<string, Set<number>>();
+  /** Posisi (indeks urut) segmen yang menyebut nama itu. */
+  const mentionIndexes = (name: string) => {
+    let found = indexCache.get(name);
+    if (!found) {
+      const m = matcherOf(name);
+      found = new Set<number>();
+      if (m.needle) {
+        // Nama lengkap: kata pertamanya harus utuh bila nama lebih dari satu kata, lalu dicocokkan apa adanya.
+        const tokens = m.needle.trim().split(" ");
+        const candidates = tokens.length > 1 ? (tokenSegments.get(tokens[0]) ?? []) : withPrefix(tokens[0]);
+        for (const i of candidates) if (segments[i].hay.includes(m.needle)) found.add(i);
+        // Semua kata utama: irisan segmen yang memuat tiap kata.
+        if (m.words.length > 0) {
+          let common = withPrefix(m.words[0].trim());
+          for (const word of m.words.slice(1)) {
+            if (common.size === 0) break;
+            const segs = withPrefix(word.trim());
+            common = new Set([...common].filter((i) => segs.has(i)));
+          }
+          for (const i of common) found.add(i);
+        }
+      }
+      indexCache.set(name, found);
+    }
+    return found;
+  };
   /** Segmen yang menyebut nama itu. */
-  const findMentions = (name: string) => segments.filter((s) => mentionsIn(s.hay, name)).map((s) => s.seq);
+  const findMentions = (name: string) => [...mentionIndexes(name)].map((i) => segments[i].seq);
 
   // Konsep bernama sama di beberapa bagian rekaman disatukan; sumbernya digabung.
   const concepts = new Map<string, { nama: string; definisi: string; sumber: Set<number> }>();
@@ -143,15 +224,21 @@ export function buildRecordingMap(input: RecordingMapInput): RecordingMap {
     const a = concepts.get(conceptKey(h.dari));
     const b = concepts.get(conceptKey(h.ke));
     if (!a || !b) continue;
+    // Irisan daftar segmen kedua konsep: posisi i atau i + 1. Yang dicatat hanya segmen yang memang menyebut salah
+    // satu konsep.
+    const inA = mentionIndexes(a.nama);
+    const inB = mentionIndexes(b.nama);
     const both = new Set<number>();
-    const either = (hay: string) => mentionsIn(hay, a.nama) || mentionsIn(hay, b.nama);
-    for (let i = 0; i < segments.length; i++) {
-      const next = segments[i + 1];
-      const pair = segments[i].hay + (next?.hay ?? "");
-      if (!(mentionsIn(pair, a.nama) && mentionsIn(pair, b.nama))) continue;
-      // Yang dicatat hanya segmen yang memang menyebut salah satu konsep.
-      if (either(segments[i].hay)) both.add(segments[i].seq);
-      if (next && either(next.hay)) both.add(next.seq);
+    const starts = new Set<number>();
+    for (const i of [...inA, ...inB]) {
+      starts.add(i);
+      if (i > 0) starts.add(i - 1);
+    }
+    for (const i of starts) {
+      const hasA = inA.has(i) || inA.has(i + 1);
+      const hasB = inB.has(i) || inB.has(i + 1);
+      if (!hasA || !hasB) continue;
+      for (const j of [i, i + 1]) if (j < segments.length && (inA.has(j) || inB.has(j))) both.add(segments[j].seq);
     }
     addRelation(h.dari, h.ke, h.label, both);
   }

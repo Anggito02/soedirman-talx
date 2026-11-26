@@ -194,10 +194,14 @@ function relax(nodes: PlacedNode[], edges: PlacedEdge[]): void {
     fy[i] += y;
   };
 
-  for (let iter = 0; iter < 500; iter++) {
+  // Kelompok besar (puluhan konsep ke atas) memakai putaran lebih sedikit: biaya tiap putaran tumbuh kuadratik, dan
+  // peta besar digambar di HP (docs/PLAN.md bagian 33, perbaikan release-gate).
+  const rounds = nodes.length > 60 ? 160 : 500;
+  const settle = Math.round(rounds * 0.7);
+  for (let iter = 0; iter < rounds; iter++) {
     fx.fill(0);
     fy.fill(0);
-    const late = iter >= 350; // putaran terakhir: hanya membereskan tumpukan.
+    const late = iter >= settle; // putaran terakhir: hanya membereskan tumpukan.
 
     for (const { a, b, lw } of links) {
       const A = nodes[a];

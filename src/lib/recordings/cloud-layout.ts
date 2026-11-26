@@ -95,8 +95,28 @@ function pack(items: Item[], maxW: number): { w: number; h: number; offsets: Arr
   return { w: width, h: y + rowH, offsets };
 }
 
+/**
+ * Tata letak isi awan disimpan sementara (kunci: anggota dan hubungannya), supaya membuka atau menutup satu awan,
+ * "Buka semua awan", dan menyembunyikan hubungan lemah tidak menghitung ulang awan yang isinya sama.
+ */
+const itemCache = new Map<string, Item[]>();
+const ITEM_CACHE_SIZE = 64;
+
 /** Isi awan yang terbuka: kelompok konsep yang saling tersambung, lalu konsep yang hanya tersambung ke awan lain. */
 function openCloudItems(map: RecordingMap, cloudId: string): Item[] {
+  const memberKeys = map.concepts.filter((c) => c.cloud === cloudId).map((c) => `${c.key}:${c.nama}`);
+  const memberSet = new Set(map.concepts.filter((c) => c.cloud === cloudId).map((c) => c.key));
+  const relationKeys = map.relations.filter((r) => memberSet.has(r.from) && memberSet.has(r.to)).map((r) => `${r.from}>${r.to}:${r.label}`);
+  const cacheKey = `${cloudId}|${memberKeys.join(",")}|${relationKeys.join(",")}`;
+  const cached = itemCache.get(cacheKey);
+  if (cached) return cached;
+  const items = computeCloudItems(map, cloudId);
+  if (itemCache.size >= ITEM_CACHE_SIZE) itemCache.delete(itemCache.keys().next().value!);
+  itemCache.set(cacheKey, items);
+  return items;
+}
+
+function computeCloudItems(map: RecordingMap, cloudId: string): Item[] {
   const members = map.concepts.filter((c) => c.cloud === cloudId).sort((a, b) => b.rank - a.rank);
   const keyOfName = new Map(members.map((c) => [conceptKey(c.nama), c.key]));
   const nameOf = new Map(members.map((c) => [c.key, c.nama]));

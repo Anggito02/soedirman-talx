@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectCandidates, conceptKey, decide, decideWithNeighbors, embeddingText, mergeRelations, neighborKeys, sharedNeighbors, toVectorLiteral } from "./merge";
+import { brainMaterial, collectCandidates, conceptKey, decide, decideWithNeighbors, embeddingText, mergeRelations, neighborKeys, sharedNeighbors, toVectorLiteral } from "./merge";
 
 describe("penggabungan konsep", () => {
   it("memutuskan dari kemiripan: satukan, tanyakan AI, atau konsep baru", () => {
@@ -77,5 +77,33 @@ describe("sinyal tetangga", () => {
     expect(sharedNeighbors(n.get("dana desa"), n.get("anggaran desa"))).toBe(1);
     expect(sharedNeighbors(new Set(["a", "b", "x"]), new Set(["a", "b", "y"]), ["a"])).toBe(1);
     expect(sharedNeighbors(undefined, new Set(["a"]))).toBe(0);
+  });
+});
+
+describe("bahan penyatuan brain dari ekstraksi", () => {
+  it("peta ringkas tetap utuh; konsep ekstraksi dibatasi yang paling banyak disebut; hubungan hanya di antara yang terpilih", () => {
+    const material = brainMaterial(
+      "r1",
+      { konsep: [{ nama: "Dana desa", definisi: "" }], hubungan: [] },
+      [
+        {
+          konsep: [
+            { nama: "dana desa", definisi: "x", sumber: [1, 2, 3] },
+            { nama: "Jalan", definisi: "", sumber: [1, 2] },
+            { nama: "Jembatan", definisi: "", sumber: [4] },
+            { nama: "Pembicara 1", definisi: "", sumber: [1, 2, 3, 4] },
+          ],
+          hubungan: [
+            { dari: "Jalan", ke: "Dana desa", label: "dibiayai" },
+            { dari: "Jembatan", ke: "Dana desa", label: "dibiayai" },
+          ],
+        },
+        { konsep: [{ nama: "Gorong-gorong", definisi: "", sumber: [5, 6] }], hubungan: [] },
+      ],
+      2,
+    );
+    expect(material.konsep.map((k) => k.nama)).toEqual(["Dana desa", "Jalan", "Gorong-gorong"]);
+    expect(material.hubungan.map((h) => `${h.dari}>${h.ke}`)).toEqual(["Jalan>Dana desa"]);
+    expect(brainMaterial("r2", { konsep: [], hubungan: [] }, [], 10)).toEqual({ recordingId: "r2", konsep: [], hubungan: [] });
   });
 });

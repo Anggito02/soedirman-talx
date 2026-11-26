@@ -99,6 +99,44 @@ export function isEmptyKhusus(khusus: Khusus): boolean {
   }
 }
 
+/** Bagian khusus memuat bahan mind map per jenis sesi (isu rapat, kode interview, atau contoh pembelajaran). */
+export function hasMindMapMaterial(khusus: Khusus): boolean {
+  switch (khusus.jenis) {
+    case "learning":
+      return (khusus.contoh ?? []).length > 0;
+    case "interview":
+      return khusus.tema.some((t) => (t.kode ?? []).length > 0);
+    case "meeting":
+      return (khusus.isu ?? []).length > 0;
+  }
+}
+
+/**
+ * Penyusunan ulang bagian khusus lama: isi lama dipertahankan bila hasil baru kosong di bagian itu, supaya tabel
+ * tugas, uji pemahaman, atau tema tidak hilang hanya karena kali ini model tidak menemukannya.
+ */
+export function keepOldContent(old: Khusus, fresh: Khusus): Khusus {
+  if (old.jenis !== fresh.jenis) return fresh;
+  switch (fresh.jenis) {
+    case "learning": {
+      const prev = old as Extract<Khusus, { jenis: "learning" }>;
+      return { ...fresh, ujiDiri: fresh.ujiDiri.length > 0 ? fresh.ujiDiri : prev.ujiDiri };
+    }
+    case "interview": {
+      const prev = old as Extract<Khusus, { jenis: "interview" }>;
+      return {
+        ...fresh,
+        tema: fresh.tema.length > 0 ? fresh.tema : prev.tema,
+        perbedaan: fresh.perbedaan.length > 0 ? fresh.perbedaan : prev.perbedaan,
+      };
+    }
+    case "meeting": {
+      const prev = old as Extract<Khusus, { jenis: "meeting" }>;
+      return { ...fresh, tugas: fresh.tugas.length > 0 ? fresh.tugas : prev.tugas };
+    }
+  }
+}
+
 /** Rapat: daftar datar keluaran AI disusun menjadi pohon isu → usulan → alasan, dan keputusan per isu. */
 export function nestMeeting(output: z.infer<typeof tasksOutputSchema>): Extract<Khusus, { jenis: "meeting" }> {
   const isu = output.isu.map((issue, i) => ({

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { AiProviderError, WorkersAiJsonGenerator, type AiRunner } from "@/lib/ai/workers-ai";
 import { readAsUser, withUser } from "@/lib/db/client";
 import { recordings } from "@/lib/db/schema";
-import { buildKhusus, claimKhusus, hasFormat, needsKhususUpgrade, releaseKhusus, saveKhusus } from "@/lib/pipeline/format";
+import { buildKhusus, claimKhusus, hasFormat, hasMindMapMaterial, keepOldContent, needsKhususUpgrade, releaseKhusus, saveKhusus } from "@/lib/pipeline/format";
 import { summarySchema } from "@/lib/pipeline/schemas";
 import { loadExtractions, loadJob, loadSegmentSeqs, logUsage } from "@/lib/pipeline/store";
 import { databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
@@ -65,7 +65,16 @@ export async function POST(_request: Request, { params }: Context) {
         validSeqs,
       });
       await logUsage(db, user.id, { recordingId: id, stage: "format-jenis", model: built.model, usage: built.usage });
-      if (!(await saveKhusus(db, user.id, target, built.khusus, { onlyIfMissing: true }))) {
+      // Penyusunan ulang bagian khusus lama (release-gate 26 November 2026): tanpa bahan mind map yang bersumber, tidak
+      // ada yang disimpan dan klaim dilepas, jadi pemilik bisa mencoba lagi. Bila ada, isi lama yang kosong di hasil
+      // baru (mis. tabel tugas) dipertahankan.
+      const old = parsed.data.khusus;
+      if (old && !hasMindMapMaterial(built.khusus)) {
+        await releaseKhusus(db, user.id, target);
+        return jsonError(422, "Model tidak menemukan bahan mind map yang bersumber. Bagian lama tetap dipakai; coba lagi nanti.");
+      }
+      const toSave = old ? keepOldContent(old, built.khusus) : built.khusus;
+      if (!(await saveKhusus(db, user.id, target, toSave, { onlyIfMissing: true }))) {
         return jsonError(409, "Bagian khusus rekaman ini sudah ada.");
       }
       return Response.json({ status: "done" });

@@ -1065,6 +1065,10 @@ export const EN: Record<string, string> = {
     "Code",
   "Contoh":
     "Example",
+  "Model tidak menemukan bahan mind map yang bersumber. Bagian lama tetap dipakai; coba lagi nanti.":
+    "The model found no sourced material for the mind map. The existing section is kept; try again later.",
+  "Menyusun peta…":
+    "Laying out the map…",
   "Kelola Link":
     "Manage links",
   "{n} link aktif":

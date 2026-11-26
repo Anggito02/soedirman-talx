@@ -1,6 +1,7 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep, type WorkflowStepConfig } from "cloudflare:workers";
 import { NonRetryableError } from "cloudflare:workflows";
 import { AiProviderError, WorkersAiEmbedder, WorkersAiJsonGenerator, type AiRunner } from "@/lib/ai/workers-ai";
+import { brainMaterial } from "@/lib/concepts/merge";
 import { mergeBrainConcepts } from "@/lib/concepts/store";
 import { DEFAULT_PREFS } from "@/lib/prefs/schemas";
 import { loadBrainSource, saveBrainSummary, updateBrainSummary } from "./brain-store";
@@ -45,21 +46,14 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
         const source = await loadBrainSource(db, ownerId, brainId);
         if (!source || source.recordings.length === 0) return { concepts: 0 };
         const generator = new WorkersAiJsonGenerator(ai);
-        // Bahan: peta ringkas tiap rekaman ditambah konsep dan hubungan dari ekstraksinya (bagian 33, potongan 2),
-        // sama dengan bahan peta berawan rekaman.
+        // Bahan: peta ringkas tiap rekaman ditambah konsep ekstraksi yang paling banyak disebut (bagian 33). Dibatasi
+        // per rekaman supaya panggilan embedding dan konfirmasi tetap di bawah batas permintaan keluar Worker.
         const extracted = await loadExtractionsOf(db, ownerId, source.recordings.map((r) => r.id));
         const result = await mergeBrainConcepts(
           db,
           ownerId,
           brainId,
-          source.recordings.map((r) => {
-            const parts = extracted.get(r.id) ?? [];
-            return {
-              recordingId: r.id,
-              konsep: [...r.layers.peta.konsep, ...parts.flatMap((p) => p.konsep)],
-              hubungan: [...r.layers.peta.hubungan, ...parts.flatMap((p) => p.hubungan)],
-            };
-          }),
+          source.recordings.map((r) => brainMaterial(r.id, r.layers.peta, extracted.get(r.id) ?? [])),
           {
             embed: (texts) => new WorkersAiEmbedder(ai).embed(texts),
             confirm: async (pairs) => {

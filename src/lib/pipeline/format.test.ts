@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanKhusus, isEmptyKhusus, needsKhususUpgrade, nestMeeting, nestThemes } from "./format";
+import { cleanKhusus, hasMindMapMaterial, isEmptyKhusus, keepOldContent, needsKhususUpgrade, nestMeeting, nestThemes } from "./format";
 import { khususSchema, selfTestSchema, summarySchema, tasksOutputSchema, tasksSchema, themesOutputSchema, themesSchema } from "./schemas";
 
 const valid = new Set([1, 2, 3]);
@@ -146,6 +146,22 @@ describe("bagian khusus per jenis sesi", () => {
     expect(themes.tema[0].kode?.[0].kutipan[0]).toEqual({ teks: "Licin sekali", sumber: [1] });
     const cleaned = cleanKhusus(themes, valid);
     expect(cleaned.jenis === "interview" ? cleaned.tema.map((t) => t.kutipan[0]?.teks) : null).toEqual(["Licin sekali", "Sumur kering"]);
+  });
+
+  it("penyusunan ulang: hanya disimpan bila ada bahan mind map; isi lama yang kosong di hasil baru dipertahankan", () => {
+    const oldMeeting = { jenis: "meeting" as const, tugas: [{ apa: "Siapkan usulan", siapa: "Ayu", tenggat: "", sumber: [1] }] };
+    const fresh = cleanKhusus({ jenis: "meeting", tugas: [], isu: [{ pertanyaan: "Di mana?", sumber: [1], usulan: [], keputusan: [] }] }, valid);
+    expect(hasMindMapMaterial(fresh)).toBe(true);
+    expect(hasMindMapMaterial(cleanKhusus({ jenis: "meeting", tugas: oldMeeting.tugas }, valid))).toBe(false);
+    const kept = keepOldContent(oldMeeting, fresh);
+    expect(kept.jenis === "meeting" && [kept.tugas.length, kept.isu?.length, kept.versi]).toEqual([1, 1, 2]);
+
+    const oldLearning = { jenis: "learning" as const, ujiDiri: [{ pertanyaan: "x?", jawaban: "y", sumber: [1] }] };
+    const freshLearning = cleanKhusus({ jenis: "learning", ujiDiri: [], contoh: [{ konsep: "A", teks: "b", sumber: [2] }] }, valid);
+    expect(hasMindMapMaterial(freshLearning)).toBe(true);
+    const keptLearning = keepOldContent(oldLearning, freshLearning);
+    expect(keptLearning.jenis === "learning" && keptLearning.ujiDiri).toHaveLength(1);
+    expect(hasMindMapMaterial(cleanKhusus({ jenis: "interview", tema: [{ judul: "T", ringkas: "", kutipan: [{ teks: "a", sumber: [1] }] }], perbedaan: [] }, valid))).toBe(false);
   });
 
   it("bagian khusus lama (tanpa versi) perlu disusun ulang untuk mind map baru", () => {

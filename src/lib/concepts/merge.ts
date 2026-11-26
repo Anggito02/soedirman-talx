@@ -157,3 +157,47 @@ export function cosine(a: number[], b: number[]): number {
 export function toVectorLiteral(values: number[]): string {
   return `[${values.join(",")}]`;
 }
+
+/**
+ * Konsep ekstraksi per rekaman yang ikut bahan penyatuan brain (docs/PLAN.md bagian 33, perbaikan release-gate).
+ * Tanpa batas, rekaman 3 jam memberi sekitar 430 konsep dan panggilan embedding serta konfirmasi bisa melampaui batas
+ * 50 permintaan keluar per Worker.
+ */
+export const MAX_EXTRACTED_CONCEPTS = 10;
+
+/**
+ * Bahan satu rekaman: peta ringkasnya, ditambah konsep ekstraksi yang paling banyak disebut (jumlah segmen sumber,
+ * paling banyak `limit`, yang belum ada di peta ringkas) dan hubungan ekstraksi di antara konsep yang terpilih.
+ */
+export function brainMaterial(
+  recordingId: string,
+  peta: { konsep: RecordingMap["konsep"]; hubungan: RecordingMap["hubungan"] },
+  parts: ReadonlyArray<{
+    konsep: Array<{ nama: string; definisi: string; sumber: number[] }>;
+    hubungan: Array<{ dari: string; ke: string; label: string }>;
+  }>,
+  limit = MAX_EXTRACTED_CONCEPTS,
+): RecordingMap {
+  const fromPeta = new Set(peta.konsep.map((k) => conceptKey(k.nama)));
+  const found = new Map<string, { nama: string; definisi: string; seqs: Set<number>; order: number }>();
+  for (const part of parts) {
+    for (const k of part.konsep) {
+      const key = conceptKey(k.nama);
+      if (!key || SPEAKER_LABEL.test(key) || fromPeta.has(key)) continue;
+      const entry = found.get(key) ?? { nama: k.nama.trim(), definisi: k.definisi.trim(), seqs: new Set<number>(), order: found.size };
+      for (const s of k.sumber) entry.seqs.add(s);
+      if (!entry.definisi && k.definisi.trim()) entry.definisi = k.definisi.trim();
+      found.set(key, entry);
+    }
+  }
+  const extra = [...found.entries()].sort(([, a], [, b]) => b.seqs.size - a.seqs.size || a.order - b.order).slice(0, Math.max(0, limit));
+  const kept = new Set([...fromPeta, ...extra.map(([key]) => key)]);
+  return {
+    recordingId,
+    konsep: [...peta.konsep, ...extra.map(([, e]) => ({ nama: e.nama, definisi: e.definisi }))],
+    hubungan: [
+      ...peta.hubungan,
+      ...parts.flatMap((p) => p.hubungan).filter((h) => kept.has(conceptKey(h.dari)) && kept.has(conceptKey(h.ke))),
+    ],
+  };
+}

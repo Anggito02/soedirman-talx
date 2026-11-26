@@ -1594,6 +1594,10 @@ Disepakati dengan pemilik proyek 26 November 2026 lewat tanya-jawab, berdasarkan
     bila ekstraksi tidak ada.
 - **Pemeriksaan sumber hubungan (tanpa AI):** nama konsep, atau setidaknya kata utamanya, dicari di teks segmen
   sumber hubungan (teks koreksi bila ada). Bila salah satu konsep tidak ditemukan, hubungan ditandai lemah.
+  **Biaya CPU** (perbaikan release-gate 26 November 2026, temuan HIGH): peta disusun di setiap render halaman,
+  sedangkan batas CPU Worker paket gratis 10 ms. Karena itu nama konsep dinormalkan sekali, daftar segmen yang
+  menyebut tiap konsep dihitung sekali, dan sumber hubungan diambil dari irisan daftar itu, bukan memindai semua
+  segmen per hubungan.
 - **Analisis graf** (`src/lib/recordings/concept-graph.ts`, kode biasa yang dites unit):
   - PageRank untuk konsep pusat;
   - deteksi komunitas Louvain untuk peta brain;
@@ -1691,8 +1695,10 @@ Disepakati dengan pemilik proyek 26 November 2026 lewat tanya-jawab, berdasarkan
     tetangga ditanyakan ke AI. Sinyal ini tidak pernah menyatukan tanpa konfirmasi AI, sesuai aturan "bila ragu,
     anggap berbeda";
   - bahan penyatuan kini peta ringkas ditambah konsep dan hubungan dari ekstraksi tiap rekaman
-    (`loadExtractionsOf`, satu kueri untuk semua rekaman). Konsep yang diberi embedding dan pasangan yang ditanyakan
-    ke AI bisa bertambah saat "Susun ringkasan brain" ditekan.
+    (`loadExtractionsOf`, satu kueri untuk semua rekaman). **Dibatasi (perbaikan release-gate 26 November 2026,
+    temuan HIGH):** paling banyak 10 konsep ekstraksi per rekaman, yaitu yang paling banyak disebut (jumlah segmen
+    sumber), ditambah hubungan antar-konsep yang terpilih. Tanpa batas, rekaman 3 jam memberi sekitar 430 konsep,
+    dan panggilan embedding serta konfirmasi bisa melampaui batas 50 permintaan keluar per Worker.
 - **Tes:**
   - unit: Louvain, betweenness, peta brain, dan sinyal tetangga;
   - database: ekstraksi beberapa rekaman dan peta brain (dua kelompok dan dua penghubung; orang luar tidak melihat
@@ -1771,6 +1777,33 @@ Disepakati dengan pemilik proyek 26 November 2026 lewat tanya-jawab, berdasarkan
 
 **Status bagian 33, 26 November 2026:** keempat potongan selesai di branch `fase-1`, belum di produksi. Sisa:
 mind map interview dan pembelajaran belum diuji dengan AI sungguhan, dan release-gate sebelum merge.
+
+**Perbaikan release-gate pertama bagian 33 (NO-GO, 2 HIGH dan 4 MEDIUM), 26 November 2026, atas izin pemilik:**
+- **HIGH — bahan penyatuan brain:** paling banyak 10 konsep ekstraksi per rekaman (`brainMaterial` di
+  `src/lib/concepts/merge.ts`).
+- **HIGH — biaya CPU peta rekaman** (`recording-map.ts`, `concept-graph.ts`):
+  - nama konsep dinormalkan sekali;
+  - indeks kata atas transkrip, jadi pencarian sebutan hanya memeriksa segmen yang memuat kata-katanya;
+  - jalur cepat normalisasi untuk teks ASCII;
+  - PageRank memakai array angka;
+  - tata letak peta dihitung di browser saja, bukan di server saat render pertama.
+
+  Hasil pengukuran rekaman 3 jam buatan (415 konsep, rata-rata setelah pemanasan): 295 ms menjadi 23 ms. Rekaman
+  nyata 53 menit, panggilan pertama: 37 ms menjadi 28 ms, dengan hasil peta yang sama persis. Batas CPU paket gratis
+  10 ms belum tercapai pada panggilan pertama untuk rekaman panjang; bila Cloudflare menolak permintaan karena batas
+  CPU, langkah berikutnya adalah menyimpan hasil peta per versi summary.
+- **MEDIUM — penyusunan ulang bagian khusus:** tanpa bahan mind map yang bersumber, tidak ada yang disimpan dan klaim
+  dilepas (galat 422, tombol tetap ada). Isi lama yang kosong di hasil baru, mis. tabel tugas, dipertahankan
+  (`hasMindMapMaterial`, `keepOldContent`).
+- **MEDIUM — lompat ke konsep di awan tertutup:** gulir dan fokus berjalan setelah awan terbuka.
+- **MEDIUM — render per frame saat geser dan zoom:** isi peta (`MapContent`) dan daftar kartu (`ConceptCards`)
+  ber-memo; hubungan per konsep dikelompokkan sekali.
+- **MEDIUM — `relax` untuk awan besar:** 160 putaran untuk kelompok di atas 60 konsep (sebelumnya 500), dan hasil tata
+  letak per awan disimpan sementara.
+- **Uji:**
+  - `npm run check` lulus 189 tes, dan test:db lulus 113 tes;
+  - di browser (laptop dan lebar HP): geser latar, lompat ke awan tertutup (awan terbuka, kartu terpilih dan
+    mendapat fokus), peta brain, dan fokus awal di HP.
 
 ## 34. Warna mode gelap yang lebih nyaman
 
