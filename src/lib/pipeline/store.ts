@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { AiUsage } from "@/lib/ai/types";
 import { readAsUser, withUser, type UserTransaction } from "@/lib/db/client";
 import {
+  brainRecordings,
   brains,
   extractions,
   recordingChunks,
@@ -24,6 +25,7 @@ import {
   type SummaryLayers,
 } from "./schemas";
 import type { SessionType } from "./prompts";
+import type { SummaryContextMode } from "./summary-context";
 
 /**
  * Akses database untuk alur pemrosesan. Semua kueri berjalan atas nama pemilik rekaman lewat
@@ -56,6 +58,8 @@ export interface Job {
   prefs: SummaryPrefs;
   /** Summary sudah diminta; bila belum, rantai berhenti setelah transkripsi (docs/PLAN.md bagian 29). */
   summaryRequested: boolean;
+  /** Rekaman masuk Main Brain; bila tidak, summary dasar disusun netral (docs/PLAN.md bagian 30). */
+  inMainBrain: boolean;
 }
 
 export async function loadJob(databaseUrl: string, ownerId: string, recordingId: string): Promise<Job> {
@@ -80,6 +84,10 @@ export async function loadJob(databaseUrl: string, ownerId: string, recordingId:
       .where(and(eq(brains.ownerId, ownerId), eq(brains.type, "main")));
     if (!main) throw new Error("Main Brain pemilik tidak ditemukan");
     const glossary = await glossaryHints(tx, recordingId);
+    const [membership] = await tx
+      .select({ brainId: brainRecordings.brainId })
+      .from(brainRecordings)
+      .where(and(eq(brainRecordings.brainId, main.id), eq(brainRecordings.recordingId, recordingId)));
     return {
       recordingId,
       ownerId,
@@ -95,6 +103,7 @@ export async function loadJob(databaseUrl: string, ownerId: string, recordingId:
       prefs: readPrefs(main.summaryPrefs),
       // Summary diminta saat dibuat (pengaturan "Buat summary otomatis") atau lewat tombol (docs/PLAN.md bagian 29).
       summaryRequested: rec.summaryRequestedAt !== null,
+      inMainBrain: membership !== undefined,
     };
   });
 }
@@ -261,6 +270,8 @@ export interface QualityNote extends QualityReport {
   dropped: number;
   rewritten: boolean;
   promptVersion: string;
+  /** Konteks summary dasar: pribadi (Main Brain) atau netral (docs/PLAN.md bagian 30). */
+  konteks: SummaryContextMode;
 }
 
 export async function saveSummary(

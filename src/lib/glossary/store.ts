@@ -29,6 +29,9 @@ export async function glossaryHints(tx: UserTransaction, recordingId: string): P
   const result = await tx.execute(sql`
     select term from glossary_terms
     where brain_id in (select brain_id from brain_recordings where recording_id = ${recordingId})
+       -- Kamus Main Brain pemilik tetap dipakai walau rekamannya tidak masuk Main Brain (docs/PLAN.md bagian 30).
+       or brain_id in (select b.id from brains b join recordings r on r.owner_id = b.owner_id
+                       where r.id = ${recordingId} and b.type = 'main')
     group by lower(term), term
     order by max(updated_at) desc
     limit ${MAX_GLOSSARY_HINTS}`);

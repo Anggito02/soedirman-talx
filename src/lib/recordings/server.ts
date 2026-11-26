@@ -27,11 +27,11 @@ export function isUuid(value: string): boolean {
   return UUID.test(value);
 }
 
-/** Memulai alur pemrosesan untuk satu rekaman. */
-export async function startPipeline(recordingId: string, ownerId: string): Promise<string> {
+/** Memulai alur pemrosesan untuk satu rekaman; `resummarize` menyusun ulang summary dasar (docs/PLAN.md bagian 30). */
+export async function startPipeline(recordingId: string, ownerId: string, options: { resummarize?: boolean } = {}): Promise<string> {
   const instance = await env.PIPELINE.create({
     id: `${recordingId}-${Date.now()}`,
-    params: { recordingId, ownerId },
+    params: { recordingId, ownerId, ...(options.resummarize ? { resummarize: true } : {}) },
   });
   return instance.id;
 }

@@ -52,7 +52,7 @@ export async function PUT(_request: Request, { params }: Context) {
 /**
  * Mengeluarkan rekaman dari brain (aturan 5): summary versi brain itu, status penyusunannya, keterkaitan konsepnya,
  * konsep yang hanya berasal darinya, dan summary brain yang memuatnya ikut terhapus. Boleh oleh pemilik rekaman
- * atau pemilik brain. Dari Main Brain tidak boleh: setiap rekaman selalu ada di sana.
+ * atau pemilik brain. Dari Main Brain hanya oleh pemilik rekaman (docs/PLAN.md bagian 30); summary dasarnya tetap.
  */
 export async function DELETE(_request: Request, { params }: Context) {
   const user = await requireUser();
@@ -65,7 +65,7 @@ export async function DELETE(_request: Request, { params }: Context) {
   });
   const ok = z.object({ ok: z.boolean() }).safeParse(rows[0]);
   if (!ok.success || !ok.data.ok) {
-    return jsonError(404, "Rekaman tidak bisa dikeluarkan dari brain ini (Main Brain, atau kamu bukan pemilik rekaman maupun brain-nya).");
+    return jsonError(404, "Rekaman tidak bisa dikeluarkan dari brain ini (kamu bukan pemilik rekaman maupun brain-nya).");
   }
   return new Response(null, { status: 204 });
 }

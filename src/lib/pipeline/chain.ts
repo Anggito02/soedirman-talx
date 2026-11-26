@@ -30,7 +30,18 @@ export interface ChainParams {
   speakersDone?: number[];
   /** Unit opsional yang gagal dan dilewati (mis. "format"). */
   skipped?: string[];
+  /**
+   * Summary dasar disusun ulang walau sudah ada ("Susun ulang summary", docs/PLAN.md bagian 30). Dimatikan setelah
+   * summary baru tersimpan; sisa rantainya ditandai `RESUMMARY_DONE`.
+   */
+  resummarize?: boolean;
 }
+
+/**
+ * Penanda di `skipped` untuk rantai susun ulang summary: ringkasan pembicara dan saran koneksi dilewati, karena
+ * keduanya tidak bergantung pada konteks Main Brain dan sudah ada.
+ */
+export const RESUMMARY_DONE = "ulang-summary";
 
 export type Unit =
   | { kind: "transcribe-stream" }
@@ -71,7 +82,7 @@ export function nextUnitBeforeSpeakers(input: ChainInput): Exclude<Unit, { kind:
     const missing = Array.from({ length: input.partCount }, (_, i) => i).filter((i) => !extracted.has(i));
     if (missing.length > 0) return { kind: "extract", partSeqs: missing.slice(0, PARTS_PER_HOP) };
   }
-  if (!input.hasSummary) return { kind: "summary" };
+  if (!input.hasSummary || input.params.resummarize) return { kind: "summary" };
   if (input.formatApplicable && !input.hasKhusus && !(input.params.skipped ?? []).includes("format")) return { kind: "format" };
   return null;
 }
@@ -91,6 +102,7 @@ export function waitsForSummaryRequest(
 
 /** Unit pembicara berikutnya, atau penyelesaian bila semua pembicara sudah dirangkum. */
 export function nextSpeakerUnit(candidates: number[], params: ChainParams): Extract<Unit, { kind: "speakers" } | { kind: "finish" }> {
+  if ((params.skipped ?? []).includes(RESUMMARY_DONE)) return { kind: "finish" };
   const done = new Set(params.speakersDone ?? []);
   const pending = candidates.filter((speaker) => !done.has(speaker));
   return pending.length > 0 ? { kind: "speakers", speakers: pending.slice(0, SPEAKERS_PER_HOP) } : { kind: "finish" };
@@ -114,6 +126,7 @@ export function continuation(params: ChainParams, currentInstanceId: string, pat
     chunksDone: params.chunksDone ?? [],
     speakersDone: params.speakersDone ?? [],
     skipped: params.skipped ?? [],
+    ...(params.resummarize ? { resummarize: true } : {}),
     ...patch,
   };
 }

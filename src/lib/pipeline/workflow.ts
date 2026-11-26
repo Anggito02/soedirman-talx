@@ -30,11 +30,13 @@ import {
   nextInstanceId,
   nextSpeakerUnit,
   nextUnitBeforeSpeakers,
+  RESUMMARY_DONE,
   waitsForSummaryRequest,
   type ChainParams,
 } from "./chain";
 import { cleanExtraction, cleanSpeakerSummary } from "./postprocess";
 import { summarizeWithCheck } from "./summarize";
+import { baseSummaryContext } from "./summary-context";
 import { extractionPrompt, PROMPT_VERSION, speakerPrompt } from "./prompts";
 import { extractionSchema, speakerSummarySchema } from "./schemas";
 import { startBrainVersion } from "@/lib/brains/versions";
@@ -310,14 +312,16 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
         await step.do("summary", AI_STEP, async () => {
           await updateRecording(db, ownerId, recordingId, { status: "summarizing", progress: "Menyusun ringkasan" });
           const [all, segments] = await Promise.all([loadExtractions(db, ownerId, recordingId), loadSegments(db, ownerId, recordingId)]);
+          // Konteks pribadi hanya untuk rekaman di Main Brain; selain itu netral (docs/PLAN.md bagian 30).
+          const own = baseSummaryContext(job);
           const result = await summarizeWithCheck(new WorkersAiJsonGenerator(ai), {
             base: {
               sessionType: job.sessionType,
               title: job.title,
               durationText: formatTime(segments[segments.length - 1]?.endMs ?? 0),
-              context: { summary: job.brainSummary },
+              context: own.context,
               parts: all,
-              prefs: job.prefs,
+              prefs: own.prefs,
             },
             extracted: all,
             transcript: new Map(segments.map((s) => [s.seq, s.text])),
@@ -328,11 +332,18 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
             recordingId,
             brainId: job.mainBrainId,
             layers: result.layers,
-            quality: { ...result.quality, dropped: result.dropped, rewritten: result.rewritten, promptVersion: PROMPT_VERSION },
+            quality: {
+              ...result.quality,
+              dropped: result.dropped,
+              rewritten: result.rewritten,
+              promptVersion: PROMPT_VERSION,
+              konteks: own.mode,
+            },
             model: result.model,
           });
         });
-        await handOff();
+        // Susun ulang summary (bagian 30): bagian khusus disusun lagi dari summary baru, sisanya dilewati.
+        await handOff(params.resummarize ? { resummarize: false, skipped: [...(params.skipped ?? []), RESUMMARY_DONE] } : {});
         return;
       }
 
@@ -433,7 +444,9 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
         return;
       }
 
-      // Saran koneksi (bagian 11) dihitung setelah rekaman selesai; kegagalannya tidak menggagalkan rekaman.
+      // Saran koneksi (bagian 11) dihitung setelah rekaman selesai; kegagalannya tidak menggagalkan rekaman. Rantai susun
+      // ulang summary melewatinya, karena saran koneksi dihitung dari ekstraksi yang tidak berubah.
+      if ((params.skipped ?? []).includes(RESUMMARY_DONE)) return;
       try {
         await step.do("saran-koneksi", AI_STEP, async () => {
           // Embedding lama (sebelum rekaman diproses ulang) dihapus supaya dihitung dari ekstraksi terbaru.

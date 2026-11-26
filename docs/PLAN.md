@@ -1448,6 +1448,31 @@ Disepakati dengan pemilik proyek lewat tanya jawab, 25 November 2026. Sebelumnya
     Main Brain;
   - tes unit bahwa prompt summary netral tidak memuat konteks dan preferensi pribadi.
 
+**Status 27 November 2026:** selesai di `fase-1`, belum di produksi.
+- **Migrasi `0030`** (sudah dijalankan) mengganti fungsi `remove_recording_from_brain`. Untuk Main Brain:
+  - hanya pemilik rekaman yang boleh mengeluarkan;
+  - yang dihapus hanya keanggotaan dan keterkaitan konsep;
+  - summary dasar, status penyusunannya, dan link berbagi summary dasar tetap ada.
+- **Penyesuaian dari rancangan:** ringkasan Main Brain dan profil pengetahuannya **tidak dihapus** saat rekaman
+  dikeluarkan.
+  - Ringkasan itu otomatis ditandai perlu disusun ulang, karena daftar rekamannya berubah.
+  - Profil pengetahuannya tetap dipakai sebagai konteks rekaman lain sampai ringkasan disusun ulang.
+  - Alasannya, menghapus ringkasan seluruh Main Brain hanya karena satu rekaman dilepas terasa mengejutkan dan butuh
+    jatah AI untuk menyusunnya lagi.
+- **Summary netral:** `baseSummaryContext` di `summary-context.ts` memilih konteks pribadi atau netral, lalu tandanya
+  disimpan di `summaries.quality.konteks`. Summary lama yang tidak punya tanda dianggap pribadi.
+- **Susun ulang summary:**
+  - lewat `POST /api/recordings/[id]/summary` dengan `{ ulang: true }`, hanya bila konteksnya tidak cocok lagi;
+  - rantai `resummarize` menyusun summary dan bagian khusus dari ekstraksi tersimpan, lalu melewati ringkasan
+    pembicara dan saran koneksi.
+- **Kamus Main Brain** tetap dipakai transkripsi rekaman di luar Main Brain (`glossaryHints`).
+- **`brain-recording.ts` tetap menolak Main Brain.** Fungsi itu hanya untuk versi summary per brain, dan Main Brain
+  tidak punya versi sendiri; versinya adalah summary dasar.
+- **Di halaman rekaman,** pilihan versi summary bertuliskan "Summary dasar", bukan "Main Brain", bila rekaman tidak
+  masuk Main Brain.
+- **Tes:** unit (`summary-context.test.ts`, `chain.test.ts`) dan database (`tests/db/main-brain-optional.test.ts`).
+  Juga diperiksa di browser dengan rekaman uji sementara, yang sudah dihapus lagi.
+
 ## 31. Halaman link berbagi per rekaman
 
 Disepakati dengan pemilik proyek lewat tanya jawab, 25 November 2026. Halaman ini memudahkan melihat dan membuat link

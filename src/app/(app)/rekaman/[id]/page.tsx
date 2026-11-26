@@ -8,7 +8,8 @@ import { SummaryFeedback } from "@/components/feedback/summary-feedback";
 import { BackNav } from "@/components/nav/back-nav";
 import { ConnectionSuggestions } from "@/components/recordings/connection-suggestions";
 import { KhususAdd } from "@/components/recordings/khusus-add";
-import { SummaryRequestPanel } from "@/components/recordings/summary-request";
+import { ResummaryNotice, SummaryRequestPanel } from "@/components/recordings/summary-request";
+import { contextChanged } from "@/lib/pipeline/summary-context";
 import { PlayerProvider, TimeButton } from "@/components/recordings/player";
 import { RecapPanel } from "@/components/recordings/recap-panel";
 import { ScrollToSegment } from "@/components/recordings/scroll-to-segment";
@@ -178,6 +179,7 @@ export default async function RekamanPage({ params, searchParams }: Props) {
           shareable={shareable}
           shareOptions={shareOptions}
           focusSeq={focusSeq}
+          inMainBrain={brainList.some((b) => b.type === "main" && memberOf.includes(b.id))}
         />
       </Suspense>
 
@@ -209,6 +211,7 @@ async function RecordingBody({
   shareable,
   shareOptions,
   focusSeq,
+  inMainBrain,
 }: {
   me: { id: string; databaseUrl: string };
   recording: RecordingHeader;
@@ -217,6 +220,8 @@ async function RecordingBody({
   shareable: boolean;
   shareOptions: ShareOption[];
   focusSeq: number | null;
+  /** Untuk menawarkan "Susun ulang summary" bila keanggotaan Main Brain berubah (docs/PLAN.md bagian 30). */
+  inMainBrain: boolean;
 }) {
   const t = await getT();
   const owner = header.mine;
@@ -272,7 +277,7 @@ async function RecordingBody({
     {baseReady && (owner ? versionBrains.length > 0 : versionBrains.length > 1) && (
       <nav aria-label={t("Versi summary")} className="-mb-4 flex flex-wrap items-center gap-2 text-sm">
         <span className="text-muted-foreground">{t("Versi summary:")}</span>
-        {[...(owner ? [{ id: null, name: "Main Brain" }] : []), ...versionBrains.map((b) => ({ id: b.id, name: b.name }))].map((v) => {
+        {[...(owner ? [{ id: null, name: inMainBrain ? "Main Brain" : t("Summary dasar") }] : []), ...versionBrains.map((b) => ({ id: b.id, name: b.name }))].map((v) => {
           const active = (selectedBrain?.id ?? null) === v.id;
           return (
             <Link
@@ -322,6 +327,9 @@ async function RecordingBody({
 
     {owner && summary && !selectedBrain && (
       <>
+        {recording.status === "done" && contextChanged(summary.quality, inMainBrain) && (
+          <ResummaryNotice recordingId={recording.id} inMainBrain={inMainBrain} />
+        )}
         <p className="-mb-4 text-sm text-muted-foreground">
           {t("Klik cap waktu kuning untuk mendengar bagian aslinya.")}{summary.quality && summary.quality.masalah.length > 0 &&
             t(" Pemeriksaan otomatis mencatat {v0} hal yang mungkin kurang tepat; cocokkan dengan rekamannya.", { v0: summary.quality.masalah.length })}

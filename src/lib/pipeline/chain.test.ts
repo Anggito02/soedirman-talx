@@ -6,6 +6,7 @@ import {
   nextSpeakerUnit,
   nextUnitBeforeSpeakers,
   PARTS_PER_HOP,
+  RESUMMARY_DONE,
   waitsForSummaryRequest,
   type ChainInput,
 } from "./chain";
@@ -117,5 +118,24 @@ describe("titik henti Transkrip siap (bagian 29)", () => {
   it("rekaman yang sudah punya summary tidak tertahan, mis. tahap pembicara saat diproses ulang", () => {
     expect(waitsForSummaryRequest({ kind: "format" }, { summaryRequested: false, hasSummary: true })).toBe(false);
     expect(waitsForSummaryRequest(null, { summaryRequested: false, hasSummary: true })).toBe(false);
+  });
+});
+
+describe("susun ulang summary (bagian 30)", () => {
+  const withSummary = { ...base, hasSummary: true, hasKhusus: true };
+
+  it("summary disusun lagi walau sudah ada, memakai ekstraksi yang tersimpan", () => {
+    expect(nextUnitBeforeSpeakers(withSummary)).toBeNull();
+    expect(nextUnitBeforeSpeakers({ ...withSummary, params: { ...base.params, resummarize: true } })).toEqual({ kind: "summary" });
+  });
+
+  it("penanda susun ulang ikut ke instance lanjutan sampai dimatikan", () => {
+    const next = continuation({ ...base.params, resummarize: true }, "r-1");
+    expect(next.resummarize).toBe(true);
+    expect(continuation(next, "r-1-h1", { resummarize: false }).resummarize).toBe(false);
+  });
+
+  it("setelah summary baru tersimpan, ringkasan pembicara dilewati", () => {
+    expect(nextSpeakerUnit([1, 2], { ...base.params, skipped: [RESUMMARY_DONE] })).toEqual({ kind: "finish" });
   });
 });

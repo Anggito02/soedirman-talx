@@ -15,7 +15,7 @@ function useRequestSummary(recordingId: string) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  async function request(body: { sessionType?: SessionTypeValue } = {}) {
+  async function request(body: { sessionType?: SessionTypeValue; ulang?: true } = {}) {
     setBusy(true);
     setError(null);
     try {
@@ -76,6 +76,41 @@ export function SummaryRequestPanel({ recordingId, sessionType }: { recordingId:
           {t("Buat summary")}
         </Button>
       </div>
+      {error && (
+        <p role="alert" className="text-sm font-medium text-destructive sm:basis-full">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Keterangan di atas summary bila rekaman masuk atau keluar dari Main Brain setelah summary-nya disusun
+ * (docs/PLAN.md bagian 30). Summary lama tetap tampil; jatah AI hanya terpakai bila tombol diklik.
+ */
+export function ResummaryNotice({ recordingId, inMainBrain }: { recordingId: string; inMainBrain: boolean }) {
+  const t = useT();
+  const { busy, error, request } = useRequestSummary(recordingId);
+  return (
+    <section
+      aria-labelledby="konteks-berubah"
+      className="flex flex-col gap-3 rounded-2xl border border-kunyit/50 bg-accent px-5 py-4 text-accent-foreground sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div>
+        <h2 id="konteks-berubah" className="font-bold">
+          {t("Konteks summary sudah berubah")}
+        </h2>
+        <p className="mt-1 text-sm">
+          {inMainBrain
+            ? t("Rekaman ini sekarang masuk Main Brain, tetapi summary di bawah disusun netral, tanpa konteks dan preferensi summary pribadimu.")
+            : t("Rekaman ini sudah tidak masuk Main Brain, tetapi summary di bawah masih disusun dengan konteks dan preferensi summary pribadimu.")}
+        </p>
+      </div>
+      <Button className="h-11 shrink-0 gap-2 px-5" onClick={() => void request({ ulang: true })} disabled={busy}>
+        {busy ? <Spinner /> : <Sparkles aria-hidden="true" />}
+        {t("Susun ulang summary")}
+      </Button>
       {error && (
         <p role="alert" className="text-sm font-medium text-destructive sm:basis-full">
           {error}

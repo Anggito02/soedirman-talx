@@ -177,6 +177,8 @@ const qualitySchema = z
     masalah: z.array(z.object({ jenis: z.string(), butir: z.string(), alasan: z.string() })),
     dropped: z.number().optional(),
     rewritten: z.boolean().optional(),
+    // Konteks summary dasar (docs/PLAN.md bagian 30); summary lama tidak mencatatnya.
+    konteks: z.enum(["pribadi", "netral"]).optional(),
   })
   .nullable();
 const summaryRow = z.object({ layers: z.unknown(), quality: z.unknown(), created_at: z.coerce.date() });

@@ -56,7 +56,13 @@ export function Uploader({ brains = [] }: { brains?: BrainChoice[] }) {
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<Item[]>([]);
-  const [fields, setFields] = useState<SessionFieldValues>({ title: "", sessionType: "meeting", language: "", brainIds: [] });
+  const [fields, setFields] = useState<SessionFieldValues>({
+    title: "",
+    sessionType: "meeting",
+    language: "",
+    brainIds: [],
+    mainBrain: true,
+  });
   const [mode, setMode] = useState<"separate" | "join">("separate");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -154,6 +160,7 @@ export function Uploader({ brains = [] }: { brains?: BrainChoice[] }) {
           originalFilename: usable.map((u) => u.file.name).join(", ").slice(0, 255),
           recordedAt: new Date(usable[0].file.lastModified).toISOString(),
           brainIds: fields.brainIds,
+          mainBrain: fields.mainBrain,
         });
         let seq = 0;
         let offset = 0;
@@ -179,6 +186,7 @@ export function Uploader({ brains = [] }: { brains?: BrainChoice[] }) {
               // File besar dipotong di browser; satu aliran menjaga label pembicara tetap konsisten.
               layout: item.file.size > DIRECT_UPLOAD_MAX_BYTES ? "stream" : "standalone",
               brainIds: fields.brainIds,
+              mainBrain: fields.mainBrain,
             });
             update(item.key, { recordingId });
             await sendFile(item, recordingId, 0, 0, layout);

@@ -8,7 +8,7 @@ import { useT } from "@/lib/i18n/client";
 
 /**
  * Brain mana saja yang memuat rekaman ini. Mencentang langsung berlaku di layar dan dikembalikan bila server
- * menolaknya. Main Brain selalu tercentang dan tidak bisa dilepas.
+ * menolaknya. Main Brain juga bisa dilepas dan dimasukkan lagi (docs/PLAN.md bagian 30).
  *
  * Yang tampil adalah data server (`memberOf`), ditimpa pilihan pengguna yang belum tercermin di sana. Dengan begitu
  * halaman bisa diperbarui (mis. setelah saran koneksi diterima) tanpa memasang ulang komponen dan tanpa menghapus
@@ -93,11 +93,11 @@ export function RecordingBrains({
               <input
                 type="checkbox"
                 checked={isChecked(brain.id)}
-                disabled={brain.type === "main" || busy.has(brain.id)}
+                disabled={busy.has(brain.id)}
                 onChange={(e) => void toggle(brain, e.target.checked)}
                 className="size-4 accent-[var(--nila)]"
               />
-              <span className={brain.type === "main" ? "text-muted-foreground" : "font-semibold text-nila-pekat"}>{brain.name}</span>
+              <span className="font-semibold text-nila-pekat">{brain.name}</span>
               {brain.type === "collective" && <span className="text-xs text-muted-foreground">{t("bersama tim")}</span>}
             </label>
           </li>

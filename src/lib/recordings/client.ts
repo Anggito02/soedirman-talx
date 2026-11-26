@@ -30,6 +30,8 @@ export interface NewRecording {
   layout?: RecordingLayout;
   /** Brain tambahan selain Main Brain; yang tidak boleh disunting diabaikan server. */
   brainIds?: string[];
+  /** Masuk Main Brain (docs/PLAN.md bagian 30). Tanpa nilai, server memasukkannya seperti dulu. */
+  mainBrain?: boolean;
 }
 
 export type RecordingLayout = "standalone" | "stream";

@@ -50,7 +50,13 @@ const NOTABLE_GAP_MS = 3_000;
 export function Recorder({ brains = [] }: { brains?: BrainChoice[] }) {
   const t = useT();
   const router = useRouter();
-  const [fields, setFields] = useState<SessionFieldValues>({ title: "", sessionType: "meeting", language: "", brainIds: [] });
+  const [fields, setFields] = useState<SessionFieldValues>({
+    title: "",
+    sessionType: "meeting",
+    language: "",
+    brainIds: [],
+    mainBrain: true,
+  });
   const [phase, setPhase] = useState<Phase>("setup");
   const [elapsed, setElapsed] = useState(0);
   const [levels, setLevels] = useState<number[]>(() => Array(BARS).fill(0.04));
@@ -344,6 +350,7 @@ export function Recorder({ brains = [] }: { brains?: BrainChoice[] }) {
         recordedAt: new Date().toISOString(),
         layout: "stream",
         brainIds: fields.brainIds,
+        mainBrain: fields.mainBrain,
       });
       if (!mountedRef.current) {
         cleanup();

@@ -16,6 +16,8 @@ const createSchema = z.object({
   layout: z.enum(["standalone", "stream"]).optional(),
   // Brain tambahan selain Main Brain (docs/PLAN.md bagian 26).
   brainIds: z.array(z.uuid()).max(50).optional(),
+  // Masuk Main Brain (bagian 30). Klien lama tidak mengirimnya, jadi bawaannya tetap masuk.
+  mainBrain: z.boolean().optional(),
 });
 
 /**
@@ -55,8 +57,9 @@ export async function POST(request: Request) {
         ...(input.recordedAt ? { recordedAt: new Date(input.recordedAt) } : {}),
       })
       .returning({ id: recordings.id });
-    // Setiap rekaman masuk Main Brain pemiliknya, ditambah brain pilihan yang boleh ia sunting (aturan 4). Brain yang
-    // tidak boleh disunting atau sudah dihapus dilewati, supaya rekaman tetap bisa dimulai.
+    // Rekaman masuk Main Brain pemiliknya bila dipilih (bawaannya ya, docs/PLAN.md bagian 30), ditambah brain pilihan
+    // yang boleh ia sunting (aturan 4). Brain yang tidak boleh disunting atau sudah dihapus dilewati, supaya rekaman
+    // tetap bisa dimulai. Rekaman boleh tidak masuk brain mana pun.
     const requested = [...new Set(input.brainIds ?? [])].filter((b) => b !== account.mainBrain.id);
     const allowed = requested.length
       ? z
@@ -70,9 +73,10 @@ export async function POST(request: Request) {
           )
           .map((r) => r.id)
       : [];
-    await tx
-      .insert(brainRecordings)
-      .values([account.mainBrain.id, ...allowed].map((brainId) => ({ brainId, recordingId: row.id, addedBy: user.id })));
+    const targets = [...(input.mainBrain === false ? [] : [account.mainBrain.id]), ...allowed];
+    if (targets.length > 0) {
+      await tx.insert(brainRecordings).values(targets.map((brainId) => ({ brainId, recordingId: row.id, addedBy: user.id })));
+    }
     return row.id;
   });
   return Response.json({ id, layout }, { status: 201 });

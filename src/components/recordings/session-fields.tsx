@@ -11,9 +11,11 @@ export interface SessionFieldValues {
   language: string;
   /** Brain tambahan selain Main Brain (docs/PLAN.md bagian 26); boleh kosong. */
   brainIds: string[];
+  /** Masuk Main Brain (docs/PLAN.md bagian 30); bawaannya tercentang. */
+  mainBrain: boolean;
 }
 
-/** Brain yang bisa dipilih saat membuat rekaman: Main Brain (selalu ikut) dan brain yang boleh disunting. */
+/** Brain yang bisa dipilih saat membuat rekaman: Main Brain (bawaannya tercentang) dan brain yang boleh disunting. */
 export interface BrainChoice {
   id: string;
   name: string;
@@ -89,7 +91,7 @@ export function SessionFields({
           ))}
         </select>
       </div>
-      {brains.some((b) => b.type !== "main") && (
+      {brains.length > 0 && (
         <fieldset className="flex flex-col gap-2 sm:col-span-2" disabled={disabled}>
           <legend className="mb-2 text-sm font-medium">{t("Masukkan ke brain")}</legend>
           <ul className="flex flex-wrap gap-x-6 gap-y-2">
@@ -98,19 +100,22 @@ export function SessionFields({
                 <label className="inline-flex min-h-11 items-center gap-2 text-[15px] sm:min-h-0">
                   <input
                     type="checkbox"
-                    checked={brain.type === "main" || values.brainIds.includes(brain.id)}
-                    disabled={brain.type === "main"}
-                    onChange={(e) => toggleBrain(brain.id, e.target.checked)}
+                    checked={brain.type === "main" ? values.mainBrain : values.brainIds.includes(brain.id)}
+                    onChange={(e) =>
+                      brain.type === "main" ? onChange({ ...values, mainBrain: e.target.checked }) : toggleBrain(brain.id, e.target.checked)
+                    }
                     className="size-4 accent-[var(--nila)]"
                   />
-                  <span className={brain.type === "main" ? "text-muted-foreground" : "font-semibold text-nila-pekat"}>{brain.name}</span>
+                  <span className="font-semibold text-nila-pekat">{brain.name}</span>
                   {brain.type === "collective" && <span className="text-xs text-muted-foreground">{t("bersama tim")}</span>}
                 </label>
               </li>
             ))}
           </ul>
           <p className="text-sm text-muted-foreground">
-            {t("Main Brain selalu ikut. Brain lain boleh dipilih sekarang atau nanti dari halaman rekaman.")}</p>
+            {values.mainBrain
+              ? t("Brain bisa diubah nanti dari halaman rekaman.")
+              : t("Tanpa Main Brain, summary disusun netral: tanpa konteks dan preferensi summary pribadimu. Rekaman tetap ada di Semua rekaman.")}</p>
         </fieldset>
       )}
       {values.sessionType === "interview" && (

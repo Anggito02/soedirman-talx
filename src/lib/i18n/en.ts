@@ -129,8 +129,6 @@ export const EN: Record<string, string> = {
     "Main Brain not found.",
   "Brain atau rekaman tidak ditemukan.":
     "Brain or recording not found.",
-  "Rekaman tidak bisa dikeluarkan dari brain ini (Main Brain, atau kamu bukan pemilik rekaman maupun brain-nya).":
-    "The recording can't be removed from this brain (it's the Main Brain, or you own neither the recording nor the brain).",
   "Tidak ditemukan.":
     "Not found.",
   "Rekaman ini tidak ada di brain tersebut, atau kamu tidak boleh menyusunnya.":
@@ -867,8 +865,6 @@ export const EN: Record<string, string> = {
     "Language spoken",
   "Masukkan ke brain":
     "Add to brains",
-  "Main Brain selalu ikut. Brain lain boleh dipilih sekarang atau nanti dari halaman rekaman.":
-    "Main Brain is always included. Other brains can be chosen now or later from the recording page.",
   "Pastikan narasumber sudah setuju direkam sebelum mulai.":
     "Make sure everyone agrees to be recorded before you start.",
   "1 jam":
@@ -1342,4 +1338,21 @@ export const EN: Record<string, string> = {
     "Build summary",
   "Transkrip siap":
     "Transcript ready",
+  // Bagian 30: rekaman lepas dari Main Brain.
+  "Rekaman tidak bisa dikeluarkan dari brain ini (kamu bukan pemilik rekaman maupun brain-nya).":
+    "This recording cannot be removed from this brain (you own neither the recording nor the brain).",
+  "Summary rekaman ini tidak perlu disusun ulang, atau sedang diproses.":
+    "This recording's summary does not need rebuilding, or it is being processed.",
+  "Brain bisa diubah nanti dari halaman rekaman.":
+    "Brains can be changed later from the recording page.",
+  "Tanpa Main Brain, summary disusun netral: tanpa konteks dan preferensi summary pribadimu. Rekaman tetap ada di Semua rekaman.":
+    "Without Main Brain, the summary is built neutrally: without your personal context and summary preferences. The recording still appears in All recordings.",
+  "Konteks summary sudah berubah":
+    "The summary context has changed",
+  "Rekaman ini sekarang masuk Main Brain, tetapi summary di bawah disusun netral, tanpa konteks dan preferensi summary pribadimu.":
+    "This recording is now in Main Brain, but the summary below was built neutrally, without your personal context and summary preferences.",
+  "Rekaman ini sudah tidak masuk Main Brain, tetapi summary di bawah masih disusun dengan konteks dan preferensi summary pribadimu.":
+    "This recording is no longer in Main Brain, but the summary below was still built with your personal context and summary preferences.",
+  "Susun ulang summary":
+    "Rebuild summary",
 };

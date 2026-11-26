@@ -44,6 +44,22 @@ terganggu.
 - Nyalakan "Buat summary otomatis", lalu rekam lagi. Summary harus langsung disusun seperti dulu.
 - Rekaman lama tidak berubah. "Proses ulang" pada rekaman lama yang gagal tetap lanjut sampai summary.
 
+### Bagian 30: rekaman lepas dari Main Brain
+
+Sudah di `fase-1`. Migrasi `0030` sudah dijalankan; kode lama di produksi tidak memakainya.
+
+- **Rekam/Upload:** kotak Main Brain kini bisa dilepas.
+  - Lepas, lalu rekam sebentar dan klik "Buat summary".
+  - Summary-nya harus netral: tidak memakai preferensi summary (tingkat detail, fokus) dari Main Brain.
+  - Rekaman tetap muncul di Beranda, tetapi tidak muncul di halaman Main Brain.
+- **Halaman rekaman yang sudah punya summary:** lepas centang Main Brain di bagian Brain.
+  - Harus muncul kotak kuning "Konteks summary sudah berubah" dengan tombol "Susun ulang summary".
+  - Klik tombolnya: summary disusun ulang. Ini satu panggilan AI untuk summary, dan satu lagi untuk bagian khusus bila
+    jenis sesinya punya.
+  - Centang lagi Main Brain: kotak kuningnya muncul lagi, karena summary sekarang netral.
+- **Halaman Main Brain:** setelah rekaman dilepas, ringkasan Main Brain tetap ada tetapi ditandai perlu disusun ulang.
+- **Koreksi transkrip** pada rekaman di luar Main Brain tetap menambah kamus Main Brain.
+
 ## Catatan umum
 
 - Pengaturan "lanjut otomatis setelah limit" tidak tersedia di aplikasi Claude. Yang saya nyalakan adalah "tetap
