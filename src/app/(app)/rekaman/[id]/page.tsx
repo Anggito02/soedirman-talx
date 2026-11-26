@@ -8,6 +8,7 @@ import { SummaryFeedback } from "@/components/feedback/summary-feedback";
 import { BackNav } from "@/components/nav/back-nav";
 import { ConnectionSuggestions } from "@/components/recordings/connection-suggestions";
 import { KhususAdd } from "@/components/recordings/khusus-add";
+import { SummaryRequestPanel } from "@/components/recordings/summary-request";
 import { PlayerProvider, TimeButton } from "@/components/recordings/player";
 import { RecapPanel } from "@/components/recordings/recap-panel";
 import { ScrollToSegment } from "@/components/recordings/scroll-to-segment";
@@ -256,7 +257,7 @@ async function RecordingBody({
     owner && summary && recording.status === "done" && hasFormat(sessionType) && (!oldKhusus || needsKhususUpgrade(oldKhusus)) ? (
       <KhususAdd recordingId={recording.id} sessionType={sessionType} upgrade={Boolean(oldKhusus)} />
     ) : undefined;
-  const summarizing = recording.status !== "done" && recording.status !== "failed";
+  const summarizing = recording.status !== "done" && recording.status !== "failed" && recording.status !== "transcribed";
 
   return (
     <>
@@ -317,6 +318,8 @@ async function RecordingBody({
       </>
     )}
 
+    {owner && !summary && !selectedBrain && recording.status === "transcribed" && <SummaryRequestPanel recordingId={recording.id} sessionType={recording.sessionType} />}
+
     {owner && summary && !selectedBrain && (
       <>
         <p className="-mb-4 text-sm text-muted-foreground">
@@ -342,6 +345,7 @@ async function RecordingBody({
           recordingId={recording.id}
           cards={cards}
           summarizing={summarizing}
+          awaitingSummary={recording.status === "transcribed"}
           splitAcrossFiles={recording.layout === "standalone" && chunks.length > 1}
           editable={owner}
         />

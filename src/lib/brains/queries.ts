@@ -92,7 +92,7 @@ export async function listBrainsPage(databaseUrl: string, userId: string, page: 
 const memberRow = z.object({
   id: z.string(),
   title: z.string(),
-  status: z.enum(["uploading", "queued", "transcribing", "summarizing", "done", "failed"]),
+  status: z.enum(["uploading", "queued", "transcribing", "summarizing", "done", "failed", "transcribed"]),
   session_type: z.enum(["learning", "interview", "meeting", "other"]),
   duration_ms: z.number().nullable(),
   recorded_at: z.coerce.date(),

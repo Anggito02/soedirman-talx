@@ -1389,6 +1389,28 @@ kesempatan mengoreksi transkrip, nama pembicara, jenis sesi, dan brain sebelum s
   - panel pembicara, rekap suara, saran koneksi, dan tombol Bagikan baru tampil setelah summary ada, seperti sekarang;
   - halaman Pengaturan mendapat bagian "Summary" berisi sakelar "Buat summary otomatis".
 
+**Status 27 November 2026:** selesai di `fase-1`, belum di produksi.
+- **Migrasi `0029` sudah dijalankan.** Isinya: status `transcribed`, `profiles.auto_summary`, dan
+  `recordings.summary_requested_at` dengan bawaan `now()`. Migrasi yang menghapus bawaan `now()` dijalankan setelah
+  deploy.
+- **Titik henti di alur pemrosesan** (`waitsForSummaryRequest` di `chain.ts`):
+  - setelah transkripsi, rantai berhenti di "Transkrip siap";
+  - rantai yang dimulai ulang ("Proses ulang") juga berhenti di sana bila summary belum diminta;
+  - rekaman yang sudah punya summary tidak tertahan.
+- **Tombol "Buat summary":**
+  - di halaman rekaman, tombolnya ada di panel di tempat summary nanti tampil. Panel itu juga berisi pilihan
+    **jenis sesi**, karena jenis sesi belum bisa diubah di tempat lain setelah rekaman dibuat. Jenis sesi yang
+    dikoreksi disimpan bersamaan dengan klik tombol;
+  - di kartu Beranda dan halaman brain, ada tombol kecil di luar tautan kartu, hanya untuk rekaman milik sendiri.
+- **Kartu pembicara** pada status ini bertuliskan "Ringkasan pembicara disusun bersama summary."
+- **Tes:**
+  - tes unit titik henti;
+  - tes database `tests/db/summary-request.test.ts`: pengaturan di profil, bawaan untuk kode lama, klik ganda, dan
+    rekaman orang lain;
+  - diperiksa di browser dengan rekaman uji sementara, yang sudah dihapus lagi.
+- **Akibat setelah deploy:** pengaturan "Buat summary otomatis" bawaannya mati, termasuk untuk akun pemilik. Rekaman
+  baru akan berhenti di "Transkrip siap" sampai tombolnya diklik.
+
 ## 30. Rekaman lepas dari Main Brain
 
 Disepakati dengan pemilik proyek lewat tanya jawab, 25 November 2026. Sebelumnya rekaman selalu masuk Main Brain
@@ -1856,7 +1878,30 @@ Disepakati dengan pemilik proyek 26 November 2026 lewat tanya-jawab.
 - **Uji di browser:** semua halaman di cakupan, dalam mode gelap manual dan "ikuti perangkat", di lebar laptop dan HP.
   Tidak boleh ada kedipan tema saat halaman dimuat.
 
-**Status 26 November 2026:** disepakati, belum dikerjakan.
+**Status 27 November 2026:** persiapan selesai, menunggu pilihan palet dari pemilik.
+- **Halaman pratinjau:** `docs/pratinjau/palet-gelap.html` (dibuka langsung di browser). Ada empat pilihan:
+  "Sekarang" sebagai pembanding, A "Batu nila" (abu batu netral), B "Malam lembut" (paling hangat), dan C "Nila
+  redup" (masih terasa biru). Rasio kontras dihitung langsung di halaman itu.
+- **Sudah dikerjakan, tanpa mengubah tampilan mode terang:**
+  - kedua blok mode gelap disatukan menjadi satu blok `@variant dark` di `globals.css`. Diperiksa di browser:
+    kelas `dark` dan `tema-perangkat` mendapat nilai yang sama;
+  - tes kontras `src/lib/theme/contrast.test.ts` untuk kedua mode. Batasnya: teks 4,5:1, tepi kolom isian dan garis
+    awan 3:1. Tes tingkat permukaan (kartu dan permukaan terangkat lebih terang dari latarnya) dilewati dulu, dan
+    diaktifkan saat palet pilihan dipasang;
+  - token baru:
+    - `--nila-latar-hover`: memperbaiki tombol merek yang tulisannya hilang saat disentuh di mode gelap;
+    - `--destructive-latar`: memperbaiki tombol Berhenti di perekam yang tulisan putihnya tidak terbaca di mode
+      gelap;
+    - `--peta-1..8` untuk warna awan;
+    - `--pembicara-1..8` untuk warna pembicara. Di mode gelap lama, Pembicara 1 hampir tak terlihat (1,2:1);
+  - di mode terang, warna Pembicara 2 dan 3 digelapkan sedikit supaya mencapai 4,5:1;
+  - modal Bagikan memakai permukaan terangkat (`popover`);
+  - contoh peta di halaman depan memakai token, bukan putih tetap.
+- **Setelah pemilik memilih:**
+  - nilai palet pilihan dipindah ke blok `@variant dark`, termasuk `popover` yang lebih terang dari kartu;
+  - tes tingkat permukaan diaktifkan;
+  - warna `theme-color` di `layout.tsx` disesuaikan dengan latar baru;
+  - semua halaman di cakupan diperiksa di browser.
 
 ## 35. Mind map dan peta konsep yang bisa disunting (bagian akhir pengembangan)
 

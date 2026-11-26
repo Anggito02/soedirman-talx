@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { CHUNKS_PER_HOP, continuation, nextInstanceId, nextSpeakerUnit, nextUnitBeforeSpeakers, PARTS_PER_HOP, type ChainInput } from "./chain";
+import {
+  CHUNKS_PER_HOP,
+  continuation,
+  nextInstanceId,
+  nextSpeakerUnit,
+  nextUnitBeforeSpeakers,
+  PARTS_PER_HOP,
+  waitsForSummaryRequest,
+  type ChainInput,
+} from "./chain";
 
 const base: ChainInput = {
   layout: "stream",
@@ -85,5 +94,28 @@ describe("alur pemrosesan berantai", () => {
     expect(nextInstanceId(first, "r-2000")).toBe("r-2000-h1");
     // Rantai lama yang dimulai sebelum `chainId` ada tetap mendapat id unik.
     expect(nextInstanceId({ ...base.params, hop: 4 }, "r-1500")).toBe("r-1500-h5");
+  });
+});
+
+describe("titik henti Transkrip siap (bagian 29)", () => {
+  const notRequested = { summaryRequested: false, hasSummary: false };
+
+  it("transkripsi tetap berjalan walau summary belum diminta", () => {
+    expect(waitsForSummaryRequest({ kind: "transcribe-stream" }, notRequested)).toBe(false);
+    expect(waitsForSummaryRequest({ kind: "transcribe-chunks" }, notRequested)).toBe(false);
+  });
+
+  it("ekstraksi dan summary menunggu tombol bila summary belum diminta", () => {
+    expect(waitsForSummaryRequest({ kind: "extract" }, notRequested)).toBe(true);
+    expect(waitsForSummaryRequest({ kind: "summary" }, notRequested)).toBe(true);
+  });
+
+  it("summary yang sudah diminta tidak tertahan", () => {
+    expect(waitsForSummaryRequest({ kind: "extract" }, { summaryRequested: true, hasSummary: false })).toBe(false);
+  });
+
+  it("rekaman yang sudah punya summary tidak tertahan, mis. tahap pembicara saat diproses ulang", () => {
+    expect(waitsForSummaryRequest({ kind: "format" }, { summaryRequested: false, hasSummary: true })).toBe(false);
+    expect(waitsForSummaryRequest(null, { summaryRequested: false, hasSummary: true })).toBe(false);
   });
 });

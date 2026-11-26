@@ -1311,4 +1311,35 @@ export const EN: Record<string, string> = {
     "Light background, good for daytime.",
   "Latar gelap, nyaman di malam hari.":
     "Dark background, easy on the eyes at night.",
+  // Bagian 29: summary lewat tombol.
+  "Summary":
+    "Summary",
+  "Kapan summary rekaman baru disusun.":
+    "When the summary of a new recording is built.",
+  "Pengaturan tidak dikenal.":
+    "Unknown setting.",
+  "Jenis sesi tidak dikenal.":
+    "Unknown session type.",
+  "Summary rekaman ini sudah diminta atau transkripnya belum siap.":
+    "A summary for this recording was already requested, or its transcript is not ready yet.",
+  "Pengaturan gagal disimpan. Coba lagi.":
+    "The setting could not be saved. Try again.",
+  "Buat summary otomatis":
+    "Build summaries automatically",
+  "Summary langsung disusun setelah transkrip selesai.":
+    "The summary is built right after the transcript is done.",
+  "Rekaman berhenti di \"Transkrip siap\". Periksa transkrip, nama pembicara, dan brain dulu, lalu klik \"Buat summary\".":
+    "Recordings stop at \"Transcript ready\". Check the transcript, speaker names, and brain first, then click \"Build summary\".",
+  "Berlaku untuk rekaman baru, baik rekam langsung maupun upload. Menghemat jatah AI bila tidak semua rekaman perlu summary.":
+    "Applies to new recordings, both recorded and uploaded. Saves the AI quota when not every recording needs a summary.",
+  "Ringkasan pembicara disusun bersama summary.":
+    "Speaker summaries are built together with the summary.",
+  "Transkrip siap, summary belum dibuat":
+    "Transcript ready, no summary yet",
+  "Periksa dulu transkrip, nama pembicara, jenis sesi, dan brain bila ada yang perlu dikoreksi. Summary, peta pengetahuan, dan ringkasan pembicara disusun setelah tombol ini diklik.":
+    "Check the transcript, speaker names, session type, and brain first if anything needs fixing. The summary, knowledge map, and speaker summaries are built after you click this button.",
+  "Buat summary":
+    "Build summary",
+  "Transkrip siap":
+    "Transcript ready",
 };

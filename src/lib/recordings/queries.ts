@@ -5,7 +5,7 @@ import { extractionSchema, speakerSummarySchema, summarySchema, type Extraction,
 
 /** Pembacaan untuk halaman (satu permintaan HTTP per kueri, tunduk pada Row Level Security). */
 
-const statusSchema = z.enum(["uploading", "queued", "transcribing", "summarizing", "done", "failed"]);
+const statusSchema = z.enum(["uploading", "queued", "transcribing", "summarizing", "done", "failed", "transcribed"]);
 export type RecordingStatus = z.infer<typeof statusSchema>;
 const sessionSchema = z.enum(["learning", "interview", "meeting", "other"]);
 
@@ -355,6 +355,7 @@ export const STATUS_LABEL: Record<RecordingStatus, string> = {
   summarizing: "Menyusun ringkasan",
   done: "Selesai",
   failed: "Gagal",
+  transcribed: "Transkrip siap",
 };
 
 export const SESSION_LABEL: Record<RecordingListItem["sessionType"], string> = {

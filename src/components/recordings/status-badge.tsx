@@ -10,6 +10,8 @@ const STYLE: Record<RecordingStatus, string> = {
   summarizing: "bg-secondary text-secondary-foreground",
   done: "bg-daun/10 text-daun",
   failed: "bg-destructive/10 text-destructive",
+  // Menunggu tombol "Buat summary" (docs/PLAN.md bagian 29).
+  transcribed: "bg-accent text-accent-foreground",
 };
 
 const WORKING: RecordingStatus[] = ["queued", "transcribing", "summarizing"];

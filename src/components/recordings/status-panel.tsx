@@ -83,7 +83,8 @@ export function StatusPanel({
     }
   }
 
-  if (status === "done") return null;
+  // "Transkrip siap" ditangani panel "Buat summary" di tempat summary nanti tampil (docs/PLAN.md bagian 29).
+  if (status === "done" || status === "transcribed") return null;
 
   return (
     <section

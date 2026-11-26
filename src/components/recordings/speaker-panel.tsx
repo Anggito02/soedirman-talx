@@ -95,11 +95,13 @@ function Card({
   recordingId,
   card,
   summarizing,
+  awaitingSummary,
   editable,
 }: {
   recordingId: string;
   card: SpeakerCard;
   summarizing: boolean;
+  awaitingSummary: boolean;
   editable: boolean;
 }) {
   const t = useT();
@@ -211,7 +213,11 @@ function Card({
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          {summarizing ? t("Ringkasan pembicara ini sedang disusun.") : t("Ucapannya terlalu sedikit untuk dirangkum.")}
+          {awaitingSummary
+            ? t("Ringkasan pembicara disusun bersama summary.")
+            : summarizing
+              ? t("Ringkasan pembicara ini sedang disusun.")
+              : t("Ucapannya terlalu sedikit untuk dirangkum.")}
         </p>
       )}
     </article>
@@ -223,12 +229,15 @@ export function SpeakerPanel({
   recordingId,
   cards,
   summarizing,
+  awaitingSummary = false,
   splitAcrossFiles,
   editable = true,
 }: {
   recordingId: string;
   cards: SpeakerCard[];
   summarizing: boolean;
+  /** Rekaman berstatus "Transkrip siap": ringkasan pembicara menunggu tombol "Buat summary" (bagian 29). */
+  awaitingSummary?: boolean;
   /** Hanya pemilik rekaman yang memberi nama pembicara. */
   editable?: boolean;
   /** Pembicara dikenali per file, jadi orang yang sama bisa muncul lebih dari sekali. */
@@ -245,7 +254,7 @@ export function SpeakerPanel({
       </p>
       <div className="grid gap-4 md:grid-cols-2">
         {cards.map((card) => (
-          <Card key={card.speaker} recordingId={recordingId} card={card} summarizing={summarizing} editable={editable} />
+          <Card key={card.speaker} recordingId={recordingId} card={card} summarizing={summarizing} awaitingSummary={awaitingSummary} editable={editable} />
         ))}
       </div>
     </div>

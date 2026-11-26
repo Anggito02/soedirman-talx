@@ -2,8 +2,8 @@ import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { getAccount } from "@/lib/account/bootstrap";
 import { withUser } from "@/lib/db/client";
-import { sql } from "drizzle-orm";
-import { brainRecordings, recordings } from "@/lib/db/schema";
+import { eq, sql } from "drizzle-orm";
+import { brainRecordings, profiles, recordings } from "@/lib/db/schema";
 import { databaseUrl, jsonError, requireUser } from "@/lib/recordings/server";
 
 const createSchema = z.object({
@@ -38,6 +38,9 @@ export async function POST(request: Request) {
   const account = await getAccount(db, user);
   const layout = decideLayout(input.layout, input.languageHint ?? null);
   const id = await withUser(db, user.id, async (tx) => {
+    // Summary langsung diminta hanya bila "Buat summary otomatis" menyala (docs/PLAN.md bagian 29). Kolomnya selalu
+    // diisi di sini, karena bawaan kolom (now()) hanya untuk rekaman dari kode lama.
+    const [profile] = await tx.select({ autoSummary: profiles.autoSummary }).from(profiles).where(eq(profiles.id, user.id));
     const [row] = await tx
       .insert(recordings)
       .values({
@@ -48,6 +51,7 @@ export async function POST(request: Request) {
         languageHint: input.languageHint ?? null,
         originalFilename: input.originalFilename ?? null,
         layout,
+        summaryRequestedAt: profile?.autoSummary ? new Date() : null,
         ...(input.recordedAt ? { recordedAt: new Date(input.recordedAt) } : {}),
       })
       .returning({ id: recordings.id });

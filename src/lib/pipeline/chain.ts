@@ -76,6 +76,19 @@ export function nextUnitBeforeSpeakers(input: ChainInput): Exclude<Unit, { kind:
   return null;
 }
 
+/**
+ * Rantai berhenti di "Transkrip siap" (docs/PLAN.md bagian 29) bila summary belum diminta: transkripsi tetap berjalan,
+ * tetapi ekstraksi dan tahap sesudahnya menunggu tombol "Buat summary". Rekaman yang sudah punya summary tidak
+ * tertahan, supaya tahap sesudahnya (bagian khusus, pembicara) tetap selesai saat diproses ulang.
+ */
+export function waitsForSummaryRequest(
+  unit: Pick<Unit, "kind"> | null,
+  state: { summaryRequested: boolean; hasSummary: boolean },
+): boolean {
+  if (state.summaryRequested || state.hasSummary) return false;
+  return unit === null || !unit.kind.startsWith("transcribe");
+}
+
 /** Unit pembicara berikutnya, atau penyelesaian bila semua pembicara sudah dirangkum. */
 export function nextSpeakerUnit(candidates: number[], params: ChainParams): Extract<Unit, { kind: "speakers" } | { kind: "finish" }> {
   const done = new Set(params.speakersDone ?? []);

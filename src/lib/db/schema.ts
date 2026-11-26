@@ -63,6 +63,8 @@ export const profiles = pgTable(
     name: text("name").notNull(),
     /** Bahasa antarmuka pilihan pengguna (docs/PLAN.md bagian 22); kosong berarti belum memilih. */
     locale: text("locale"),
+    /** Summary rekaman baru langsung disusun tanpa menunggu tombol (docs/PLAN.md bagian 29). */
+    autoSummary: boolean("auto_summary").notNull().default(false),
     ...timestamps,
   },
   () => [
@@ -267,6 +269,8 @@ export const recordingStatus = pgEnum("recording_status", [
   "summarizing",
   "done",
   "failed",
+  /** Transkrip selesai, summary menunggu tombol "Buat summary" (docs/PLAN.md bagian 29). */
+  "transcribed",
 ]);
 
 /** Pemilik rekaman adalah satu-satunya yang melihatnya di Fase 1 (aturan 1 docs/PLAN.md bagian 6). */
@@ -293,6 +297,12 @@ export const recordings = pgTable(
     /** Tahap terakhir yang dikerjakan, untuk ditampilkan kepada pengguna. */
     progress: text("progress"),
     error: text("error"),
+    /**
+     * Kapan summary diminta (docs/PLAN.md bagian 29): saat dibuat bila "Buat summary otomatis" menyala, atau saat
+     * tombol "Buat summary" diklik. Kosong berarti rantai berhenti di "Transkrip siap". Bawaan `now()` hanya untuk
+     * rekaman lama dan rekaman dari kode lama; kode baru selalu mengisinya sendiri, dan bawaannya dihapus setelah deploy.
+     */
+    summaryRequestedAt: timestamp("summary_requested_at", { withTimezone: true }).defaultNow(),
     ...timestamps,
   },
   (t) => [

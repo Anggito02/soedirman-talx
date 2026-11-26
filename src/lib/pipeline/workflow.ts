@@ -23,7 +23,16 @@ import {
   type Part,
 } from "./parts";
 import { buildKhusus, hasFormat, saveKhusus } from "./format";
-import { BRAINS_PER_HOP, continuation, MAX_HOPS, nextInstanceId, nextSpeakerUnit, nextUnitBeforeSpeakers, type ChainParams } from "./chain";
+import {
+  BRAINS_PER_HOP,
+  continuation,
+  MAX_HOPS,
+  nextInstanceId,
+  nextSpeakerUnit,
+  nextUnitBeforeSpeakers,
+  waitsForSummaryRequest,
+  type ChainParams,
+} from "./chain";
 import { cleanExtraction, cleanSpeakerSummary } from "./postprocess";
 import { summarizeWithCheck } from "./summarize";
 import { extractionPrompt, PROMPT_VERSION, speakerPrompt } from "./prompts";
@@ -160,6 +169,14 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
         params,
       });
 
+      // Titik henti "Transkrip siap" (docs/PLAN.md bagian 29): summary belum diminta, jadi tidak ada panggilan AI lagi.
+      if (waitsForSummaryRequest(unit, { summaryRequested: job.summaryRequested, hasSummary: state.hasSummary })) {
+        await step.do("transkrip-siap", DB_STEP, () =>
+          updateRecording(db, ownerId, recordingId, { status: "transcribed", progress: null, error: null }),
+        );
+        return;
+      }
+
       // Tahap 1: transkripsi. Deepgram memisahkan pembicara; Whisper untuk bahasa Jawa dan Sunda.
       if (unit?.kind === "transcribe-stream" || unit?.kind === "transcribe-chunks") {
         await step.do("pilih-transkripsi", DB_STEP, async () => {
@@ -235,16 +252,18 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
           await step.do("catat-pembicara", DB_STEP, () => recordSpeakers(db, ownerId, recordingId));
         }
         // Tahap 3: memastikan ada ucapan, merapikan ekstraksi lama, lalu lanjut ke tahap ringkasan di instance baru.
+        // Bila summary belum diminta (bagian 29), rantai berhenti di "Transkrip siap".
+        const waiting = !job.summaryRequested && !state.hasSummary;
         await step.do("transkrip-selesai", DB_STEP, async () => {
           const segments = await loadSegments(db, ownerId, recordingId);
           if (segments.length === 0) throw new UserFacingError("Tidak ada ucapan yang terdengar di rekaman ini.");
           await pruneExtractions(db, ownerId, recordingId, splitIntoParts(segments).length);
           await updateRecording(db, ownerId, recordingId, {
-            status: "summarizing",
-            progress: "Menyusun ringkasan",
+            ...(waiting ? { status: "transcribed", progress: null } : { status: "summarizing", progress: "Menyusun ringkasan" }),
             ...(job.durationMs ? {} : { durationMs: Math.max(durationMs, segments[segments.length - 1].endMs) }),
           });
         });
+        if (waiting) return;
         await handOff({ chunksDone });
         return;
       }

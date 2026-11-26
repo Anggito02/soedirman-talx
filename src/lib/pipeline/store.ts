@@ -54,6 +54,8 @@ export interface Job {
   glossary: string[];
   /** Preferensi summary pemilik (dari Main Brain). */
   prefs: SummaryPrefs;
+  /** Summary sudah diminta; bila belum, rantai berhenti setelah transkripsi (docs/PLAN.md bagian 29). */
+  summaryRequested: boolean;
 }
 
 export async function loadJob(databaseUrl: string, ownerId: string, recordingId: string): Promise<Job> {
@@ -91,6 +93,8 @@ export async function loadJob(databaseUrl: string, ownerId: string, recordingId:
       brainSummary: main.contextSummary,
       glossary,
       prefs: readPrefs(main.summaryPrefs),
+      // Summary diminta saat dibuat (pengaturan "Buat summary otomatis") atau lewat tombol (docs/PLAN.md bagian 29).
+      summaryRequested: rec.summaryRequestedAt !== null,
     };
   });
 }

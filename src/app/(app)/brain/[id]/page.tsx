@@ -15,6 +15,7 @@ import { LinkPending } from "@/components/nav/link-pending";
 import { Pager } from "@/components/nav/pager";
 import { SearchBox } from "@/components/nav/search-box";
 import { StatusBadge } from "@/components/recordings/status-badge";
+import { SummaryRequestButton } from "@/components/recordings/summary-request";
 import { BlockSkeleton, ListSkeleton } from "@/components/ui/skeleton";
 import { requirePageUser } from "@/lib/auth/page";
 import { brainMeta, canEdit } from "@/lib/brains/labels";
@@ -190,6 +191,10 @@ async function BrainRecordingList({ brain, me, params }: { brain: BrainDetail; m
               </span>
               <StatusBadge status={rec.status} className="self-start sm:self-auto" />
             </Link>
+            {rec.mine && rec.status === "transcribed" && (
+              // Di luar tautan kartu, karena tombol tidak boleh berada di dalam tautan (docs/PLAN.md bagian 29).
+              <SummaryRequestButton recordingId={rec.id} className="-mt-2 px-5 pb-4 sm:px-6" />
+            )}
           </li>
         ))}
       </ul>
