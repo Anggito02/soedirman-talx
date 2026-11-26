@@ -1713,6 +1713,12 @@ Disepakati dengan pemilik proyek 26 November 2026 lewat tanya-jawab, berdasarkan
   - kolom opsional baru `isu` (rapat), `kode` di tiap tema (interview), dan `contoh` (pembelajaran), plus penanda
     `versi: 2`;
   - disusun di panggilan AI bagian khusus yang sudah ada; batas token keluaran dinaikkan (3.200 / 4.500 / 4.000);
+  - **AI mengisi daftar datar, bukan pohon** (diubah 26 November 2026 setelah uji pertama dengan AI sungguhan:
+    gemma menulis JSON rusak untuk struktur IBIS bersarang empat tingkat). Rapat memakai daftar `isu`, `usulan`
+    (merujuk nomor isu), `alasan` (merujuk nomor usulan, pro atau kontra), dan `keputusan` (merujuk nomor isu).
+    Interview memakai daftar `kode` yang merujuk nomor tema. Ranting ditulis sebagai teks dengan nomor sumber `[n]`.
+    Kode menyusunnya kembali menjadi pohon sebelum disimpan, jadi bentuk yang disimpan dan ditampilkan tidak
+    berubah;
   - semua butir wajib bersumber nomor segmen; butir tanpa sumber dibuang;
   - bila kutipan tema kosong, kutipan dari kodenya yang dipakai, supaya "Tema dan kutipan" tetap terisi;
   - `PROMPT_VERSION` naik ke 2026-11-26.1.
@@ -1727,8 +1733,14 @@ Disepakati dengan pemilik proyek 26 November 2026 lewat tanya-jawab, berdasarkan
   - database: klaim dan simpan bagian khusus (versi lama boleh disusun ulang sekali, versi 2 ditolak).
 - **Diuji di browser:** tombol muncul sesuai jenis sesi pada 4 rekaman (tidak muncul untuk jenis Lainnya) dan mind
   map lama tetap tampil.
-- **Belum diuji:** penyusunan ulang dengan AI sungguhan, karena memakai jatah AI. Perlu satu kali uji pada rekaman
-  pendek setelah pemilik setuju.
+- **Uji dengan AI sungguhan** (26 November 2026, atas izin pemilik, rekaman rapat 46 detik, 2 panggilan AI):
+  - percobaan pertama gagal: gemma menulis JSON rusak untuk struktur IBIS bersarang. Halaman menampilkan pesan
+    "Model menyusun bagian khusus dalam bentuk yang tidak dikenali. Coba lagi." dan klaim dilepas dengan benar;
+  - setelah keluaran AI diubah menjadi daftar datar, percobaan kedua berhasil dalam sekitar 21 detik. Hasilnya 1 isu,
+    4 usulan dengan pengusulnya, 2 alasan pro, dan cabang Tindak lanjut. Tabel pembagian tugas tetap ada, dan tombol
+    hilang karena bagian khusus sudah versi 2;
+  - tampil rapi di lebar laptop dan HP 375 px.
+  - Interview dan pembelajaran belum diuji dengan AI sungguhan; keduanya memakai pola daftar datar yang sama.
 - **Belum:** potongan 4 (set uji: skor struktur Novak dan uji contoh di instruksi AI).
 
 ## 34. Warna mode gelap yang lebih nyaman

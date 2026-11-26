@@ -4,7 +4,17 @@ import { withUser } from "@/lib/db/client";
 import { summaries } from "@/lib/db/schema";
 import { keepSupported } from "./postprocess";
 import { formatPrompt, type FormatSessionType, type SessionType } from "./prompts";
-import { KHUSUS_VERSION, khususSchema, selfTestSchema, tasksSchema, themesSchema, type Extraction, type Khusus, type SummaryLayers } from "./schemas";
+import { z } from "zod";
+import {
+  KHUSUS_VERSION,
+  khususSchema,
+  selfTestSchema,
+  tasksOutputSchema,
+  themesOutputSchema,
+  type Extraction,
+  type Khusus,
+  type SummaryLayers,
+} from "./schemas";
 
 /**
  * Tahap 6b: bagian khusus per jenis sesi (docs/PLAN.md bagian 23): uji pemahaman untuk pembelajaran, tema dan
@@ -89,6 +99,37 @@ export function isEmptyKhusus(khusus: Khusus): boolean {
   }
 }
 
+/** Rapat: daftar datar keluaran AI disusun menjadi pohon isu → usulan → alasan, dan keputusan per isu. */
+export function nestMeeting(output: z.infer<typeof tasksOutputSchema>): Extract<Khusus, { jenis: "meeting" }> {
+  const isu = output.isu.map((issue, i) => ({
+    ...issue,
+    usulan: output.usulan
+      .map((u, index) => ({ u, number: index + 1 }))
+      .filter(({ u }) => u.isu === i + 1)
+      .map(({ u, number }) => ({
+        teks: u.teks,
+        oleh: u.oleh,
+        sumber: u.sumber,
+        pro: output.alasan.filter((a) => a.usulan === number && a.jenis === "pro").map((a) => ({ teks: a.teks, sumber: a.sumber })),
+        kontra: output.alasan.filter((a) => a.usulan === number && a.jenis === "kontra").map((a) => ({ teks: a.teks, sumber: a.sumber })),
+      })),
+    keputusan: output.keputusan.filter((k) => k.isu === i + 1).map((k) => ({ teks: k.teks, sumber: k.sumber })),
+  }));
+  return { jenis: "meeting", tugas: output.tugas, isu };
+}
+
+/** Interview: daftar kode keluaran AI ditempelkan ke tema yang dirujuknya. */
+export function nestThemes(output: z.infer<typeof themesOutputSchema>): Extract<Khusus, { jenis: "interview" }> {
+  return {
+    jenis: "interview",
+    tema: output.tema.map((theme, i) => ({
+      ...theme,
+      kode: output.kode.filter((k) => k.tema === i + 1).map((k) => ({ label: k.label, kutipan: k.kutipan })),
+    })),
+    perbedaan: output.perbedaan,
+  };
+}
+
 export interface KhususInput {
   sessionType: FormatSessionType;
   title: string;
@@ -109,12 +150,12 @@ export async function buildKhusus(
       return { khusus: cleanKhusus({ jenis: "learning", ...result.data }, input.validSeqs), model: result.model, usage: result.usage };
     }
     case "interview": {
-      const result = await generator.generate({ ...prompt, schema: themesSchema, maxTokens: 4500 });
-      return { khusus: cleanKhusus({ jenis: "interview", ...result.data }, input.validSeqs), model: result.model, usage: result.usage };
+      const result = await generator.generate({ ...prompt, schema: themesOutputSchema, maxTokens: 4500 });
+      return { khusus: cleanKhusus(nestThemes(result.data), input.validSeqs), model: result.model, usage: result.usage };
     }
     case "meeting": {
-      const result = await generator.generate({ ...prompt, schema: tasksSchema, maxTokens: 4000 });
-      return { khusus: cleanKhusus({ jenis: "meeting", ...result.data }, input.validSeqs), model: result.model, usage: result.usage };
+      const result = await generator.generate({ ...prompt, schema: tasksOutputSchema, maxTokens: 4000 });
+      return { khusus: cleanKhusus(nestMeeting(result.data), input.validSeqs), model: result.model, usage: result.usage };
     }
   }
 }

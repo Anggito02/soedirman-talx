@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cleanKhusus, isEmptyKhusus, needsKhususUpgrade } from "./format";
-import { khususSchema, selfTestSchema, summarySchema, tasksSchema, themesSchema } from "./schemas";
+import { cleanKhusus, isEmptyKhusus, needsKhususUpgrade, nestMeeting, nestThemes } from "./format";
+import { khususSchema, selfTestSchema, summarySchema, tasksOutputSchema, tasksSchema, themesOutputSchema, themesSchema } from "./schemas";
 
 const valid = new Set([1, 2, 3]);
 
@@ -111,6 +111,40 @@ describe("bagian khusus per jenis sesi", () => {
       valid,
     );
     expect(learning.jenis === "learning" && learning.contoh).toEqual([{ konsep: "Dana", teks: "95 juta", sumber: [1] }]);
+  });
+
+  it("keluaran AI berupa daftar datar disusun kembali menjadi pohon IBIS dan kode per tema", () => {
+    const meeting = nestMeeting(
+      tasksOutputSchema.parse({
+        tugas: [],
+        isu: [{ pertanyaan: "Dicor di mana?", sumber: [1] }, "Kapan mulai? [2]"],
+        usulan: [
+          { isu: 1, teks: "Bagian terparah", oleh: "Pak Kades", sumber: [2] },
+          { isu: 2, teks: "Bulan depan [3]", oleh: null },
+          { isu: 1, teks: "Seluruh jalan", sumber: [3] },
+        ],
+        alasan: [
+          { usulan: 1, jenis: "pro", teks: "Dana kurang [3]" },
+          { usulan: 3, jenis: "kontra", teks: "Terlalu mahal", sumber: [2] },
+        ],
+        keputusan: [{ isu: 1, teks: "Bagian terparah dulu [3]" }],
+      }),
+    );
+    expect(meeting.isu?.map((i) => [i.pertanyaan, i.usulan.map((u) => [u.teks, u.oleh, u.pro.length, u.kontra.length]), i.keputusan.map((k) => k.teks)])).toEqual([
+      ["Dicor di mana?", [["Bagian terparah", "Pak Kades", 1, 0], ["Seluruh jalan", "", 0, 1]], ["Bagian terparah dulu"]],
+      ["Kapan mulai?", [["Bulan depan", "", 0, 0]], []],
+    ]);
+    expect(meeting.isu?.[0].usulan[0].pro[0]).toEqual({ teks: "Dana kurang", sumber: [3] });
+
+    const themes = nestThemes(
+      themesOutputSchema.parse({
+        tema: [{ judul: "Jalan", ringkas: null, kutipan: [] }, { judul: "Air", kutipan: ["Sumur kering [2]"] }],
+        kode: [{ tema: 1, label: "Licin", kutipan: ["Licin sekali [1]"] }, { tema: 9, label: "Tema tidak ada", kutipan: ["x [1]"] }],
+      }),
+    );
+    expect(themes.tema.map((t) => [t.judul, t.kode?.map((k) => k.label)])).toEqual([["Jalan", ["Licin"]], ["Air", []]]);
+    expect(themes.tema[0].kode?.[0].kutipan[0]).toEqual({ teks: "Licin sekali", sumber: [1] });
+    expect(cleanKhusus(themes, valid).jenis === "interview" && cleanKhusus(themes, valid).tema.map((t) => t.kutipan[0]?.teks)).toEqual(["Licin sekali", "Sumur kering"]);
   });
 
   it("bagian khusus lama (tanpa versi) perlu disusun ulang untuk mind map baru", () => {

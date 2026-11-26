@@ -115,6 +115,27 @@ export const tasksSchema = z.object({
     .optional(),
 });
 
+/**
+ * Bentuk keluaran AI untuk bahan mind map: daftar datar yang saling merujuk lewat nomor (mulai 1), bukan pohon.
+ * Uji 26 Nov 2026: gemma menulis JSON rusak untuk struktur IBIS bersarang empat tingkat, sedangkan skema dua tingkat
+ * selama ini lancar. `format.ts` menyusunnya kembali menjadi pohon `isu` dan `kode` sebelum disimpan.
+ */
+const ref = z.coerce.number().int().min(1);
+export const tasksOutputSchema = z.object({
+  tugas: tasksSchema.shape.tugas,
+  isu: z.array(cited({ pertanyaan: teks }, ["pertanyaan"])).default([]),
+  usulan: z.array(cited({ isu: ref, teks, oleh: optionalText }, ["teks"])).default([]),
+  alasan: z.array(cited({ usulan: ref, jenis: z.enum(["pro", "kontra"]), teks }, ["teks"])).default([]),
+  keputusan: z.array(cited({ isu: ref, teks }, ["teks"])).default([]),
+});
+export const themesOutputSchema = z.object({
+  tema: z
+    .array(z.object({ judul: teks.transform(stripCitations), ringkas: optionalText, kutipan: z.array(citedText).default([]) }))
+    .default([]),
+  kode: z.array(z.object({ tema: ref, label: teks.transform(stripCitations), kutipan: z.array(citedText).default([]) })).default([]),
+  perbedaan: themesSchema.shape.perbedaan,
+});
+
 const version = z.number().int().optional();
 export const khususSchema = z.discriminatedUnion("jenis", [
   selfTestSchema.extend({ jenis: z.literal("learning"), versi: version }),
