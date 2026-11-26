@@ -50,9 +50,10 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
 - **Fase 5 bagian 4:** membaca summary dan transkrip tanpa internet (service worker per akun).
 - **Release-gate (commit `c296be9`): GO dengan catatan**, 4 MEDIUM dan 11 LOW.
 - **Bagian 35 potongan 1–5:** mind map dan peta konsep yang bisa disunting (migrasi `0031`, `0032`).
-  - Release-gate (commit `3d86282`): **NO-GO**, karena 1 HIGH: "Selesai menyunting" bisa membuang perubahan terakhir.
-  - Ada juga 8 MEDIUM dan 10 LOW (`docs/RELEASE_REPORT.md`).
-  - Perbaikan menunggu izin pemilik.
+  - Release-gate (commit `3d86282`): NO-GO, karena 1 HIGH dan 8 MEDIUM.
+  - Atas izin pemilik, semuanya diperbaiki (`e711263`, migrasi `0033`), lalu dua MEDIUM dari release-gate ulang ikut
+    diperbaiki (`2736619`).
+  - Release-gate ulang: **GO dengan catatan**, sisanya 10 LOW (`docs/RELEASE_REPORT.md`).
 - **Semua migrasi di atas sudah berjalan di database bersama.** Isinya hanya menambah.
 - **Sampai deploy, jangan membuat rekaman dari server lokal:** status "Transkrip siap" belum dikenal kode produksi.
 - **Setelah deploy:** jalankan migrasi yang menghapus bawaan `now()` di `recordings.summary_requested_at`.
@@ -60,7 +61,6 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
 **Belum selesai, urut prioritas:**
 1. **Sisa rilis:**
    - keputusan pemilik:
-     - perbaikan temuan release-gate bagian 35 (1 HIGH, 8 MEDIUM);
      - temuan release-gate 34/29/30/F5.4 (4 MEDIUM);
      - palet mode gelap;
      - merge ke `main`;
@@ -77,7 +77,7 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
    3. ~~bagian 29~~: selesai di `fase-1`;
    4. ~~bagian 30~~: selesai di `fase-1`;
    5. ~~Fase 5 bagian 4~~: selesai di `fase-1`; uji mode pesawat di HP oleh pemilik;
-   6. bagian 35: kelima potongan selesai di `fase-1`; perbaikan temuan release-gate menunggu izin.
+   6. ~~bagian 35~~: kelima potongan selesai di `fase-1`, dan release-gate ulang GO dengan catatan.
 3. **Uji di HP oleh pemilik:**
    - jeda, link berbagi, dan perekaman di iPhone;
    - Android sudah lulus: layar terkunci, pindah aplikasi, dan jaringan mati.

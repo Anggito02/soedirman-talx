@@ -19,18 +19,16 @@ Anda, setelah release-gate.
      - validasi Zod di sakelar "Buat summary otomatis".
    - **Merge ke `main` menunggu izin Anda.** Sampai deploy, jangan membuat rekaman lewat server lokal di laptop. Kode
      baru bisa membuat rekaman "Transkrip siap" yang belum dikenali kode produksi.
-3. **Release-gate bagian 35 (mind map dan peta konsep bisa disunting): NO-GO.** Laporannya di
-   `docs/RELEASE_REPORT.md`.
-   - **1 HIGH:** "Selesai menyunting" bisa menutup editor sebelum perubahan terakhir tersimpan, mis. saat simpan
-     otomatis masih berjalan atau jaringan putus. Akibatnya suntingan terakhir hilang.
-   - **8 MEDIUM.** Yang terpenting:
-     - simpan otomatis mengulang tanpa batas setelah galat;
-     - suntingan versi tim masih terbaca setelah rekaman dikeluarkan dari Collective Brain;
-     - Ctrl+Z di kolom teks mengurungkan per huruf.
-   - Saran saya: izinkan saya memperbaiki HIGH dan MEDIUM 1–5, lalu jalankan release-gate ulang. Sampai diperbaiki,
-     bagian 35 jangan di-merge.
-   - Bagian 34/29/30/F5.4 sudah GO dengan catatan, jadi bisa di-merge lebih dulu dengan izin Anda (sampai commit
-     `c296be9`).
+3. **Release-gate bagian 35: GO dengan catatan**, setelah HIGH dan semua MEDIUM diperbaiki atas izin Anda (laporan di
+   `docs/RELEASE_REPORT.md`). Sisanya 10 LOW yang menunggu keputusan Anda.
+   - Yang berubah di editor:
+     - "Selesai menyunting" tidak menutup bila ada perubahan yang belum tersimpan; ada tombol "Tutup tanpa menyimpan";
+     - simpan yang gagal tidak diulang terus;
+     - Ctrl+Z di kolom teks memakai urungkan bawaan kolom;
+     - di kanvas, konsep bisa digeser dengan Tab lalu tombol panah.
+   - Uji tambahan: kosongkan teks satu simpul lalu klik Selesai menyunting. Editor harus tetap terbuka dengan pilihan
+     "Tutup tanpa menyimpan".
+   - Seluruh `fase-1` (bagian 34 persiapan, 29, 30, F5.4, 35) kini bisa di-merge dengan izin Anda.
 4. **Temuan LOW release-gate lama:** 15 temuan (7 dari bagian 28/31/32, 8 dari bagian 33). Rinciannya ada di
    `docs/RELEASE_REPORT.md` versi sebelumnya (git: commit `2727349`).
 
