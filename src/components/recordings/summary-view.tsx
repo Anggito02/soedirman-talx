@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ConceptMap } from "@/components/recordings/concept-map";
 import { FollowUpHeading } from "@/components/recordings/follow-up-heading";
+import { KnowledgeMap } from "@/components/recordings/knowledge-map";
 import { KnowledgeViews } from "@/components/recordings/knowledge-views";
 import { MindMapTree } from "@/components/recordings/mind-map";
 import { TimeButton } from "@/components/recordings/player";
@@ -8,6 +9,7 @@ import { SelfTestList, TaskTable, ThemeList } from "@/components/recordings/sess
 import { getT } from "@/lib/i18n/server";
 import type { SummaryLayers } from "@/lib/pipeline/schemas";
 import { buildMindMap } from "@/lib/recordings/mindmap";
+import type { RecordingMap } from "@/lib/recordings/recording-map";
 
 /**
  * Summary berlapis sebuah rekaman: di halaman rekaman dan di halaman link berbagi publik (docs/PLAN.md bagian 27).
@@ -46,9 +48,14 @@ interface SummaryProps {
   addKhusus?: ReactNode;
   /** Ikon share di judul summary (Inti) dan peta pengetahuan (docs/PLAN.md bagian 28); tidak ada di halaman publik. */
   share?: { inti: ReactNode; peta: ReactNode };
+  /**
+   * Peta konsep berawan dari ekstraksi (docs/PLAN.md bagian 33). Bila kosong (mis. link berbagi lama), peta ringkas
+   * `layers.peta` yang dipakai.
+   */
+  map?: RecordingMap | null;
 }
 
-export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, share }: SummaryProps) {
+export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, share, map }: SummaryProps) {
   const t = await getT();
   const khusus = layers.khusus;
   // Rapat dengan tabel tugas: daftar "Tugas" di tindak lanjut digantikan tabel.
@@ -56,6 +63,9 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
   const followUpGroups = FOLLOW_UP_GROUPS.filter((g) => !(taskTable && g.jenis === "tugas"));
   const followUps = layers.tindakLanjut.filter((item) => followUpGroups.some((g) => g.jenis === item.jenis));
   const mindMap = buildMindMap(layers, title, timeOf, t("Tindak lanjut"));
+  const rich = map && map.concepts.length > 0 ? map : null;
+  const hasConcepts = rich !== null || layers.peta.konsep.length > 0;
+  const conceptMap = rich ? <KnowledgeMap map={rich} /> : <ConceptMap peta={layers.peta} />;
   const Time = ({ sumber }: { sumber: number[] }) => {
     const ms = timeOf(sumber);
     return ms === null ? null : <TimeButton ms={ms} className="mt-0.5 h-fit shrink-0" />;
@@ -145,12 +155,12 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
         </Section>
       )}
 
-      {(layers.peta.konsep.length > 0 || mindMap.branches.length > 0) && (
+      {(hasConcepts || mindMap.branches.length > 0) && (
         <Section title={t("Peta pengetahuan")} id="peta" action={share?.peta}>
-          {layers.peta.konsep.length > 0 && mindMap.branches.length > 0 ? (
-            <KnowledgeViews conceptMap={<ConceptMap peta={layers.peta} />} mindMap={<MindMapTree map={mindMap} />} />
-          ) : layers.peta.konsep.length > 0 ? (
-            <ConceptMap peta={layers.peta} />
+          {hasConcepts && mindMap.branches.length > 0 ? (
+            <KnowledgeViews conceptMap={conceptMap} mindMap={<MindMapTree map={mindMap} />} />
+          ) : hasConcepts ? (
+            conceptMap
           ) : (
             <MindMapTree map={mindMap} />
           )}

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { summarySchema, type SummaryLayers } from "@/lib/pipeline/schemas";
-import { nameLayers, namesOf, speakerName } from "@/lib/recordings/speakers";
+import { mapMapText, recordingMapSchema, type RecordingMap } from "@/lib/recordings/recording-map";
+import { nameLayers, namesOf, speakerName, withSpeakerNames } from "@/lib/recordings/speakers";
 
 /**
  * Salinan isi link berbagi (docs/PLAN.md bagian 27): summary dan peta pikiran saat link dibuat, tanpa transkrip,
@@ -24,6 +25,8 @@ export const shareSnapshotSchema = z.object({
   layers: summarySchema,
   /** Nama atau label pembicara kutipan wawancara, dengan kunci `sumber` yang digabung koma. */
   quoteSpeakers: z.record(z.string(), z.string()),
+  /** Peta konsep berawan (docs/PLAN.md bagian 33); tidak ada di link yang dibuat sebelum fitur ini. */
+  map: recordingMapSchema.optional(),
 });
 export type ShareSnapshot = z.infer<typeof shareSnapshotSchema>;
 
@@ -37,6 +40,8 @@ export interface SnapshotInput {
   segments: ReadonlyArray<{ seq: number; speaker: number | null }>;
   speakers: ReadonlyArray<{ speaker: number; name: string | null }>;
   anonymize: boolean;
+  /** Peta konsep berawan tanpa nama pembicara; nama dan penyamaran diterapkan di sini seperti pada summary. */
+  map?: RecordingMap | null;
 }
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -90,5 +95,6 @@ export function buildShareSnapshot(input: SnapshotInput): ShareSnapshot {
     anonymized: input.anonymize,
     layers,
     quoteSpeakers,
+    ...(input.map && input.map.concepts.length > 0 ? { map: mapMapText(input.map, (text) => hide(withSpeakerNames(text, names))) } : {}),
   };
 }

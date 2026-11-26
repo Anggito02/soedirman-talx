@@ -26,9 +26,10 @@ import { getRecordingFeedback } from "@/lib/feedback/queries";
 import type { Translate } from "@/lib/i18n/locales";
 import { getT } from "@/lib/i18n/server";
 import { hasFormat } from "@/lib/pipeline/format";
-import type { SpeakerSummary } from "@/lib/pipeline/schemas";
+import type { SpeakerSummary, SummaryLayers } from "@/lib/pipeline/schemas";
 import { formatDate, formatDuration } from "@/lib/recordings/format";
-import { getBrainVersion, getRecordingDetail, getRecordingHeader, listChunks, SESSION_LABEL, type RecordingHeader } from "@/lib/recordings/queries";
+import { getBrainVersion, getRecordingDetail, getRecordingHeader, listChunks, listExtractions, SESSION_LABEL, type RecordingHeader } from "@/lib/recordings/queries";
+import { recordingMapFor } from "@/lib/recordings/recording-map";
 import { isUuid } from "@/lib/recordings/server";
 import { nameLayers, namesOf, speakerColor, speakerName, withSpeakerNames, type SpeakerNames } from "@/lib/recordings/speakers";
 import { shareOptionsFor, type ShareOption } from "@/lib/share/options";
@@ -218,11 +219,12 @@ async function RecordingBody({
 }) {
   const t = await getT();
   const owner = header.mine;
-  const [detail, ownFeedback, suggestions, version] = await Promise.all([
+  const [detail, ownFeedback, suggestions, version, extractions] = await Promise.all([
     getRecordingDetail(me.databaseUrl, me.id, header.id),
     getRecordingFeedback(me.databaseUrl, me.id, header.id),
     listSuggestions(me.databaseUrl, me.id, header.id),
     selectedBrain ? getBrainVersion(me.databaseUrl, me.id, header.id, selectedBrain.id) : null,
+    listExtractions(me.databaseUrl, me.id, header.id),
   ]);
   if (!detail) return null;
   const { recording, chunks, segments, summary, speakers, recap } = detail;
@@ -233,6 +235,9 @@ async function RecordingBody({
       ? { inti: <ShareIconButton brainId={brainId} tone="onDark" />, peta: <ShareIconButton brainId={brainId} /> }
       : undefined;
   const names = namesOf(speakers);
+  /** Peta konsep berawan untuk satu versi summary (docs/PLAN.md bagian 33). */
+  const mapOf = (layers: SummaryLayers) =>
+    recordingMapFor({ extractions, layers, segments, otherTitle: t("Lain-lain"), rename: (text) => withSpeakerNames(text, names) });
 
   const startOf = new Map(segments.map((s) => [s.seq, s.startMs]));
   const timeOf = (sumber: number[]) => {
@@ -305,6 +310,7 @@ async function RecordingBody({
             timeOf={timeOf}
             speakerOf={speakerOf}
             share={shareIcons(selectedBrain.id)}
+            map={mapOf(version.summary.layers)}
           />
         )}
       </>
@@ -323,6 +329,7 @@ async function RecordingBody({
           speakerOf={speakerOf}
           addKhusus={addKhusus}
           share={shareIcons(null)}
+          map={mapOf(summary.layers)}
         />
         <SummaryFeedback key={summary.createdAt} endpoint={`/api/recordings/${recording.id}/feedback`} initial={ownFeedback} />
       </>

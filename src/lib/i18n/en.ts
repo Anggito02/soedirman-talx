@@ -1003,6 +1003,44 @@ export const EN: Record<string, string> = {
     "Next",
   "Hapus pencarian":
     "Clear search",
+  "Lain-lain":
+    "Other",
+  "Peta konsep berawan. Tekan awan untuk membuka atau menutupnya, tekan konsep untuk menyorot hubungannya.":
+    "Concept map grouped in clouds. Press a cloud to open or close it, press a concept to highlight its links.",
+  "Tutup awan {judul}":
+    "Close cloud {judul}",
+  "{n} konsep":
+    "{n} {n:concept|concepts}",
+  "Buka awan {judul}, {n} konsep":
+    "Open cloud {judul}, {n} {n:concept|concepts}",
+  "Perbesar peta":
+    "Zoom in",
+  "Perkecil peta":
+    "Zoom out",
+  "Pas layar":
+    "Fit to screen",
+  "Tutup semua awan":
+    "Close all clouds",
+  "Buka semua awan":
+    "Open all clouds",
+  "Tampilkan hubungan lemah":
+    "Show weak links",
+  "Sembunyikan hubungan lemah":
+    "Hide weak links",
+  "Tutup layar penuh":
+    "Exit full screen",
+  "Layar penuh":
+    "Full screen",
+  "Seret latar untuk menggeser, Ctrl + gulir untuk memperbesar.":
+    "Drag the background to move around, Ctrl + scroll to zoom.",
+  "Ketuk Layar penuh untuk menggeser dan mencubit peta.":
+    "Tap Full screen to drag and pinch the map.",
+  "Garis tebal: hubungan yang sering disebut. Garis putus-putus: hubungan yang belum tampak disebut di bagian transkrip sumbernya.":
+    "Thick line: a link mentioned often. Dashed line: a link not yet seen in the transcript part it comes from.",
+  "Peta konsep layar penuh":
+    "Full-screen concept map",
+  "lemah":
+    "weak",
   "Kelola Link":
     "Manage links",
   "{n} link aktif":

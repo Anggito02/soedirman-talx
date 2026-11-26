@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { summarySchema } from "@/lib/pipeline/schemas";
+import type { RecordingMap } from "@/lib/recordings/recording-map";
 import { anonymizer, buildShareSnapshot, shareSnapshotSchema } from "./snapshot";
+
+const map: RecordingMap = {
+  clouds: [{ id: "t0", judul: "Usulan Pembicara 1", sumber: [0] }],
+  concepts: [
+    { key: "k0", nama: "Usulan Budi Santoso", definisi: "Diusulkan Pembicara 1.", cloud: "t0", sumber: [0], rank: 0.6 },
+    { key: "k1", nama: "Jadwal", definisi: "Disepakati Sri.", cloud: "t0", sumber: [0], rank: 0.4 },
+  ],
+  relations: [{ from: "k0", to: "k1", label: "mengubah", sumber: [0], weight: 1, weak: false }],
+  center: "k0",
+};
 
 const layers = summarySchema.parse({
   inti: "Pembicara 1 dan Pembicara 2 membahas jadwal.",
@@ -50,6 +61,19 @@ describe("salinan link berbagi", () => {
     expect(snap.quoteSpeakers).toEqual({ "1": "Pembicara 2" });
     // Penanda jenis bagian khusus tidak ikut diubah.
     expect(snap.layers.khusus?.jenis).toBe("interview");
+  });
+
+  it("peta berawan ikut, dengan nama pembicara dan penyamaran seperti summary; kunci tetap", () => {
+    const named = buildShareSnapshot({ ...base, anonymize: false, map });
+    expect(named.map?.clouds[0].judul).toBe("Usulan Budi Santoso");
+    expect(named.map?.concepts[0].definisi).toBe("Diusulkan Budi Santoso.");
+    const hidden = buildShareSnapshot({ ...base, anonymize: true, map });
+    expect(JSON.stringify(hidden.map)).not.toMatch(/Budi|Sri\b/);
+    expect(hidden.map?.concepts.map((c) => c.key)).toEqual(["k0", "k1"]);
+    expect(hidden.map?.relations[0]).toMatchObject({ from: "k0", to: "k1" });
+    expect(shareSnapshotSchema.parse(JSON.parse(JSON.stringify(hidden)))).toEqual(hidden);
+    // Link lama tanpa peta tetap terbaca.
+    expect(buildShareSnapshot({ ...base, anonymize: false }).map).toBeUndefined();
   });
 
   it("nama hanya diganti sebagai kata utuh, tanpa peduli huruf besar", () => {

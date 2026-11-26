@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { readAsUser } from "@/lib/db/client";
 import { likePattern, offsetOf, pageCount, RECORDINGS_PER_PAGE, type Page } from "@/lib/paging";
-import { speakerSummarySchema, summarySchema, type SpeakerSummary, type SummaryLayers } from "@/lib/pipeline/schemas";
+import { extractionSchema, speakerSummarySchema, summarySchema, type Extraction, type SpeakerSummary, type SummaryLayers } from "@/lib/pipeline/schemas";
 
 /** Pembacaan untuk halaman (satu permintaan HTTP per kueri, tunduk pada Row Level Security). */
 
@@ -217,6 +217,25 @@ export async function listChunks(databaseUrl: string, userId: string, recordingI
     .array(chunkRow)
     .parse(rows)
     .map((c) => ({ seq: c.seq, startMs: c.start_ms, endMs: c.end_ms }));
+}
+
+/**
+ * Ekstraksi per bagian rekaman, bahan peta konsep berawan (docs/PLAN.md bagian 33). Ekstraksi netral, jadi terbaca
+ * pemilik dan anggota Collective Brain yang memuat rekaman itu (RLS `extractions`). Baris yang rusak dilewati.
+ */
+export async function listExtractions(databaseUrl: string, userId: string, recordingId: string): Promise<Extraction[]> {
+  const rows = await readAsUser(
+    databaseUrl,
+    userId,
+    (sql) => sql`select data from extractions where recording_id = ${recordingId} order by part_seq`,
+  );
+  return z
+    .array(z.object({ data: z.unknown() }))
+    .parse(rows)
+    .flatMap((r) => {
+      const parsed = extractionSchema.safeParse(r.data);
+      return parsed.success ? [parsed.data] : [];
+    });
 }
 
 export async function getRecordingDetail(

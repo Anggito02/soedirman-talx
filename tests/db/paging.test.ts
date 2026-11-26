@@ -3,8 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ensureAccount } from "@/lib/account/bootstrap";
 import { getBrainSummarySources, listBrainRecordings, listBrainsPage } from "@/lib/brains/queries";
 import { withUser } from "@/lib/db/client";
-import { brainRecordings, brainSummaries, brains, recordings } from "@/lib/db/schema";
-import { getRecordingHeader, listChunks, listRecordings } from "@/lib/recordings/queries";
+import { brainRecordings, brainSummaries, brains, extractions, recordings } from "@/lib/db/schema";
+import { getRecordingHeader, listChunks, listExtractions, listRecordings } from "@/lib/recordings/queries";
 
 /**
  * Cari judul dan nomor halaman (docs/PLAN.md bagian 32) terhadap Neon sungguhan. Ayu punya 25 rekaman dan 12 Private
@@ -95,6 +95,21 @@ describe.skipIf(!url)("cari judul dan nomor halaman", { timeout: 120_000 }, () =
     expect([...mine.titles.values()]).toEqual(["Rapat desa 0"]);
     const outsider = await getBrainSummarySources(url, dodi.id, topic);
     expect(outsider).toEqual({ readyCount: 0, titles: new Map() });
+  });
+
+  it("ekstraksi untuk peta berawan: terbaca pemilik, tidak oleh orang luar; baris rusak dilewati", async () => {
+    const [rec] = (await listRecordings(url, ayu.id, { query: "Rapat desa 1", page: 1 })).items;
+    const data = { judul: "Bagian 1", poinKunci: [], konsep: [{ nama: "Dana desa", definisi: "Uang desa.", sumber: [0] }], hubungan: [], kutipan: [], tindakLanjut: [] };
+    await withUser(url, ayu.id, (tx) =>
+      tx.insert(extractions).values([
+        { recordingId: rec.id, partSeq: 1, title: "Bagian 2", startMs: 60_000, endMs: 120_000, data: { rusak: true }, model: "uji" },
+        { recordingId: rec.id, partSeq: 0, title: "Bagian 1", startMs: 0, endMs: 60_000, data, model: "uji" },
+      ]),
+    );
+    const mine = await listExtractions(url, ayu.id, rec.id);
+    expect(mine).toHaveLength(1);
+    expect(mine[0].konsep[0].nama).toBe("Dana desa");
+    expect(await listExtractions(url, dodi.id, rec.id)).toEqual([]);
   });
 
   it("bagian atas halaman rekaman: data ringan tanpa transkrip", async () => {

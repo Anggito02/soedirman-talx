@@ -38,18 +38,19 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
 1. **Sisa rilis bagian 28, 31, dan 32:**
    - 7 temuan LOW release-gate menunggu keputusan pemilik;
    - salin otomatis dan lembar bagikan dicoba di HP.
-2. **Fitur baru yang sudah disepakati, belum dikerjakan:**
-   - bagian 29: summary dibuat lewat tombol, dengan pengaturan "Buat summary otomatis";
-   - bagian 30: rekaman bisa lepas dari Main Brain. Bagian ini memakai tombol susun ulang dari bagian 29;
-   - bagian 33: peta konsep dan mind map baru (awan per topik, mind map per jenis sesi, peta di HP). Riset dasarnya di
-     `docs/riset-peta-pengetahuan.md`. Urutannya terhadap bagian 29 dan 30 menunggu keputusan pemilik.
-   - bagian 34: warna mode gelap yang lebih nyaman, dipilih dari 3 palet pratinjau;
-   - bagian 35: mind map dan peta konsep yang bisa disunting. **Paling akhir**, sesudah bagian 33.
+2. **Fitur baru yang sudah disepakati, dikerjakan berurutan** (urutan disetujui pemilik 26 November 2026):
+   1. bagian 33: peta konsep dan mind map baru (awan per topik, mind map per jenis sesi, peta di HP). Riset dasarnya
+      di `docs/riset-peta-pengetahuan.md`;
+   2. bagian 34: warna mode gelap yang lebih nyaman, dipilih dari 3 palet pratinjau;
+   3. bagian 29: summary dibuat lewat tombol, dengan pengaturan "Buat summary otomatis";
+   4. bagian 30: rekaman bisa lepas dari Main Brain. Bagian ini memakai tombol susun ulang dari bagian 29;
+   5. Fase 5 bagian 4: membaca summary dan transkrip tanpa internet (bagian 25);
+   6. bagian 35: mind map dan peta konsep yang bisa disunting. **Paling akhir**, sesudah bagian 33.
 3. **Uji di HP oleh pemilik:**
    - jeda, link berbagi, dan perekaman di iPhone;
    - Android sudah lulus: layar terkunci, pindah aplikasi, dan jaringan mati.
-4. **Belum dimulai:** Fase 5 bagian 4 (membaca summary dan transkrip tanpa internet, bagian 25). Usulan Fase 6 di
-   bagian 14 (link berbagi publik) sudah selesai lewat bagian 27, jadi belum ada fase baru sesudah ini.
+4. **Catatan fase:** usulan Fase 6 di bagian 14 (link berbagi publik) sudah selesai lewat bagian 27, jadi belum ada
+   fase baru sesudah daftar di atas.
 
 **Tidak dikerjakan dulu, atas keputusan pemilik:** uji bahasa daerah, ganti ke model frontier, dan Workers Paid.
 Ketiganya menunggu setelah fase testing.
@@ -1575,8 +1576,17 @@ Disepakati dengan pemilik proyek 26 November 2026 lewat tanya-jawab, berdasarkan
     segmen sumber. Peta disusun kode dari semua ekstraksi rekaman itu, tanpa panggilan AI baru. Rekaman lama
     langsung mendapat peta baru.
   - Konsep dengan nama sama (tanpa beda huruf besar) di beberapa ekstraksi disatukan. Sumbernya digabung.
+  - **Digabung dengan peta ringkas buatan AI (`layers.peta`)** (diubah 26 November 2026 setelah uji pada data nyata:
+    ekstraksi hampir tidak memuat hubungan, mis. rekaman 53 menit dengan 24 konsep dan 0 hubungan). Konsep dan
+    hubungan `layers.peta` tidak punya nomor segmen, jadi sumbernya dicari di transkrip:
+    - konsep: segmen yang menyebut namanya;
+    - hubungan: segmen yang menyebut kedua konsep (di segmen yang sama atau dua segmen berurutan).
+
+    Hubungan tanpa segmen seperti itu ditandai lemah.
   - Tiap konsep masuk ke awan topik "Rincian per topik" yang nomor segmen sumbernya paling banyak beririsan dengan
-    sumber konsep itu. Konsep yang tidak beririsan dengan topik mana pun masuk awan "Lain-lain".
+    sumber konsep itu. Bila tidak ada irisan, konsep masuk topik yang rentang segmennya paling dekat (uji pada data
+    nyata: aturan irisan saja membuat 15 dari 24 konsep jatuh ke "Lain-lain"). Awan "Lain-lain" hanya untuk konsep
+    yang tidak ditemukan di transkrip sama sekali.
   - Batas per ekstraksi (12 konsep dan 15 hubungan per bagian) tetap berlaku sebagai batas ukuran keluaran AI. Karena
     ekstraksi dibuat per bagian rekaman, jumlah total konsep bertambah mengikuti durasi.
   - `layers.peta` buatan AI (paling banyak 10 konsep) tetap disimpan untuk link berbagi lama dan sebagai cadangan
@@ -1624,8 +1634,43 @@ Disepakati dengan pemilik proyek 26 November 2026 lewat tanya-jawab, berdasarkan
 3. Mind map per jenis sesi: kolom baru di bagian khusus dan tombol susun ulang untuk rekaman lama.
 4. Set uji: skor struktur Novak, lalu uji contoh (few-shot) di instruksi AI.
 
-**Status 26 November 2026:** disepakati, belum dikerjakan. Urutannya terhadap bagian 29 dan 30 menunggu keputusan
-pemilik.
+**Status 26 November 2026:** dikerjakan lebih dulu daripada bagian 29 dan 30 (urutan disetujui pemilik).
+
+**Potongan 1 selesai di branch `fase-1`, belum di produksi:**
+- **Kode:**
+  - penyusun peta `src/lib/recordings/recording-map.ts`: gabungan ekstraksi dan peta ringkas, awan per topik,
+    pemeriksaan sumber, bobot, dan kunci netral `k0, k1, …` supaya nama tidak tersisa di link yang disamarkan;
+  - PageRank di `src/lib/recordings/concept-graph.ts`;
+  - tata letak awan di `src/lib/recordings/cloud-layout.ts`, memakai `layoutConcepts` di dalam tiap awan;
+  - komponen `src/components/recordings/knowledge-map.tsx`;
+  - kueri `listExtractions`;
+  - salinan link berbagi kini memuat peta berawan (`snapshot.map`, opsional). Link lama tetap memakai peta ringkas.
+- **Tampilan:**
+  - awan berisi konsep pusat terbuka lebih dulu;
+  - tombol perbesar, perkecil, "Pas layar", "Buka/Tutup semua awan", "Sembunyikan hubungan lemah", dan
+    "Layar penuh";
+  - di halaman, latar digeser dengan mouse dan diperbesar dengan Ctrl + gulir. Di layar penuh, sentuhan juga
+    menggeser dan mencubit;
+  - di HP, gambar peta tampil (sebelumnya disembunyikan) dan langsung fokus ke awan pusat;
+  - daftar kartu konsep dikelompokkan per awan.
+- **Uji pada data nyata** (12 rekaman, hanya angka yang dicetak):
+  - jumlah konsep setara atau lebih banyak daripada peta lama; rekaman 53 menit: 28 konsep di 6 awan, dibanding 5
+    konsep di peta lama;
+  - penyusunan dan tata letak di bawah 40 ms;
+  - **25 dari 28 hubungan tertandai lemah.** Penyebab utamanya (19 hubungan): nama konsep buatan AI tidak muncul apa
+    adanya di transkrip. Secara keseluruhan, 28 dari 94 konsep tidak ditemukan di transkrip. Ini sejalan dengan
+    keluhan "konsep terlalu umum" dan menjadi sasaran perbaikan instruksi AI di potongan 4.
+- **Tes:**
+  - unit: PageRank, sebutan konsep, penggabungan, awan, hubungan lemah, tata letak tanpa tumpuk, dan penyamaran
+    peta di salinan link;
+  - database: ekstraksi terbaca pemilik, tidak oleh orang luar.
+- **Diuji di browser** (laptop dan lebar HP 375 px):
+  - buka-tutup awan, buka semua awan, zoom, dan geser latar;
+  - cubit dan geser di layar penuh;
+  - sembunyikan hubungan lemah;
+  - tidak ada gulir ke samping.
+- **Belum:** potongan 2 sampai 4. Ekstraksi hampir tidak menghasilkan hubungan, sehingga sebagian besar hubungan
+  di peta masih berasal dari peta ringkas.
 
 ## 34. Warna mode gelap yang lebih nyaman
 

@@ -4,7 +4,8 @@ import { hashInviteToken, newInviteToken } from "@/lib/brains/invites";
 import { callAsAnonymous, readAsUser, withUser } from "@/lib/db/client";
 import { shareLinks } from "@/lib/db/schema";
 import type { SummaryLayers } from "@/lib/pipeline/schemas";
-import { getBrainVersion, getRecordingDetail } from "@/lib/recordings/queries";
+import { getBrainVersion, getRecordingDetail, listExtractions } from "@/lib/recordings/queries";
+import { recordingMapFor } from "@/lib/recordings/recording-map";
 import type { CreatedShareLink, ShareLinkItem } from "./api";
 import { MAX_ACTIVE_LINKS, SHARE_DURATIONS, SHARE_TOKEN_PATTERN, type ShareDuration } from "./durations";
 import { buildShareSnapshot, MAX_SNAPSHOT_CHARS, shareSnapshotSchema, type ShareSnapshot } from "./snapshot";
@@ -61,7 +62,8 @@ export async function createShareLink(
   }
   if (!layers) throw new ShareError("Summary versi ini belum tersedia.", 409);
 
-  const snapshot = buildShareSnapshot({
+  const extractions = await listExtractions(db, userId, input.recordingId);
+  const snapshotInput = {
     title: detail.recording.title,
     sessionType: detail.recording.sessionType,
     recordedAt: detail.recording.recordedAt,
@@ -71,7 +73,10 @@ export async function createShareLink(
     segments: detail.segments,
     speakers: detail.speakers,
     anonymize: input.anonymize,
-  });
+  };
+  // Peta berawan ikut bila muat; bila salinan terlalu besar, peta ringkas di summary yang dipakai.
+  let snapshot = buildShareSnapshot({ ...snapshotInput, map: recordingMapFor({ extractions, layers, segments: detail.segments, otherTitle: "Lain-lain" }) });
+  if (JSON.stringify(snapshot).length > MAX_SNAPSHOT_CHARS) snapshot = buildShareSnapshot(snapshotInput);
   if (JSON.stringify(snapshot).length > MAX_SNAPSHOT_CHARS) throw new ShareError("Summary ini terlalu besar untuk dibagikan.", 413);
 
   const active = await readAsUser(

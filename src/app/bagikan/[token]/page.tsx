@@ -51,7 +51,7 @@ export default async function BagikanPage({ params }: { params: Promise<{ token:
         </div>
       </header>
 
-      <Summary layers={snapshot.layers} title={snapshot.title} timeOf={() => null} speakerOf={speakerOf} />
+      <Summary layers={snapshot.layers} title={snapshot.title} timeOf={() => null} speakerOf={speakerOf} map={snapshot.map ?? null} />
 
       <footer className="border-t border-border pt-6 text-sm text-muted-foreground">
         {t("Salinan ini dibuat saat link dibagikan dan tidak ikut berubah. Dibuat dengan Soedirman-Talx.")}</footer>
