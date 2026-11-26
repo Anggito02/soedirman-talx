@@ -6,6 +6,7 @@ import type { JsonGenerator } from "@/lib/ai/types";
 import { WorkersAiJsonGenerator } from "@/lib/ai/workers-ai";
 import { RestAiRunner } from "@/lib/ai/workers-ai-rest";
 import { readAsUser } from "@/lib/db/client";
+import { scoreNovak, type NovakScore } from "@/lib/evals/novak";
 import { average, scoreRubric, type RubricScore } from "@/lib/evals/rubric";
 import { formatTime } from "@/lib/pipeline/parts";
 import { coverageGaps } from "@/lib/pipeline/postprocess";
@@ -24,6 +25,9 @@ import { summarizeWithCheck } from "@/lib/pipeline/summarize";
  *   npm run eval -- --ulang 3 tiap rekaman dijalankan 3 kali (maks 5) lalu dirata-rata; hasil AI berubah-ubah
  *   npm run eval -- --judul mk hanya rekaman yang judulnya memuat "mk"
  *   npm run eval -- --maks-neuron 6000  batas pemakaian satu jalan (bawaan 4000; jatah gratis 10.000/hari)
+ *   npm run eval -- --contoh-peta  summary baru memakai contoh peta konsep (few-shot, bagian 33 potongan 4)
+ *
+ * Selain skor rubrik, laporan memuat skor struktur Novak peta konsep dan persentase konsep yang disebut di transkrip.
  */
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -68,6 +72,7 @@ async function buildSet(databaseUrl: string): Promise<TestSet> {
 
 interface Judged {
   score: RubricScore;
+  novak: NovakScore;
   /** Masalah dari pemeriksa AI dan celah kelengkapan pasti, untuk menelusuri penyebab skor rendah. */
   masalah: Array<{ jenis: string; butir: string; alasan: string }>;
 }
@@ -121,6 +126,7 @@ async function main() {
   const limit = Number(option(args, "--hanya"));
   if (limit > 0) items = items.slice(0, limit);
   const repeats = Math.min(Math.max(Number(option(args, "--ulang")) || 1, 1), 5);
+  const petaContoh = args.includes("--contoh-peta");
   if (items.length === 0) {
     console.error("Tidak ada rekaman yang cocok di set uji.");
     process.exit(1);
@@ -165,7 +171,7 @@ async function main() {
   ): Promise<Judged> => {
     const check = await generator.generate({ ...qualityPrompt({ parts: extracted, summary: layers, transcript }), schema: qualitySchema, maxTokens: 2000 });
     const gaps = coverageGaps(extracted, layers);
-    return { score: scoreRubric(layers, check.data, gaps), masalah: [...check.data.masalah, ...gaps] };
+    return { score: scoreRubric(layers, check.data, gaps), novak: scoreNovak(layers.peta, transcript), masalah: [...check.data.masalah, ...gaps] };
   };
 
   const rows: Row[] = [];
@@ -223,6 +229,7 @@ async function main() {
             context: { summary: job.brainSummary },
             parts: extracted,
             prefs: job.prefs,
+            petaContoh,
           },
           extracted,
           transcript,
@@ -263,17 +270,32 @@ async function main() {
 
   const lama = average(rows.flatMap((r) => (r.lama === null ? [] : [r.lama])));
   const baru = average(rows.flatMap((r) => (r.baru === null ? [] : [r.baru])));
+  // Struktur peta: summary tersimpan diulang pemeriksaannya saja, jadi petanya sama di setiap jalan (ambil satu).
+  const novakOf = (runs: Judged[]) => runs.map((r) => r.novak);
+  const novakLama = rows.flatMap((r) => novakOf(r.runsLama).slice(0, 1));
+  const novakBaru = rows.flatMap((r) => novakOf(r.runsBaru));
+  const avgOf = (list: NovakScore[], pick: (n: NovakScore) => number | null) => average(list.flatMap((n) => (pick(n) === null ? [] : [pick(n)!])));
+  const novakLine = (label: string, list: NovakScore[]) =>
+    `| ${label} | ${avgOf(list, (n) => n.skor) ?? "–"} | ${avgOf(list, (n) => n.konsep) ?? "–"} | ${avgOf(list, (n) => n.proposisi) ?? "–"} | ` +
+    `${avgOf(list, (n) => n.tingkat) ?? "–"} | ${avgOf(list, (n) => n.cabang) ?? "–"} | ${avgOf(list, (n) => n.garisSilang) ?? "–"} | ${avgOf(list, (n) => n.ditemukan) ?? "–"}% |`;
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const report = [
     `# Hasil set uji ${new Date().toISOString().slice(0, 16).replace("T", " ")}`,
     "",
-    `Instruksi sekarang: \`${PROMPT_VERSION}\`. Skor rubrik 0–100 (docs/PLAN.md bagian 24), ${repeats} kali jalan per rekaman` +
-      " (rata-rata; rentang dalam kurung).",
+    `Instruksi sekarang: \`${PROMPT_VERSION}\`${petaContoh ? " dengan contoh peta konsep (--contoh-peta)" : ""}. Skor rubrik 0–100` +
+      ` (docs/PLAN.md bagian 24), ${repeats} kali jalan per rekaman (rata-rata; rentang dalam kurung).`,
     "",
     `**Rata-rata: summary tersimpan ${lama ?? "–"}, summary baru ${baru ?? "–"}.**`,
     "",
     `Pemakaian: ${meter.calls} panggilan AI, ${meter.inputTokens} token masuk, ${meter.outputTokens} token keluar` +
       (meter.neurons ? `, ${Math.round(meter.neurons)} neuron.` : "."),
+    "",
+    "Struktur peta konsep summary (rata-rata; skor Novak = proposisi + 5 × tingkat + cabang + 10 × garis silang):",
+    "",
+    "| Summary | Skor Novak | Konsep | Proposisi | Tingkat | Cabang | Garis silang | Konsep disebut di transkrip |",
+    "|---|---|---|---|---|---|---|---|",
+    novakLine("Tersimpan", novakLama),
+    novakLine("Baru", novakBaru),
     "",
     "| Rekaman | Jenis | Durasi | Versi lama | Skor lama | Skor baru | Tulis ulang | Gagal | Nilai manusia |",
     "|---|---|---|---|---|---|---|---|---|",
@@ -295,7 +317,7 @@ async function main() {
     "",
   ].join("\n");
   fs.mkdirSync(RESULT_DIR, { recursive: true });
-  fs.writeFileSync(path.join(RESULT_DIR, `${stamp}.json`), `${JSON.stringify({ promptVersion: PROMPT_VERSION, repeats, rataLama: lama, rataBaru: baru, pemakaian: meter, rows }, null, 2)}\n`);
+  fs.writeFileSync(path.join(RESULT_DIR, `${stamp}.json`), `${JSON.stringify({ promptVersion: PROMPT_VERSION, petaContoh, repeats, rataLama: lama, rataBaru: baru, pemakaian: meter, rows }, null, 2)}\n`);
   fs.writeFileSync(path.join(RESULT_DIR, `${stamp}.md`), report);
   console.log(`\n${report}\nHasil: ${path.relative(ROOT, path.join(RESULT_DIR, `${stamp}.md`))}`);
 }

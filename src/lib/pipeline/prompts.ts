@@ -160,6 +160,20 @@ berkaitan dengan brain ini; bagian lain tetap disebut singkat. Isi tetap hanya d
 `;
 }
 
+/**
+ * Contoh peta konsep (few-shot) untuk diuji lewat set uji (docs/PLAN.md bagian 33, potongan 4): nama konsep memakai
+ * istilah yang diucapkan, dan hubungan hanya yang disebut di bahan. Dipakai di produksi hanya bila skor set uji naik.
+ */
+export const PETA_FEW_SHOT = `Contoh peta yang baik dan yang kurang (isinya hanya contoh):
+1. Bahan: "Dana desa tinggal 95 juta, jadi jalan 150 meter yang paling rusak dicor dulu. Sisanya diajukan ke kabupaten."
+   Baik: konsep "Dana desa", "Jalan 150 meter", "Usulan kabupaten"; hubungan "Jalan 150 meter" dibiayai "Dana desa",
+   "Usulan kabupaten" melanjutkan "Jalan 150 meter".
+   Kurang: konsep "Keuangan" dan "Infrastruktur" (terlalu umum, tidak diucapkan di bahan).
+2. Bahan: "Talent pool itu kumpulan karyawan potensial. Dari talent pool dipilih pengganti untuk posisi kunci."
+   Baik: konsep "Talent pool", "Posisi kunci", "Suksesi"; hubungan "Talent pool" mengisi "Posisi kunci".
+   Kurang: hubungan "Talent pool" meningkatkan "Kinerja perusahaan" (tidak disebut di bahan).
+Pakai istilah yang diucapkan di bahan untuk nama konsep, dan buat hubungan hanya bila bahan menyebutnya.`;
+
 export function summaryPrompt(input: {
   sessionType: SessionType;
   title: string;
@@ -170,6 +184,8 @@ export function summaryPrompt(input: {
   prefs?: SummaryPrefs;
   /** Summary versi brain tertentu (tahap 6 per brain): penekanan mengikuti topik brain itu. */
   brainFocus?: BrainFocus;
+  /** Varian set uji: tambahkan contoh peta konsep (`PETA_FEW_SHOT`). */
+  petaContoh?: boolean;
 }): { system: string; prompt: string } {
   return {
     system: `Kamu menyusun summary ${SESSION_LABEL[input.sessionType]} untuk pembaca yang tidak hadir.
@@ -186,7 +202,7 @@ Susun lima lapis:
     langsung atau lewat konsep lain, sehingga seluruh peta tersambung.
   - Setiap konsep wajib muncul di minimal satu hubungan. Konsep yang berdiri sendiri jangan dimasukkan.
   - Label hubungan satu sampai tiga kata kerja yang terbaca sebagai kalimat "dari label ke", misalnya "Jalan dusun dibiayai Dana desa".
-  - "dari" dan "ke" harus persis nama konsep di daftar.
+  - "dari" dan "ke" harus persis nama konsep di daftar.${input.petaContoh ? `\n${PETA_FEW_SHOT}` : ""}
 - tindakLanjut: keputusan, tugas (sebut penanggung jawabnya), dan pertanyaan yang belum terjawab. Semua tindak lanjut
   dari bahan wajib masuk, kecuali yang sama persis; jangan memilih-milih.
 Pastikan setiap bagian bahan terwakili, dan angka penting (jumlah uang, panjang, tanggal) tidak hilang. Nama orang,

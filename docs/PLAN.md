@@ -40,7 +40,8 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
    - salin otomatis dan lembar bagikan dicoba di HP.
 2. **Fitur baru yang sudah disepakati, dikerjakan berurutan** (urutan disetujui pemilik 26 November 2026):
    1. bagian 33: peta konsep dan mind map baru (awan per topik, mind map per jenis sesi, peta di HP). Riset dasarnya
-      di `docs/riset-peta-pengetahuan.md`;
+      di `docs/riset-peta-pengetahuan.md`. **Keempat potongan selesai di `fase-1` (26 November 2026), belum di
+      produksi;** menunggu release-gate dan izin merge;
    2. bagian 34: warna mode gelap yang lebih nyaman, dipilih dari 3 palet pratinjau;
    3. bagian 29: summary dibuat lewat tombol, dengan pengaturan "Buat summary otomatis";
    4. bagian 30: rekaman bisa lepas dari Main Brain. Bagian ini memakai tombol susun ulang dari bagian 29;
@@ -1741,7 +1742,35 @@ Disepakati dengan pemilik proyek 26 November 2026 lewat tanya-jawab, berdasarkan
     hilang karena bagian khusus sudah versi 2;
   - tampil rapi di lebar laptop dan HP 375 px.
   - Interview dan pembelajaran belum diuji dengan AI sungguhan; keduanya memakai pola daftar datar yang sama.
-- **Belum:** potongan 4 (set uji: skor struktur Novak dan uji contoh di instruksi AI).
+
+**Potongan 4 selesai di branch `fase-1`, belum di produksi:**
+- **Skor struktur Novak** (`src/lib/evals/novak.ts`), tanpa AI, untuk peta konsep summary:
+  - proposisi sah ×1, tingkat hierarki dari konsep pusat (PageRank) ×5, cabang ×1, garis silang ×10;
+  - ditambah **persentase konsep yang disebut di transkrip**, ukuran langsung keluhan "konsep terlalu umum".
+- **Laporan set uji** memuat tabel struktur peta untuk summary tersimpan dan summary baru.
+- **Opsi `npm run eval -- --contoh-peta`:** summary baru memakai contoh peta konsep (`PETA_FEW_SHOT` di
+  `prompts.ts`). Produksi tidak memakainya.
+- **Hasil set uji 26 November 2026** (6 rekaman, 1 kali jalan per varian, token set uji; 3.421 dan 2.238 neuron):
+
+  | Varian | Rubrik summary baru | Skor Novak | Konsep | Tingkat | Garis silang | Konsep disebut di transkrip | Gagal |
+  |---|---|---|---|---|---|---|---|
+  | Summary tersimpan | 90,8 | 10,7 | 5,3 | 1,2 | 0,2 | 59,3% | – |
+  | Tanpa contoh | 85,8 | 13,3 | 5,2 | 1,3 | 0,2 | 57% | 0 |
+  | Dengan contoh | 100 (5 rekaman) | 14 | 4,8 | 0,8 | 0,6 | 49,8% | 1 |
+
+- **Keputusan: contoh peta tidak dipakai di produksi**, sesuai aturan "dipakai hanya bila skor set uji naik":
+  - persentase konsep yang disebut di transkrip turun (57% → 49,8%), dan peta lebih dangkal;
+  - pada rekaman pembelajaran 15 menit, summary dengan contoh gagal karena model tidak menulis bagian `peta`.
+    Rata-rata rubrik 100 tidak menghitung rekaman yang gagal itu;
+  - kenaikan skor Novak kecil (13,3 → 14) dan hanya dari garis silang;
+  - satu rapat pada jalan tanpa contoh turun 100 → 45 tanpa sebab yang jelas: variasi acak model yang sudah tercatat
+    di bagian 24. Satu kali jalan belum cukup untuk keputusan yang halus, tetapi arah kedua ukuran utama sudah
+    konsisten.
+- Opsi `--contoh-peta` dan skor Novak disimpan untuk membandingkan model pengganti gemma nanti (keputusan terbuka
+  bagian 18 nomor 7).
+
+**Status bagian 33, 26 November 2026:** keempat potongan selesai di branch `fase-1`, belum di produksi. Sisa:
+mind map interview dan pembelajaran belum diuji dengan AI sungguhan, dan release-gate sebelum merge.
 
 ## 34. Warna mode gelap yang lebih nyaman
 
