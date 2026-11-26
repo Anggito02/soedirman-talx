@@ -99,17 +99,41 @@ export function findNode(nodes: Nodes, id: string): MindMapEditNode | null {
   return null;
 }
 
+/**
+ * Seperti `map`, tetapi mengembalikan array yang sama bila tidak ada butir yang berubah. Simpul yang tidak tersentuh
+ * tetap objek yang sama, jadi baris `memo` di penyunting tidak dirender ulang (perbaikan release-gate bagian 35).
+ */
+function mapChanged(nodes: Nodes, fn: (node: MindMapEditNode) => MindMapEditNode): Nodes {
+  let changed = false;
+  const out = nodes.map((n) => {
+    const next = fn(n);
+    if (next !== n) changed = true;
+    return next;
+  });
+  return changed ? out : nodes;
+}
+
 /** Mengganti daftar anak milik `parent` (atau cabang utama bila `null`). */
 function withChildren(doc: MindMapDoc, parent: string | null, update: (children: Nodes) => Nodes): MindMapDoc {
   if (parent === null) return { ...doc, branches: update(doc.branches) };
   const visit = (nodes: Nodes): Nodes =>
-    nodes.map((n) => (n.id === parent ? { ...n, children: update(n.children) } : { ...n, children: visit(n.children) }));
+    mapChanged(nodes, (n) => {
+      if (n.id === parent) return { ...n, children: update(n.children) };
+      const children = visit(n.children);
+      return children === n.children ? n : { ...n, children };
+    });
   return { ...doc, branches: visit(doc.branches) };
 }
 
 export function updateNode(doc: MindMapDoc, id: string, patch: Partial<Omit<MindMapEditNode, "id" | "children">>): MindMapDoc {
-  const visit = (nodes: Nodes): Nodes => nodes.map((n) => (n.id === id ? { ...n, ...patch } : { ...n, children: visit(n.children) }));
-  return { ...doc, branches: visit(doc.branches) };
+  const visit = (nodes: Nodes): Nodes =>
+    mapChanged(nodes, (n) => {
+      if (n.id === id) return { ...n, ...patch };
+      const children = visit(n.children);
+      return children === n.children ? n : { ...n, children };
+    });
+  const branches = visit(doc.branches);
+  return branches === doc.branches ? doc : { ...doc, branches };
 }
 
 const blank = (id: string, text: string): MindMapEditNode => ({ id, text, ms: null, origin: "user", children: [] });

@@ -293,7 +293,9 @@ export function useMapEditSession<D>({
 
   /** Menyimpan dokumen terbaru; `true` bila setelahnya semua perubahan tersimpan. */
   const saveNow = useCallback(async (): Promise<boolean> => {
-    if (inflight.current) await inflight.current;
+    // Ditunggu dalam putaran, bukan sekali: bila beberapa pemanggil menunggu simpan yang sama, hanya satu yang mulai
+    // simpan berikutnya (penetapan `inflight` di bawah terjadi tanpa jeda await), yang lain menunggu lagi.
+    while (inflight.current) await inflight.current;
     const sending = latest.current;
     if (sending === saved.current) {
       if (!stopped.current) setStatus("tersimpan");
@@ -332,7 +334,7 @@ export function useMapEditSession<D>({
     try {
       return (await run) && latest.current === saved.current;
     } finally {
-      inflight.current = null;
+      if (inflight.current === run) inflight.current = null;
     }
   }, [recordingId, brainId, kind, t]);
 

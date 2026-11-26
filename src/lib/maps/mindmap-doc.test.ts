@@ -74,3 +74,16 @@ describe("mind map yang bisa disunting (bagian 35)", () => {
     expect(a).not.toBe(await sourceHashOf(mindMapToDoc({ ...ai, center: "Rapat lain" })));
   });
 });
+
+describe("pembaruan berbagi struktur (perbaikan release-gate bagian 35)", () => {
+  it("mengubah teks satu simpul tidak membuat objek baru untuk simpul lain", () => {
+    const doc = mindMapToDoc(ai);
+    const next = updateNode(doc, "n0-1", { text: "Minggu ketiga" });
+    expect(next.branches[1]).toBe(doc.branches[1]);
+    expect(next.branches[0].children[0]).toBe(doc.branches[0].children[0]);
+    expect(next.branches[0]).not.toBe(doc.branches[0]);
+    expect(next.branches[0].children[1].text).toBe("Minggu ketiga");
+    // Simpul yang tidak ada: dokumen tidak berubah.
+    expect(updateNode(doc, "tidak-ada", { text: "x" }).branches).toBe(doc.branches);
+  });
+});
