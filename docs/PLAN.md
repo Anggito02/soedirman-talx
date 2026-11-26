@@ -44,9 +44,7 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
 3. **Uji di HP oleh pemilik:**
    - jeda, link berbagi, dan perekaman di iPhone;
    - Android sudah lulus: layar terkunci, pindah aplikasi, dan jaringan mati.
-4. **Keputusan terbuka:** kutipan pendek di "Tema dan kutipan" rekaman wawancara ikut di link berbagi. Pemilik belum
-   memutuskan apakah dikeluarkan (bagian 27, Status).
-5. **Belum dimulai:** Fase 5 bagian 4 (membaca summary dan transkrip tanpa internet, bagian 25). Usulan Fase 6 di
+4. **Belum dimulai:** Fase 5 bagian 4 (membaca summary dan transkrip tanpa internet, bagian 25). Usulan Fase 6 di
    bagian 14 (link berbagi publik) sudah selesai lewat bagian 27, jadi belum ada fase baru sesudah ini.
 
 **Tidak dikerjakan dulu, atas keputusan pemilik:** uji bahasa daerah, ganti ke model frontier, dan Workers Paid.
@@ -757,7 +755,8 @@ Diputuskan paling lambat pada fase yang disebut.
 
 1. Model transkripsi dan model summary di Workers AI, atau penyedia lain untuk summary akhir — Fase 0, dari hasil uji teknis.
 2. Tempat mengubah dan memotong file unggahan (browser atau Cloudflare Containers) dan batas akhir ukuran serta durasi — Fase 0.
-3. Domain — sebelum Fase 3. Nama produk sudah diputuskan: Soedirman-Talx.
+3. Domain — sebelum Fase 3. Nama produk sudah diputuskan: Soedirman-Talx. **Sementara (keputusan pemilik, 26 November
+   2026):** tetap memakai domain `workers.dev` dari Cloudflare selama fase testing.
 4. Pemisahan pembicara — **diputuskan 15 November 2026**: Deepgram nova-3 (bagian 19).
 5. Rekap suara — **diputuskan 15 November 2026**: satu narator, dibuat saat diminta, Gemini Flash TTS (bagian 20).
 6. Aplikasi native atau cukup PWA — Fase 5.
@@ -1284,7 +1283,8 @@ waktu supaya data tidak menumpuk.
   mencabut. Header `noindex`, `no-referrer`, dan `no-store` terpasang.
 - **Catatan:**
   - Pada rekaman wawancara, kutipan pendek di "Tema dan kutipan" ikut, karena bagian dari summary jenis itu. Kutipan
-    ikut disamarkan bila dipilih. Transkrip lengkap tetap tidak ikut.
+    ikut disamarkan bila dipilih. Transkrip lengkap tetap tidak ikut. **Keputusan pemilik, 26 November 2026:** kutipan
+    tetap ikut di link berbagi.
   - Pratinjau link di aplikasi chat (mis. WhatsApp) ikut terhitung sebagai "dibuka".
   - Server pengembangan lokal tidak bisa memicu Cron; fungsi pembersihannya diuji lewat tes database. Jadwalnya
     perlu dicek di dasbor Cloudflare setelah deploy.
