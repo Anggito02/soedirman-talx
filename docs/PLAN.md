@@ -14,7 +14,7 @@ berubah di tengah jalan, ubah dokumen ini dulu, baru kodenya.
 
 Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menutup pekerjaan.
 
-**Sudah di produksi** (`main` = commit `3b261e4`, deploy 26 November 2026):
+**Sudah di produksi** (`main` = commit `fea298b`, deploy 26 November 2026):
 - Fase 0–4 selesai.
 - Fase 5 bagian 1–3: aplikasi bisa dipasang di HP, tampilan layar kecil, dan perekam tahan gangguan.
 - Bagian 26:
@@ -33,15 +33,26 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
 
   Release-gate 26 November 2026: GO dengan catatan, dan dua temuan MEDIUM-nya sudah diperbaiki
   (`docs/RELEASE_REPORT.md`). Migrasi `0028` mencabut 2 link lama yang tidak bisa disalin lagi.
+- Bagian 33:
+  - peta konsep berawan per topik (rekaman dan brain), dengan geser, zoom, layar penuh, dan tampil di HP;
+  - kelompok konsep brain (Louvain) beserta konsep penghubungnya;
+  - mind map per jenis sesi (rapat IBIS, interview tema-kode-kutipan, pembelajaran topik-konsep-contoh);
+  - skor Novak di set uji.
+
+  Release-gate 26 November 2026: NO-GO pertama (2 HIGH performa), lalu setelah diperbaiki GO dengan catatan. MEDIUM
+  jeda penyusunan ulang sudah diperbaiki; MEDIUM biaya CPU halaman rekaman panjang dipantau setelah rilis.
 
 **Belum selesai, urut prioritas:**
-1. **Sisa rilis bagian 28, 31, dan 32:**
-   - 7 temuan LOW release-gate menunggu keputusan pemilik;
-   - salin otomatis dan lembar bagikan dicoba di HP.
+1. **Sisa rilis:**
+   - temuan LOW release-gate menunggu keputusan pemilik: 7 dari bagian 28/31/32, dan 8 dari bagian 33
+     (`docs/RELEASE_REPORT.md`);
+   - salin otomatis dan lembar bagikan dicoba di HP;
+   - pantau galat CPU Cloudflare (1102) di halaman rekaman panjang. Bila muncul, hasil peta disimpan per versi
+     summary (bagian 33);
+   - mind map interview dan pembelajaran belum diuji dengan AI sungguhan. Rekaman lama perlu "Perbarui mind map"
+     oleh pemiliknya; Main Brain perlu "Susun ringkasan brain" agar bahan penyatuan baru berlaku.
 2. **Fitur baru yang sudah disepakati, dikerjakan berurutan** (urutan disetujui pemilik 26 November 2026):
-   1. bagian 33: peta konsep dan mind map baru (awan per topik, mind map per jenis sesi, peta di HP). Riset dasarnya
-      di `docs/riset-peta-pengetahuan.md`. **Keempat potongan selesai di `fase-1` (26 November 2026), belum di
-      produksi;** menunggu release-gate dan izin merge;
+   1. ~~bagian 33~~: selesai dan di produksi (lihat di atas);
    2. bagian 34: warna mode gelap yang lebih nyaman, dipilih dari 3 palet pratinjau;
    3. bagian 29: summary dibuat lewat tombol, dengan pengaturan "Buat summary otomatis";
    4. bagian 30: rekaman bisa lepas dari Main Brain. Bagian ini memakai tombol susun ulang dari bagian 29;
@@ -1775,8 +1786,9 @@ Disepakati dengan pemilik proyek 26 November 2026 lewat tanya-jawab, berdasarkan
 - Opsi `--contoh-peta` dan skor Novak disimpan untuk membandingkan model pengganti gemma nanti (keputusan terbuka
   bagian 18 nomor 7).
 
-**Status bagian 33, 26 November 2026:** keempat potongan selesai di branch `fase-1`, belum di produksi. Sisa:
-mind map interview dan pembelajaran belum diuji dengan AI sungguhan, dan release-gate sebelum merge.
+**Status bagian 33, 26 November 2026:** keempat potongan selesai dan **di produksi sejak commit `fea298b`**
+(release-gate ulang: GO dengan catatan). Sisa: mind map interview dan pembelajaran belum diuji dengan AI sungguhan,
+dan biaya CPU halaman rekaman panjang dipantau setelah rilis.
 
 **Perbaikan release-gate pertama bagian 33 (NO-GO, 2 HIGH dan 4 MEDIUM), 26 November 2026, atas izin pemilik:**
 - **HIGH — bahan penyatuan brain:** paling banyak 10 konsep ekstraksi per rekaman (`brainMaterial` di
