@@ -2,7 +2,8 @@
 
 import { Check, History, Pencil, Redo2, RotateCcw, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n/client";
@@ -18,20 +19,34 @@ import { cn } from "@/lib/utils";
  *   30 detik selama ada aktivitas, pelepasan setelah 2 menit tanpa aktivitas atau saat tab ditutup, urungkan dan
  *   ulangi, serta riwayat;
  * - `EditorFrame`: header (status, urungkan, ulangi, riwayat, kembalikan ke versi AI, selesai) dan panel riwayat.
+ *
+ * Perbaikan release-gate bagian 35 (27 November 2026):
+ * - "Selesai menyunting" menunggu simpan yang berjalan dan tidak menutup penyunting bila perubahan belum tersimpan;
+ *   pengguna memilih menunggu atau menutup tanpa menyimpan;
+ * - setelah simpan gagal, dokumen yang sama tidak dicoba ulang otomatis; perubahan berikutnya memicu simpan lagi;
+ * - interval kunci tidak tumpang-tindih dan galatnya ditangani; kunci hanya dilepas karena diam bila semuanya tersimpan;
+ * - Ctrl+Z di kolom teks memakai urungkan bawaan kolom; ketikan beruntun di satu kolom menjadi satu entri riwayat;
+ * - respons server divalidasi sebelum dipakai.
  */
 
 const SAVE_DELAY_MS = 1500;
 const RENEW_MS = 30_000;
 const IDLE_MS = 2 * 60_000;
+/** Perubahan beruntun dengan kunci gabung yang sama dalam jeda ini menjadi satu entri urungkan. */
+const MERGE_MS = 1500;
+const MAX_UNDO = 100;
 
 export type SaveStatus = "tersimpan" | "menunggu" | "menyimpan" | "galat";
 
-export interface VersionItem {
-  id: string;
-  version: number;
-  savedBy: string | null;
-  savedAt: string;
-}
+const versionItem = z.object({ id: z.string(), version: z.number(), savedBy: z.string().nullable(), savedAt: z.string() });
+export type VersionItem = z.infer<typeof versionItem>;
+
+const lockResponse = z.object({ edit: z.object({ doc: z.unknown(), version: z.number().int().min(1) }) });
+const saveResponse = z.object({ versi: z.number().int().min(1) });
+const historyResponse = z.object({ versi: z.array(versionItem) });
+const versionResponse = z.object({ doc: z.unknown() });
+const errorResponse = z.object({ error: z.string() });
+const lockedResponse = z.object({ terkunci: z.string() });
 
 export async function callMap(recordingId: string, body: Record<string, unknown>): Promise<Response> {
   return fetch(`/api/recordings/${recordingId}/peta`, {
@@ -41,9 +56,21 @@ export async function callMap(recordingId: string, body: Record<string, unknown>
   });
 }
 
+/** Isi JSON respons yang divalidasi; `null` bila bentuknya lain (mis. halaman galat dari proksi). */
+export async function readJson<T>(response: Response, schema: z.ZodType<T>): Promise<T | null> {
+  const parsed = schema.safeParse(await response.json().catch(() => null));
+  return parsed.success ? parsed.data : null;
+}
+
 async function errorOf(response: Response, fallback: string): Promise<string> {
-  const body = (await response.json().catch(() => null)) as { error?: unknown } | null;
-  return typeof body?.error === "string" ? body.error : fallback;
+  return (await readJson(response, errorResponse))?.error ?? fallback;
+}
+
+/** Kunci penyunting: versi dokumen dari server, divalidasi skema jenis petanya. */
+export async function readLock<D>(response: Response, parseDoc: (value: unknown) => D | null): Promise<{ doc: D; version: number } | null> {
+  const body = await readJson(response, lockResponse);
+  const doc = body ? parseDoc(body.edit.doc) : null;
+  return body && doc ? { doc, version: body.edit.version } : null;
 }
 
 export function MapEditLauncher<D>({
@@ -54,6 +81,7 @@ export function MapEditLauncher<D>({
   sourceHash,
   canTakeOver,
   title,
+  parseDoc,
   children,
 }: {
   recordingId: string;
@@ -63,6 +91,7 @@ export function MapEditLauncher<D>({
   sourceHash: string;
   canTakeOver: boolean;
   title: string;
+  parseDoc: (value: unknown) => D | null;
   children: (session: { initial: { doc: D; version: number }; onClosed: () => void }) => ReactNode;
 }) {
   const t = useT();
@@ -81,13 +110,13 @@ export function MapEditLauncher<D>({
       const target = { brainId, kind };
       const response = await callMap(recordingId, takeOver ? { aksi: "ambil-alih", ...target } : { aksi: "kunci", ...target, awal: aiDoc, sidik: sourceHash });
       if (response.status === 423) {
-        const body = (await response.json().catch(() => null)) as { terkunci?: unknown } | null;
-        setLockedBy(typeof body?.terkunci === "string" && body.terkunci ? body.terkunci : t("orang lain"));
+        setLockedBy((await readJson(response, lockedResponse))?.terkunci || t("orang lain"));
         return;
       }
       if (!response.ok) throw new Error(t(await errorOf(response, "Penyunting gagal dibuka. Coba lagi.")));
-      const body = (await response.json()) as { edit: { doc: D; version: number } };
-      setSession({ doc: body.edit.doc, version: body.edit.version });
+      const lock = await readLock(response, parseDoc);
+      if (!lock) throw new Error(t("Penyunting gagal dibuka. Coba lagi."));
+      setSession(lock);
     } catch (cause) {
       setOpenError(cause instanceof Error ? cause.message : t("Penyunting gagal dibuka. Coba lagi."));
     } finally {
@@ -144,8 +173,54 @@ export function MapEditLauncher<D>({
   );
 }
 
+// ---------- Riwayat urungkan ----------
+
+interface History<D> {
+  present: D;
+  past: D[];
+  future: D[];
+  /** Kunci gabung perubahan terakhir dan waktunya (mis. ketikan di satu kolom). */
+  merge: string | null;
+  mergeAt: number;
+}
+
+type HistoryAction<D> =
+  | { type: "update"; update: (current: D) => D; merge: string | null; now: number }
+  | { type: "undo" }
+  | { type: "redo" };
+
+function historyReducer<D>(state: History<D>, action: HistoryAction<D>): History<D> {
+  switch (action.type) {
+    case "update": {
+      const next = action.update(state.present);
+      if (next === state.present) return state;
+      if (action.merge !== null && action.merge === state.merge && action.now - state.mergeAt < MERGE_MS) {
+        return { ...state, present: next, mergeAt: action.now };
+      }
+      return { present: next, past: [...state.past.slice(-(MAX_UNDO - 1)), state.present], future: [], merge: action.merge, mergeAt: action.now };
+    }
+    case "undo": {
+      const previous = state.past.at(-1);
+      if (previous === undefined) return state;
+      return { present: previous, past: state.past.slice(0, -1), future: [state.present, ...state.future], merge: null, mergeAt: 0 };
+    }
+    case "redo": {
+      const next = state.future[0];
+      if (next === undefined) return state;
+      return { present: next, past: [...state.past, state.present], future: state.future.slice(1), merge: null, mergeAt: 0 };
+    }
+  }
+}
+
+/** Kolom teks yang punya urungkan bawaan sendiri. */
+const isTextField = (target: EventTarget | null) =>
+  target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+
 export interface MapEditSession<D> {
   doc: D;
+  /** Mengubah dokumen; `merge` menggabungkan perubahan beruntun (mis. `teks:<id>`) ke satu entri urungkan. Stabil. */
+  update: (change: (current: D) => D, merge?: string) => void;
+  /** Mengganti seluruh dokumen (mis. pulihkan versi atau kembalikan ke versi AI). Stabil. */
   apply: (next: D) => void;
   undo: () => void;
   redo: () => void;
@@ -153,8 +228,12 @@ export interface MapEditSession<D> {
   canRedo: boolean;
   status: SaveStatus;
   error: string | null;
-  setError: (message: string | null) => void;
+  /** "Selesai menyunting" tertahan karena ada perubahan yang belum tersimpan. */
+  unsavedOnFinish: boolean;
+  finishing: boolean;
   finish: () => Promise<void>;
+  /** Menutup penyunting tanpa menyimpan perubahan yang belum tersimpan. */
+  discard: () => Promise<void>;
   historyOpen: boolean;
   toggleHistory: () => Promise<void>;
   versions: VersionItem[] | null;
@@ -168,100 +247,104 @@ export function useMapEditSession<D>({
   initial,
   onClosed,
   blocker,
+  parseDoc,
 }: {
   recordingId: string;
   brainId: string;
   kind: MapKind;
   initial: { doc: D; version: number };
   onClosed: () => void;
-  /** Alasan dokumen belum bisa disimpan (mis. teks kosong), atau `null`. */
+  /** Alasan dokumen belum bisa disimpan (mis. teks kosong atau melewati batas), atau `null`. */
   blocker: (doc: D) => string | null;
+  parseDoc: (value: unknown) => D | null;
 }): MapEditSession<D> {
   const t = useT();
-  const [doc, setDoc] = useState(initial.doc);
-  const [past, setPast] = useState<D[]>([]);
-  const [future, setFuture] = useState<D[]>([]);
+  const [history, dispatch] = useReducer(historyReducer<D>, { present: initial.doc, past: [], future: [], merge: null, mergeAt: 0 });
+  const doc = history.present;
   const [status, setStatus] = useState<SaveStatus>("tersimpan");
   const [error, setError] = useState<string | null>(null);
+  const [unsavedOnFinish, setUnsavedOnFinish] = useState(false);
+  const [finishing, setFinishing] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [versions, setVersions] = useState<VersionItem[] | null>(null);
   const version = useRef(initial.version);
   const saved = useRef(initial.doc);
-  const saving = useRef(false);
   const latest = useRef(initial.doc);
+  /** Simpan yang sedang berjalan; simpan berikutnya dan "Selesai" menunggunya. */
+  const inflight = useRef<Promise<boolean> | null>(null);
+  /** Dokumen yang terakhir gagal disimpan; tidak dicoba ulang otomatis sampai ada perubahan baru. */
+  const failed = useRef<D | null>(null);
   // Diisi saat efek aktivitas dipasang, bukan saat render.
   const lastActivity = useRef(0);
+  const ticking = useRef(false);
   const stopped = useRef(false);
   const blockerRef = useRef(blocker);
   useEffect(() => {
     latest.current = doc;
     blockerRef.current = blocker;
   });
-  const target = { brainId, kind };
 
-  const apply = (next: D) => {
-    if (next === doc) return;
-    setPast((p) => [...p.slice(-99), doc]);
-    setFuture([]);
-    setDoc(next);
-  };
-  const undo = () => {
-    const previous = past.at(-1);
-    if (previous === undefined) return;
-    setPast((p) => p.slice(0, -1));
-    setFuture((f) => [doc, ...f]);
-    setDoc(previous);
-  };
-  const redo = () => {
-    const next = future[0];
-    if (next === undefined) return;
-    setFuture((f) => f.slice(1));
-    setPast((p) => [...p, doc]);
-    setDoc(next);
-  };
+  const update = useCallback((change: (current: D) => D, merge?: string) => {
+    dispatch({ type: "update", update: change, merge: merge ?? null, now: Date.now() });
+  }, []);
+  const apply = useCallback((next: D) => update(() => next), [update]);
+  const undo = useCallback(() => dispatch({ type: "undo" }), []);
+  const redo = useCallback(() => dispatch({ type: "redo" }), []);
 
-  const save = useCallback(async () => {
-    if (saving.current || stopped.current) return;
+  /** Menyimpan dokumen terbaru; `true` bila setelahnya semua perubahan tersimpan. */
+  const saveNow = useCallback(async (): Promise<boolean> => {
+    if (inflight.current) await inflight.current;
     const sending = latest.current;
     if (sending === saved.current) {
-      setStatus("tersimpan");
-      return;
+      if (!stopped.current) setStatus("tersimpan");
+      return true;
     }
+    if (stopped.current) return false;
     const blocked = blockerRef.current(sending);
     if (blocked) {
       setStatus("menunggu");
       setError(blocked);
-      return;
+      return false;
     }
-    saving.current = true;
-    setStatus("menyimpan");
-    try {
-      const response = await callMap(recordingId, { aksi: "simpan", brainId, kind, doc: sending, versi: version.current });
-      if (!response.ok) {
-        stopped.current = response.status === 409 || response.status === 403;
-        throw new Error(t(await errorOf(response, "Peta gagal disimpan. Coba lagi.")));
+    const run = (async () => {
+      setStatus("menyimpan");
+      try {
+        const response = await callMap(recordingId, { aksi: "simpan", brainId, kind, doc: sending, versi: version.current });
+        const body = response.ok ? await readJson(response, saveResponse) : null;
+        if (!body) {
+          if (response.status === 409 || response.status === 403) stopped.current = true;
+          throw new Error(t(await errorOf(response, "Peta gagal disimpan. Coba lagi.")));
+        }
+        version.current = body.versi;
+        saved.current = sending;
+        failed.current = null;
+        setError(null);
+        setStatus(latest.current === sending ? "tersimpan" : "menunggu");
+        return true;
+      } catch (cause) {
+        failed.current = sending;
+        setStatus("galat");
+        setError(cause instanceof Error ? cause.message : t("Peta gagal disimpan. Coba lagi."));
+        return false;
       }
-      version.current = ((await response.json()) as { versi: number }).versi;
-      saved.current = sending;
-      setError(null);
-      setStatus(latest.current === saved.current ? "tersimpan" : "menunggu");
-    } catch (cause) {
-      setStatus("galat");
-      setError(cause instanceof Error ? cause.message : t("Peta gagal disimpan. Coba lagi."));
+    })();
+    inflight.current = run;
+    try {
+      return (await run) && latest.current === saved.current;
     } finally {
-      saving.current = false;
+      inflight.current = null;
     }
   }, [recordingId, brainId, kind, t]);
 
-  // Simpan otomatis setelah jeda.
+  // Simpan otomatis setelah jeda, sekali per perubahan; dokumen yang baru saja gagal tidak dicoba ulang otomatis.
   useEffect(() => {
-    if (doc === saved.current || stopped.current) return;
-    setStatus("menunggu");
-    const timer = setTimeout(() => void save(), SAVE_DELAY_MS);
+    if (doc === saved.current || doc === failed.current || stopped.current) return;
+    const timer = setTimeout(() => void saveNow(), SAVE_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [doc, save, status]);
+  }, [doc, saveNow]);
 
-  // Perpanjang kunci selama ada aktivitas; lepas setelah 2 menit tanpa aktivitas atau saat tab ditutup.
+  // Perpanjang kunci selama ada aktivitas; lepas setelah 2 menit tanpa aktivitas (bila semua tersimpan) atau saat tab
+  // ditutup.
   useEffect(() => {
     const where = { brainId, kind };
     const touch = () => {
@@ -270,22 +353,33 @@ export function useMapEditSession<D>({
     touch();
     const events = ["keydown", "pointerdown", "input"] as const;
     events.forEach((e) => window.addEventListener(e, touch, true));
-    const timer = setInterval(async () => {
+    const tick = async () => {
       if (stopped.current) return;
-      if (Date.now() - lastActivity.current > IDLE_MS) {
-        await save();
+      if (Date.now() - lastActivity.current > IDLE_MS && (await saveNow())) {
         stopped.current = true;
         await callMap(recordingId, { aksi: "lepas", ...where }).catch(() => null);
         setStatus("galat");
         setError(t("Penyunting ditutup karena 2 menit tanpa aktivitas, supaya orang lain bisa menyunting. Buka lagi untuk melanjutkan."));
         return;
       }
-      const response = await callMap(recordingId, { aksi: "perpanjang", ...where }).catch(() => null);
-      if (response && !response.ok) {
+      // Masih aktif, atau ada perubahan yang belum tersimpan: kunci tetap dipegang.
+      const response = await callMap(recordingId, { aksi: "perpanjang", ...where });
+      if (!response.ok) {
         stopped.current = true;
         setStatus("galat");
         setError(t(await errorOf(response, "Kunci menyunting sudah lepas. Buka penyunting lagi.")));
       }
+    };
+    const timer = setInterval(() => {
+      if (ticking.current) return;
+      ticking.current = true;
+      tick()
+        .catch(() => {
+          // Jaringan putus sesaat: dicoba lagi pada putaran berikutnya, sebelum kunci 2 menit habis.
+        })
+        .finally(() => {
+          ticking.current = false;
+        });
     }, RENEW_MS);
     const leave = () => {
       if (stopped.current) return;
@@ -301,12 +395,12 @@ export function useMapEditSession<D>({
       clearInterval(timer);
       window.removeEventListener("pagehide", leave);
     };
-  }, [recordingId, brainId, kind, save, t]);
+  }, [recordingId, brainId, kind, saveNow, t]);
 
-  // Urungkan dan ulangi lewat papan ketik.
+  // Urungkan dan ulangi lewat papan ketik, kecuali di kolom teks yang punya urungkan sendiri.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey)) return;
+      if (!(event.ctrlKey || event.metaKey) || isTextField(event.target)) return;
       const key = event.key.toLowerCase();
       if (key === "z" && !event.shiftKey) {
         event.preventDefault();
@@ -318,43 +412,69 @@ export function useMapEditSession<D>({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }, [undo, redo]);
 
-  async function finish() {
-    await save();
-    if (!stopped.current) await callMap(recordingId, { aksi: "lepas", ...target }).catch(() => null);
+  const release = useCallback(async () => {
+    if (!stopped.current) await callMap(recordingId, { aksi: "lepas", brainId, kind }).catch(() => null);
     stopped.current = true;
     onClosed();
+  }, [recordingId, brainId, kind, onClosed]);
+
+  async function finish() {
+    setFinishing(true);
+    setUnsavedOnFinish(false);
+    try {
+      // Perubahan bisa masuk selama simpan berjalan, jadi dicoba sekali lagi sebelum menyerah.
+      const done = (await saveNow()) || (await saveNow());
+      if (!done) {
+        setUnsavedOnFinish(true);
+        return;
+      }
+      await release();
+    } finally {
+      setFinishing(false);
+    }
+  }
+
+  async function discard() {
+    if (inflight.current) await inflight.current.catch(() => false);
+    await release();
   }
 
   async function toggleHistory() {
     setHistoryOpen((v) => !v);
     if (versions) return;
-    const response = await callMap(recordingId, { aksi: "riwayat", ...target }).catch(() => null);
-    if (response?.ok) setVersions(((await response.json()) as { versi: VersionItem[] }).versi);
+    const response = await callMap(recordingId, { aksi: "riwayat", brainId, kind }).catch(() => null);
+    const body = response?.ok ? await readJson(response, historyResponse) : null;
+    if (body) setVersions(body.versi);
   }
 
   async function restore(versionId: string) {
-    const response = await callMap(recordingId, { aksi: "buka-versi", ...target, versiId: versionId }).catch(() => null);
-    if (!response?.ok) {
+    const response = await callMap(recordingId, { aksi: "buka-versi", brainId, kind, versiId: versionId }).catch(() => null);
+    const body = response?.ok ? await readJson(response, versionResponse) : null;
+    const restored = body ? parseDoc(body.doc) : null;
+    if (!restored) {
       setError(t("Versi ini gagal dibuka."));
       return;
     }
-    apply(((await response.json()) as { doc: D }).doc);
+    apply(restored);
     setHistoryOpen(false);
   }
 
   return {
     doc,
+    update,
     apply,
     undo,
     redo,
-    canUndo: past.length > 0,
-    canRedo: future.length > 0,
+    canUndo: history.past.length > 0,
+    canRedo: history.future.length > 0,
     status,
     error,
-    setError,
+    unsavedOnFinish,
+    finishing,
     finish,
+    discard,
     historyOpen,
     toggleHistory,
     versions,
@@ -416,11 +536,22 @@ export function EditorFrame<D>({
           <RotateCcw aria-hidden="true" className="size-4" />
           {t("Kembalikan ke versi AI")}
         </Button>
-        <Button size="sm" className="tap gap-1.5" onClick={() => void s.finish()}>
-          <Check aria-hidden="true" className="size-4" />
+        <Button size="sm" className="tap gap-1.5" onClick={() => void s.finish()} disabled={s.finishing}>
+          {s.finishing ? <Spinner className="size-4" /> : <Check aria-hidden="true" className="size-4" />}
           {t("Selesai menyunting")}
         </Button>
       </header>
+
+      {s.unsavedOnFinish && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-border bg-accent px-4 py-2 text-sm text-accent-foreground sm:px-6">
+          <span className="mr-auto">
+            {t("Perubahan terakhir belum tersimpan. Perbaiki masalahnya lalu klik Selesai menyunting lagi, atau tutup tanpa menyimpan.")}
+          </span>
+          <Button size="sm" variant="outline" className="tap" onClick={() => void s.discard()}>
+            {t("Tutup tanpa menyimpan")}
+          </Button>
+        </div>
+      )}
 
       {s.error && (
         <p role="alert" className="border-b border-border bg-accent px-4 py-2 text-sm text-accent-foreground sm:px-6">

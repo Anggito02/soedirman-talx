@@ -237,10 +237,10 @@ async function RecordingBody({
     listSuggestions(me.databaseUrl, me.id, header.id),
     selectedBrain ? getBrainVersion(me.databaseUrl, me.id, header.id, selectedBrain.id) : null,
     listExtractions(me.databaseUrl, me.id, header.id),
-    // Mind map hasil suntingan per versi summary (docs/PLAN.md bagian 35).
-    owner && mainBrainId ? getMapEdit(me.databaseUrl, me.id, { recordingId: header.id, brainId: mainBrainId, kind: "mindmap" }) : null,
+    // Suntingan peta per versi summary (docs/PLAN.md bagian 35), hanya untuk versi yang sedang ditampilkan.
+    owner && mainBrainId && !selectedBrain ? getMapEdit(me.databaseUrl, me.id, { recordingId: header.id, brainId: mainBrainId, kind: "mindmap" }) : null,
     selectedBrain ? getMapEdit(me.databaseUrl, me.id, { recordingId: header.id, brainId: selectedBrain.id, kind: "mindmap" }) : null,
-    owner && mainBrainId ? getMapEdit(me.databaseUrl, me.id, { recordingId: header.id, brainId: mainBrainId, kind: "concept" }) : null,
+    owner && mainBrainId && !selectedBrain ? getMapEdit(me.databaseUrl, me.id, { recordingId: header.id, brainId: mainBrainId, kind: "concept" }) : null,
     selectedBrain ? getMapEdit(me.databaseUrl, me.id, { recordingId: header.id, brainId: selectedBrain.id, kind: "concept" }) : null,
   ]);
   // Hanya suntingan yang pernah disimpan; baris yang dibuat saat penyunting dibuka tanpa perubahan bukan suntingan.

@@ -8,7 +8,10 @@ import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n/client";
 import type { MapKind } from "@/lib/maps/edit-doc";
 import { cn } from "@/lib/utils";
-import { callMap } from "./map-edit-session";
+import { z } from "zod";
+import { callMap, readJson } from "./map-edit-session";
+
+const lockVersion = z.object({ edit: z.object({ version: z.number().int().min(1) }) });
 
 /**
  * Tanda "Ada versi AI baru" (docs/PLAN.md bagian 35, potongan 5): summary disusun ulang setelah peta disunting, jadi
@@ -42,8 +45,9 @@ export function AiVersionNotice({
     try {
       const lock = await callMap(replace.recordingId, { aksi: "kunci", ...target, awal: replace.aiDoc, sidik: replace.sourceHash });
       if (lock.status === 423) throw new Error(t("Peta ini sedang disunting orang lain. Coba lagi nanti."));
-      if (!lock.ok) throw new Error(t("Peta gagal diganti. Coba lagi."));
-      const { edit } = (await lock.json()) as { edit: { version: number } };
+      const locked = lock.ok ? await readJson(lock, lockVersion) : null;
+      if (!locked) throw new Error(t("Peta gagal diganti. Coba lagi."));
+      const { edit } = locked;
       const saved = await callMap(replace.recordingId, {
         aksi: "simpan",
         ...target,

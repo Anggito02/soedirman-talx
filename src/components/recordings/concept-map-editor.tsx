@@ -19,7 +19,8 @@ import {
   updateConcept,
   updateRelation,
 } from "@/lib/maps/concept-doc";
-import type { ConceptDoc } from "@/lib/maps/edit-doc";
+import { conceptDocSchema, MAX_CLOUDS, MAX_CONCEPTS, MAX_RELATIONS, parseMapDoc, type ConceptDoc } from "@/lib/maps/edit-doc";
+import type { Translate } from "@/lib/i18n/locales";
 import { layoutRecordingMap, type MapLayout } from "@/lib/recordings/cloud-layout";
 import { NODE_HEIGHT } from "@/lib/recordings/concept-layout";
 import type { RecordingMap } from "@/lib/recordings/recording-map";
@@ -54,6 +55,7 @@ export function ConceptMapEditor({ recordingId, brainId, aiDoc, aiMap, sourceHas
       sourceHash={sourceHash}
       canTakeOver={canTakeOver}
       title={t("Sunting peta konsep")}
+      parseDoc={parseConcepts}
     >
       {({ initial, onClosed }) => (
         <EditorBody recordingId={recordingId} brainId={brainId} aiDoc={aiDoc} aiMap={aiMap} initial={initial} onClosed={onClosed} />
@@ -62,10 +64,18 @@ export function ConceptMapEditor({ recordingId, brainId, aiDoc, aiMap, sourceHas
   );
 }
 
-/** Nama konsep atau judul awan yang kosong tidak bisa disimpan. */
-function emptyField(doc: ConceptDoc): boolean {
-  return doc.clouds.some((c) => !c.judul.trim()) || doc.concepts.some((c) => !c.nama.trim());
+/** Alasan peta konsep belum bisa disimpan: nama kosong, atau melewati batas dokumen (sama dengan pemeriksaan server). */
+function conceptProblem(doc: ConceptDoc, t: Translate): string | null {
+  if (doc.clouds.some((c) => !c.judul.trim()) || doc.concepts.some((c) => !c.nama.trim())) {
+    return t("Ada konsep atau awan tanpa nama. Isi dulu supaya bisa disimpan.");
+  }
+  if (doc.concepts.length > MAX_CONCEPTS || doc.relations.length > MAX_RELATIONS || doc.clouds.length > MAX_CLOUDS) {
+    return t("Peta konsep paling banyak {k} konsep, {h} hubungan, dan {a} awan.", { k: MAX_CONCEPTS, h: MAX_RELATIONS, a: MAX_CLOUDS });
+  }
+  return parseMapDoc("concept", doc).ok ? null : t("Isi peta tidak sah.");
 }
+
+const parseConcepts = (value: unknown): ConceptDoc | null => conceptDocSchema.safeParse(value).data ?? null;
 
 const subscribeWide = (onChange: () => void) => {
   const query = window.matchMedia("(min-width: 768px)");
@@ -96,7 +106,8 @@ function EditorBody({
     kind: "concept",
     initial,
     onClosed,
-    blocker: (doc: ConceptDoc) => (emptyField(doc) ? t("Ada konsep atau awan tanpa nama. Isi dulu supaya bisa disimpan.") : null),
+    blocker: (doc: ConceptDoc) => conceptProblem(doc, t),
+    parseDoc: parseConcepts,
   });
   const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
   const [chosen, setChosen] = useState<"kanvas" | "daftar" | null>(null);
@@ -128,9 +139,9 @@ function EditorBody({
       tools={tools}
     >
       {view === "kanvas" ? (
-        <CanvasView doc={session.doc} aiMap={aiMap} apply={session.apply} selected={selected} onSelect={setSelected} />
+        <CanvasView doc={session.doc} aiMap={aiMap} apply={session.apply} update={session.update} selected={selected} onSelect={setSelected} />
       ) : (
-        <ListView doc={session.doc} apply={session.apply} />
+        <ListView doc={session.doc} apply={session.apply} update={session.update} />
       )}
     </EditorFrame>
   );
@@ -138,7 +149,9 @@ function EditorBody({
 
 const field = "rounded-lg border border-input bg-card px-2 text-sm";
 
-function ConceptFields({ doc, conceptKey, apply }: { doc: ConceptDoc; conceptKey: string; apply: (d: ConceptDoc) => void }) {
+type Update = (change: (current: ConceptDoc) => ConceptDoc, merge?: string) => void;
+
+function ConceptFields({ doc, conceptKey, apply, update }: { doc: ConceptDoc; conceptKey: string; apply: (d: ConceptDoc) => void; update: Update }) {
   const t = useT();
   const concept = doc.concepts.find((c) => c.key === conceptKey);
   if (!concept) return null;
@@ -150,7 +163,10 @@ function ConceptFields({ doc, conceptKey, apply }: { doc: ConceptDoc; conceptKey
           className={cn(field, "h-10 min-w-0 flex-1 font-semibold")}
           value={concept.nama}
           maxLength={200}
-          onChange={(e) => apply(updateConcept(doc, concept.key, { nama: e.target.value }))}
+          onChange={(e) => {
+            const nama = e.target.value;
+            update((current) => updateConcept(current, concept.key, { nama }), `nama:${concept.key}`);
+          }}
         />
         <select
           aria-label={t("Awan")}
@@ -180,13 +196,16 @@ function ConceptFields({ doc, conceptKey, apply }: { doc: ConceptDoc; conceptKey
         className={cn(field, "min-h-14 py-1.5")}
         value={concept.definisi}
         maxLength={1000}
-        onChange={(e) => apply(updateConcept(doc, concept.key, { definisi: e.target.value }))}
+        onChange={(e) => {
+          const definisi = e.target.value;
+          update((current) => updateConcept(current, concept.key, { definisi }), `definisi:${concept.key}`);
+        }}
       />
     </div>
   );
 }
 
-function ListView({ doc, apply }: { doc: ConceptDoc; apply: (d: ConceptDoc) => void }) {
+function ListView({ doc, apply, update }: { doc: ConceptDoc; apply: (d: ConceptDoc) => void; update: Update }) {
   const t = useT();
   const nameOf = new Map(doc.concepts.map((c) => [c.key, c.nama]));
   return (
@@ -202,7 +221,10 @@ function ListView({ doc, apply }: { doc: ConceptDoc; apply: (d: ConceptDoc) => v
                   className={cn(field, "h-10 min-w-0 flex-1 font-bold text-nila-pekat")}
                   value={cloud.judul}
                   maxLength={200}
-                  onChange={(e) => apply(renameCloud(doc, cloud.id, e.target.value))}
+                  onChange={(e) => {
+                    const judul = e.target.value;
+                    update((current) => renameCloud(current, cloud.id, judul), `judul:${cloud.id}`);
+                  }}
                 />
                 {members.length === 0 && (
                   <Button variant="ghost" size="icon" className="tap text-destructive" aria-label={t("Hapus awan kosong")} onClick={() => apply(removeCloud(doc, cloud.id))}>
@@ -213,7 +235,7 @@ function ListView({ doc, apply }: { doc: ConceptDoc; apply: (d: ConceptDoc) => v
               <ul className="mt-3 flex flex-col gap-4">
                 {members.map((c) => (
                   <li key={c.key}>
-                    <ConceptFields doc={doc} conceptKey={c.key} apply={apply} />
+                    <ConceptFields doc={doc} conceptKey={c.key} apply={apply} update={update} />
                   </li>
                 ))}
               </ul>
@@ -249,7 +271,10 @@ function ListView({ doc, apply }: { doc: ConceptDoc; apply: (d: ConceptDoc) => v
                   value={r.label}
                   maxLength={200}
                   placeholder={t("mis. membiayai")}
-                  onChange={(e) => apply(updateRelation(doc, i, { label: e.target.value }))}
+                  onChange={(e) => {
+                    const label = e.target.value;
+                    update((current) => updateRelation(current, i, { label }), `label:${i}`);
+                  }}
                 />
                 <select aria-label={t("Ke konsep")} className={cn(field, "h-10 max-w-44")} value={r.to} onChange={(e) => apply(updateRelation(doc, i, { to: e.target.value }))}>
                   {doc.concepts.map((c) => (
@@ -307,12 +332,14 @@ function CanvasView({
   doc,
   aiMap,
   apply,
+  update,
   selected,
   onSelect,
 }: {
   doc: ConceptDoc;
   aiMap: RecordingMap;
   apply: (d: ConceptDoc) => void;
+  update: Update;
   selected: string | null;
   onSelect: (key: string | null) => void;
 }) {
@@ -356,7 +383,7 @@ function CanvasView({
     <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
       <div className="min-h-0 flex-1 overflow-auto p-3">
         <div className="mb-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          {t("Seret konsep untuk memindahkan posisinya. Klik konsep untuk mengubah nama, definisi, atau awannya.")}
+          {t("Seret konsep, atau pilih dengan Tab lalu tekan tombol panah, untuk memindahkan posisinya. Klik konsep untuk mengubah nama, definisi, atau awannya.")}
           <Button variant="outline" size="sm" className="tap gap-1.5" onClick={() => apply(clearPositions(doc))}>
             <LocateFixed aria-hidden="true" className="size-4" />
             {t("Tata letak otomatis")}
@@ -449,7 +476,17 @@ function CanvasView({
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
                       onSelect(isSelected ? null : n.key);
+                      return;
                     }
+                    // Tombol panah menggeser konsep (Shift: lebih jauh), sebagai pengganti seret bagi papan ketik.
+                    const step = e.shiftKey ? 50 : 10;
+                    const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+                    const box = boxOf.get(n.cloud);
+                    if (!move || !box) return;
+                    e.preventDefault();
+                    const x = Math.round(n.x + move[0] - box.x);
+                    const y = Math.round(n.y + move[1] - box.y);
+                    update((current) => updateConcept(current, n.key, { x, y }), `posisi:${n.key}`);
                   }}
                 >
                   <rect
@@ -472,7 +509,7 @@ function CanvasView({
       </div>
       {selected && doc.concepts.some((c) => c.key === selected) && (
         <aside aria-label={t("Konsep terpilih")} className="border-t border-border bg-popover p-4 lg:w-96 lg:border-t-0 lg:border-l">
-          <ConceptFields doc={doc} conceptKey={selected} apply={apply} />
+          <ConceptFields doc={doc} conceptKey={selected} apply={apply} update={update} />
         </aside>
       )}
     </div>

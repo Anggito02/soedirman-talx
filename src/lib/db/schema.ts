@@ -916,10 +916,14 @@ export const shareLinks = pgTable(
  */
 export const mapKind = pgEnum("map_kind", ["mindmap", "concept"]);
 
-/** Baca sama dengan summary versi itu: pemilik rekaman, atau anggota Collective Brain untuk versi tim. */
+/**
+ * Baca: pemilik rekaman, atau anggota Collective Brain untuk versi tim selama rekamannya masih ada di brain itu
+ * (perbaikan release-gate bagian 35, migrasi 0033).
+ */
 const readMapEdit = (recordingId: unknown, brainId: unknown) =>
   sql`${ownsRecording(recordingId)}
-    or (${canReadBrain(brainId)} and exists (select 1 from brains b where b.id = ${brainId} and b.type = 'collective'))`;
+    or (${canReadBrain(brainId)} and ${recordingInBrain(recordingId, brainId)}
+        and exists (select 1 from brains b where b.id = ${brainId} and b.type = 'collective'))`;
 /**
  * Tulis: pemilik rekaman untuk versi Main Brain dan Private Brain miliknya; editor dan pemilik Collective Brain untuk
  * versi tim, selama rekamannya ada di brain itu.

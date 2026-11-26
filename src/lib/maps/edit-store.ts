@@ -103,10 +103,13 @@ const isRlsError = (cause: unknown) => {
   return false;
 };
 
-/** Suntingan terbaru untuk dibaca (pemilik, anggota tim, atau link berbagi lewat jalurnya sendiri); `null` bila belum ada. */
+/**
+ * Suntingan terbaru untuk dibaca (pemilik, anggota tim, atau link berbagi lewat jalurnya sendiri); `null` bila belum
+ * pernah disimpan. Baris yang dibuat saat penyunting dibuka tanpa perubahan tidak membawa dokumennya ke sini.
+ */
 export async function getMapEdit(databaseUrl: string, userId: string, target: MapTarget): Promise<MapEdit | null> {
   const rows = await readAsUser(databaseUrl, userId, (q) => q`
-    select e.id, e.doc, e.version, e.source_hash, ep.name as edited_by, e.edited_at, e.locked_by,
+    select e.id, case when e.edited_at is not null then e.doc end as doc, e.version, e.source_hash, ep.name as edited_by, e.edited_at, e.locked_by,
            lp.name as locked_by_name,
            coalesce(e.locked_by = ${userId}, false) as locked_by_me,
            coalesce(e.lock_expires_at > now(), false) as live

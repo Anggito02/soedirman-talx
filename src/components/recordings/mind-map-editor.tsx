@@ -1,11 +1,20 @@
 "use client";
 
 import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, Plus, Trash2, X } from "lucide-react";
-import { useState, type DragEvent } from "react";
+import { memo, useCallback, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n/client";
+import type { Translate } from "@/lib/i18n/locales";
 import { EditorFrame, MapEditLauncher, useMapEditSession } from "./map-edit-session";
-import { MIND_MAP_MARKS, type MindMapDoc, type MindMapEditNode } from "@/lib/maps/edit-doc";
+import {
+  MAX_MINDMAP_DEPTH,
+  MAX_MINDMAP_NODES,
+  MIND_MAP_MARKS,
+  mindMapDocSchema,
+  parseMapDoc,
+  type MindMapDoc,
+  type MindMapEditNode,
+} from "@/lib/maps/edit-doc";
 import {
   addChild,
   addSibling,
@@ -59,10 +68,22 @@ export function parseMs(value: string): number | null | undefined {
   return seconds * 1000;
 }
 
-/** Teks pusat atau simpul yang kosong tidak bisa disimpan (skema dokumen mensyaratkan teks). */
-function hasEmptyText(doc: MindMapDoc): boolean {
-  return !doc.center.trim() || flatten(doc).some(({ node }) => !node.text.trim());
+/** Alasan mind map belum bisa disimpan: teks kosong, atau melewati batas dokumen (sama dengan pemeriksaan server). */
+function mindMapProblem(doc: MindMapDoc, t: Translate): string | null {
+  const rows = flatten(doc);
+  if (!doc.center.trim() || rows.some(({ node }) => !node.text.trim())) {
+    return t("Ada simpul atau pusat yang masih kosong. Isi dulu supaya bisa disimpan.");
+  }
+  if (rows.length > MAX_MINDMAP_NODES || rows.some(({ depth }) => depth + 1 > MAX_MINDMAP_DEPTH)) {
+    return t("Mind map paling banyak {n} simpul dan {d} tingkat. Kurangi atau naikkan tingkat simpul, lalu simpan lagi.", {
+      n: MAX_MINDMAP_NODES,
+      d: MAX_MINDMAP_DEPTH,
+    });
+  }
+  return parseMapDoc("mindmap", doc).ok ? null : t("Isi peta tidak sah.");
 }
+
+const parseMindMap = (value: unknown): MindMapDoc | null => mindMapDocSchema.safeParse(value).data ?? null;
 
 export function MindMapEditor({ recordingId, brainId, aiDoc, sourceHash, canTakeOver }: Props) {
   const t = useT();
@@ -75,6 +96,7 @@ export function MindMapEditor({ recordingId, brainId, aiDoc, sourceHash, canTake
       sourceHash={sourceHash}
       canTakeOver={canTakeOver}
       title={t("Sunting mind map")}
+      parseDoc={parseMindMap}
     >
       {({ initial, onClosed }) => (
         <EditorBody recordingId={recordingId} brainId={brainId} aiDoc={aiDoc} initial={initial} onClosed={onClosed} />
@@ -103,20 +125,36 @@ function EditorBody({
     kind: "mindmap",
     initial,
     onClosed,
-    blocker: (doc: MindMapDoc) => (hasEmptyText(doc) ? t("Ada simpul atau pusat yang masih kosong. Isi dulu supaya bisa disimpan.") : null),
+    blocker: (doc: MindMapDoc) => mindMapProblem(doc, t),
+    parseDoc: parseMindMap,
   });
-  const { doc, apply } = session;
+  const { doc, apply, update } = session;
   const [selected, setSelected] = useState<string | null>(initial.doc.branches[0]?.id ?? null);
   const [dragging, setDragging] = useState<string | null>(null);
+  const draggingRef = useRef<string | null>(null);
   const rows = flatten(doc);
   const node = selected ? findNode(doc.branches, selected) : null;
 
-  const onDrop = (event: DragEvent, into: string | null) => {
-    event.preventDefault();
-    const id = dragging ?? event.dataTransfer.getData("text/plain");
+  // Callback stabil untuk baris `memo`: mengetik di satu baris tidak merender ulang seluruh daftar. Ketikan beruntun di
+  // satu simpul menjadi satu entri urungkan.
+  const onText = useCallback((id: string, text: string) => update((current) => updateNode(current, id, { text }), `teks:${id}`), [update]);
+  const onDragStart = useCallback((id: string) => {
+    draggingRef.current = id;
+    setDragging(id);
+  }, []);
+  const onDragEnd = useCallback(() => {
+    draggingRef.current = null;
     setDragging(null);
-    if (id && id !== into) apply(moveInto(doc, id, into));
-  };
+  }, []);
+  const onDropInto = useCallback(
+    (into: string | null) => {
+      const id = draggingRef.current;
+      draggingRef.current = null;
+      setDragging(null);
+      if (id && id !== into) update((current) => moveInto(current, id, into));
+    },
+    [update],
+  );
 
   return (
     <EditorFrame
@@ -132,57 +170,36 @@ function EditorBody({
             className="h-11 rounded-lg border border-input bg-card px-3 text-base font-bold text-foreground"
             value={doc.center}
             maxLength={300}
-            onChange={(e) => apply({ ...doc, center: e.target.value })}
+            onChange={(e) => {
+              const center = e.target.value;
+              update((current) => ({ ...current, center }), "pusat");
+            }}
           />
         </label>
 
         <ul aria-label={t("Cabang mind map")} className="mt-4 flex flex-col gap-1" onDragOver={(e) => e.preventDefault()}>
           {rows.map(({ node: row, depth }) => (
-            <li
+            <OutlineRow
               key={row.id}
-              draggable
-              onDragStart={(e) => {
-                setDragging(row.id);
-                e.dataTransfer.setData("text/plain", row.id);
-              }}
-              onDragEnd={() => setDragging(null)}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => onDrop(e, row.id)}
-              style={{ marginLeft: `${Math.min(depth, 6) * 1.25}rem` }}
-              className={cn(
-                "flex items-start gap-2 rounded-lg border px-2 py-1.5",
-                selected === row.id ? "border-nila bg-secondary" : "border-transparent hover:border-border",
-                dragging === row.id && "opacity-50",
-              )}
-              onClick={() => setSelected(row.id)}
-            >
-              {row.color && (
-                <span aria-hidden="true" className="mt-3 size-2.5 shrink-0 rounded-full" style={{ backgroundColor: `var(--peta-${row.color})` }} />
-              )}
-              <textarea
-                aria-label={t("Teks simpul")}
-                rows={1}
-                value={row.text}
-                maxLength={1000}
-                onFocus={() => setSelected(row.id)}
-                onChange={(e) => apply(updateNode(doc, row.id, { text: e.target.value }))}
-                className={cn(
-                  "field-sizing-content min-h-9 w-full resize-none rounded-md border border-transparent bg-transparent px-2 py-1.5 text-[15px] leading-snug outline-none focus:border-input focus:bg-card",
-                  depth === 0 && "font-bold text-nila-pekat",
-                )}
-              />
-              {row.marks?.map((mark) => (
-                <span key={mark} className="mt-2 shrink-0 rounded bg-secondary px-1.5 py-0.5 text-xs font-bold text-secondary-foreground">
-                  {t(MARK_LABEL[mark])}
-                </span>
-              ))}
-            </li>
+              node={row}
+              depth={depth}
+              selected={selected === row.id}
+              dragging={dragging === row.id}
+              onSelect={setSelected}
+              onText={onText}
+              onDragStart={onDragStart}
+              onDragEnd={onDragEnd}
+              onDropInto={onDropInto}
+            />
           ))}
         </ul>
         <div
           className="mt-2 rounded-lg border border-dashed border-input px-3 py-2 text-center text-sm text-muted-foreground"
           onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => onDrop(e, null)}
+          onDrop={(e) => {
+            e.preventDefault();
+            onDropInto(null);
+          }}
         >
           <button
             type="button"
@@ -200,25 +217,108 @@ function EditorBody({
         </div>
       </div>
 
-      {node && <NodeToolbar key={node.id} node={node} doc={doc} onApply={apply} onSelect={setSelected} />}
+      {node && <NodeToolbar key={node.id} node={node} doc={doc} onApply={apply} onSelect={setSelected} onUpdate={update} />}
     </EditorFrame>
   );
 }
+
+/**
+ * Satu baris mode daftar. Dibungkus `memo` dengan callback stabil, jadi mengetik di satu baris hanya merender ulang
+ * baris itu.
+ */
+const OutlineRow = memo(function OutlineRow({
+  node,
+  depth,
+  selected,
+  dragging,
+  onSelect,
+  onText,
+  onDragStart,
+  onDragEnd,
+  onDropInto,
+}: {
+  node: MindMapEditNode;
+  depth: number;
+  selected: boolean;
+  dragging: boolean;
+  onSelect: (id: string) => void;
+  onText: (id: string, text: string) => void;
+  onDragStart: (id: string) => void;
+  onDragEnd: () => void;
+  onDropInto: (into: string | null) => void;
+}) {
+  const t = useT();
+  return (
+    <li
+      draggable
+      onDragStart={(e) => {
+        onDragStart(node.id);
+        e.dataTransfer.setData("text/plain", node.id);
+      }}
+      onDragEnd={onDragEnd}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        onDropInto(node.id);
+      }}
+      style={{ marginLeft: `${Math.min(depth, 6) * 1.25}rem` }}
+      className={cn(
+        "flex items-start gap-2 rounded-lg border px-2 py-1.5",
+        selected ? "border-nila bg-secondary" : "border-transparent hover:border-border",
+        dragging && "opacity-50",
+      )}
+      onClick={() => onSelect(node.id)}
+    >
+      {node.color && (
+        <span aria-hidden="true" className="mt-3 size-2.5 shrink-0 rounded-full" style={{ backgroundColor: `var(--peta-${node.color})` }} />
+      )}
+      <textarea
+        aria-label={t("Teks simpul")}
+        rows={1}
+        value={node.text}
+        maxLength={1000}
+        onFocus={() => onSelect(node.id)}
+        onChange={(e) => onText(node.id, e.target.value)}
+        className={cn(
+          "field-sizing-content min-h-9 w-full resize-none rounded-md border border-transparent bg-transparent px-2 py-1.5 text-[15px] leading-snug outline-none focus:border-input focus:bg-card",
+          depth === 0 && "font-bold text-nila-pekat",
+        )}
+      />
+      {node.marks?.map((mark) => (
+        <span key={mark} className="mt-2 shrink-0 rounded bg-secondary px-1.5 py-0.5 text-xs font-bold text-secondary-foreground">
+          {t(MARK_LABEL[mark])}
+        </span>
+      ))}
+    </li>
+  );
+});
 
 function NodeToolbar({
   node,
   doc,
   onApply,
   onSelect,
+  onUpdate,
 }: {
   node: MindMapEditNode;
   doc: MindMapDoc;
   onApply: (next: MindMapDoc) => void;
   onSelect: (id: string | null) => void;
+  /** Perubahan yang digabung per kolom (catatan, menit) supaya satu urungkan membatalkan satu isian. */
+  onUpdate: (change: (current: MindMapDoc) => MindMapDoc, merge?: string) => void;
 }) {
   const t = useT();
   const [time, setTime] = useState(formatMs(node.ms));
   const [timeError, setTimeError] = useState(false);
+  // Menit berubah dari luar isian (urungkan, pulihkan versi): isian disesuaikan saat render, tanpa memasang ulang.
+  const [seenMs, setSeenMs] = useState(node.ms);
+  if (seenMs !== node.ms) {
+    setSeenMs(node.ms);
+    if (parseMs(time) !== node.ms) {
+      setTime(formatMs(node.ms));
+      setTimeError(false);
+    }
+  }
   const rows = flatten(doc).filter(({ node: row }) => row.id !== node.id && !findNode(node.children, row.id));
   const icon = "tap";
   return (
@@ -305,7 +405,7 @@ function NodeToolbar({
               setTime(e.target.value);
               const ms = parseMs(e.target.value);
               setTimeError(ms === undefined);
-              if (ms !== undefined && ms !== node.ms) onApply(updateNode(doc, node.id, { ms }));
+              if (ms !== undefined && ms !== node.ms) onUpdate((current) => updateNode(current, node.id, { ms }), `menit:${node.id}`);
             }}
           />
         </label>
@@ -358,7 +458,10 @@ function NodeToolbar({
           className="min-h-16 rounded-lg border border-input bg-card px-2 py-1.5 text-sm font-normal"
           value={node.note ?? ""}
           maxLength={2000}
-          onChange={(e) => onApply(updateNode(doc, node.id, { note: e.target.value || undefined }))}
+          onChange={(e) => {
+            const note = e.target.value || undefined;
+            onUpdate((current) => updateNode(current, node.id, { note }), `catatan:${node.id}`);
+          }}
         />
       </label>
     </section>

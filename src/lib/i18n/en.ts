@@ -1515,8 +1515,6 @@ export const EN: Record<string, string> = {
     "Relation label from {dari} to {ke}",
   "Nama konsep":
     "Concept name",
-  "Seret konsep untuk memindahkan posisinya. Klik konsep untuk mengubah nama, definisi, atau awannya.":
-    "Drag a concept to move it. Click a concept to change its name, definition, or cloud.",
   "Sunting peta konsep":
     "Edit concept map",
   "Tambah awan":
@@ -1563,4 +1561,15 @@ export const EN: Record<string, string> = {
     "Edited",
   "Versi AI":
     "AI version",
+  // Bagian 35: perbaikan release-gate editor.
+  "Mind map paling banyak {n} simpul dan {d} tingkat. Kurangi atau naikkan tingkat simpul, lalu simpan lagi.":
+    "A mind map can have at most {n} nodes and {d} levels. Remove nodes or move them up a level, then save again.",
+  "Perubahan terakhir belum tersimpan. Perbaiki masalahnya lalu klik Selesai menyunting lagi, atau tutup tanpa menyimpan.":
+    "Your latest changes are not saved yet. Fix the problem and click Done editing again, or close without saving.",
+  "Peta konsep paling banyak {k} konsep, {h} hubungan, dan {a} awan.":
+    "A concept map can have at most {k} concepts, {h} relations, and {a} clouds.",
+  "Seret konsep, atau pilih dengan Tab lalu tekan tombol panah, untuk memindahkan posisinya. Klik konsep untuk mengubah nama, definisi, atau awannya.":
+    "Drag a concept, or select it with Tab and use the arrow keys, to move it. Click a concept to change its name, definition, or cloud.",
+  "Tutup tanpa menyimpan":
+    "Close without saving",
 };

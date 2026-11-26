@@ -177,6 +177,27 @@ describe.skipIf(!url)("suntingan peta", { timeout: 120_000 }, () => {
     expect((await loadConceptEdits(url, bima.id, main.brainId, [main.recordingId])).size).toBe(0);
   });
 
+  it("suntingan versi tim tidak terbaca lagi setelah rekaman dikeluarkan dari Collective Brain (migrasi 0033)", async () => {
+    const recordingId = await withUser(url, ayu.id, async (tx) => {
+      const [r] = await tx.insert(recordings).values({ ownerId: ayu.id, title: "Rapat ditarik", source: "uploaded", status: "done" }).returning({ id: recordings.id });
+      await tx.insert(brainRecordings).values({ brainId: team.brainId, recordingId: r.id, addedBy: ayu.id });
+      return r.id;
+    });
+    const target: MapTarget = { recordingId, brainId: team.brainId, kind: "mindmap" };
+    const lock = await acquireMapLock(url, bima.id, target, { doc: doc("Awal"), sourceHash: null });
+    if (!lock.ok) throw new Error("kunci gagal");
+    await saveMapEdit(url, bima.id, target, { doc: doc("Suntingan tim"), baseVersion: lock.edit.version });
+    await releaseMapLock(url, bima.id, target);
+    expect((await getMapEdit(url, citra.id, target))?.doc).toMatchObject({ center: "Suntingan tim" });
+    const removed = await withUser(url, ayu.id, async (tx) => (await tx.execute(sql`select remove_recording_from_brain(${recordingId}, ${team.brainId}) as ok`)).rows[0]);
+    expect(removed).toEqual({ ok: true });
+    expect(await getMapEdit(url, citra.id, target)).toBeNull();
+    expect(await getMapEdit(url, bima.id, target)).toBeNull();
+    const db = neon(url);
+    const [left] = await db`select count(*) as n from map_edits where recording_id = ${recordingId}`;
+    expect(left).toEqual({ n: "0" });
+  });
+
   it("menghapus rekaman menghapus suntingannya", async () => {
     await withUser(url, ayu.id, (tx) => tx.delete(recordings).where(eq(recordings.id, main.recordingId)));
     const db = neon(url);
