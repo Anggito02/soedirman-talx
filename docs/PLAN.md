@@ -42,10 +42,30 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
   Release-gate 26 November 2026: NO-GO pertama (2 HIGH performa), lalu setelah diperbaiki GO dengan catatan. MEDIUM
   jeda penyusunan ulang sudah diperbaiki; MEDIUM biaya CPU halaman rekaman panjang dipantau setelah rilis.
 
+**Di `fase-1`, belum di produksi** (dikerjakan mandiri 27 November 2026; catatan uji di `docs/CATATAN-PEMILIK.md`):
+- **Bagian 34, persiapan:** pratinjau 3 palet di `docs/pratinjau/palet-gelap.html`, token warna, dan tes kontras.
+  **Menunggu pemilik memilih palet.**
+- **Bagian 29:** summary lewat tombol, dengan status "Transkrip siap" (migrasi `0029`).
+- **Bagian 30:** rekaman bisa lepas dari Main Brain, summary netral, dan "Susun ulang summary" (migrasi `0030`).
+- **Fase 5 bagian 4:** membaca summary dan transkrip tanpa internet (service worker per akun).
+- **Release-gate (commit `c296be9`): GO dengan catatan**, 4 MEDIUM dan 11 LOW.
+- **Bagian 35 potongan 1–5:** mind map dan peta konsep yang bisa disunting (migrasi `0031`, `0032`).
+  - Release-gate (commit `3d86282`): **NO-GO**, karena 1 HIGH: "Selesai menyunting" bisa membuang perubahan terakhir.
+  - Ada juga 8 MEDIUM dan 10 LOW (`docs/RELEASE_REPORT.md`).
+  - Perbaikan menunggu izin pemilik.
+- **Semua migrasi di atas sudah berjalan di database bersama.** Isinya hanya menambah.
+- **Sampai deploy, jangan membuat rekaman dari server lokal:** status "Transkrip siap" belum dikenal kode produksi.
+- **Setelah deploy:** jalankan migrasi yang menghapus bawaan `now()` di `recordings.summary_requested_at`.
+
 **Belum selesai, urut prioritas:**
 1. **Sisa rilis:**
-   - temuan LOW release-gate menunggu keputusan pemilik: 7 dari bagian 28/31/32, dan 8 dari bagian 33
-     (`docs/RELEASE_REPORT.md`);
+   - keputusan pemilik:
+     - perbaikan temuan release-gate bagian 35 (1 HIGH, 8 MEDIUM);
+     - temuan release-gate 34/29/30/F5.4 (4 MEDIUM);
+     - palet mode gelap;
+     - merge ke `main`;
+   - temuan LOW release-gate lama menunggu keputusan pemilik: 7 dari bagian 28/31/32, dan 8 dari bagian 33 (git:
+     `2727349`);
    - salin otomatis dan lembar bagikan dicoba di HP;
    - pantau galat CPU Cloudflare (1102) di halaman rekaman panjang. Bila muncul, hasil peta disimpan per versi
      summary (bagian 33);
@@ -53,11 +73,11 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
      oleh pemiliknya; Main Brain perlu "Susun ringkasan brain" agar bahan penyatuan baru berlaku.
 2. **Fitur baru yang sudah disepakati, dikerjakan berurutan** (urutan disetujui pemilik 26 November 2026):
    1. ~~bagian 33~~: selesai dan di produksi (lihat di atas);
-   2. bagian 34: warna mode gelap yang lebih nyaman, dipilih dari 3 palet pratinjau;
-   3. bagian 29: summary dibuat lewat tombol, dengan pengaturan "Buat summary otomatis";
-   4. bagian 30: rekaman bisa lepas dari Main Brain. Bagian ini memakai tombol susun ulang dari bagian 29;
-   5. Fase 5 bagian 4: membaca summary dan transkrip tanpa internet (bagian 25);
-   6. bagian 35: mind map dan peta konsep yang bisa disunting. **Paling akhir**, sesudah bagian 33.
+   2. bagian 34: warna mode gelap. Persiapan selesai; tinggal memasang palet pilihan pemilik;
+   3. ~~bagian 29~~: selesai di `fase-1`;
+   4. ~~bagian 30~~: selesai di `fase-1`;
+   5. ~~Fase 5 bagian 4~~: selesai di `fase-1`; uji mode pesawat di HP oleh pemilik;
+   6. bagian 35: kelima potongan selesai di `fase-1`; perbaikan temuan release-gate menunggu izin.
 3. **Uji di HP oleh pemilik:**
    - jeda, link berbagi, dan perekaman di iPhone;
    - Android sudah lulus: layar terkunci, pindah aplikasi, dan jaringan mati.
