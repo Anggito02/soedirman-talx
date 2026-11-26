@@ -25,7 +25,7 @@ import { listSuggestions } from "@/lib/connections/store";
 import { getRecordingFeedback } from "@/lib/feedback/queries";
 import type { Translate } from "@/lib/i18n/locales";
 import { getT } from "@/lib/i18n/server";
-import { hasFormat } from "@/lib/pipeline/format";
+import { hasFormat, needsKhususUpgrade } from "@/lib/pipeline/format";
 import type { SpeakerSummary, SummaryLayers } from "@/lib/pipeline/schemas";
 import { formatDate, formatDuration } from "@/lib/recordings/format";
 import { getBrainVersion, getRecordingDetail, getRecordingHeader, listChunks, listExtractions, SESSION_LABEL, type RecordingHeader } from "@/lib/recordings/queries";
@@ -251,9 +251,10 @@ async function RecordingBody({
   };
   const cards = speakerCards(detail, names, timeOf, t);
   const sessionType = recording.sessionType;
+  const oldKhusus = summary?.layers.khusus;
   const addKhusus =
-    owner && summary && !summary.layers.khusus && recording.status === "done" && hasFormat(sessionType) ? (
-      <KhususAdd recordingId={recording.id} sessionType={sessionType} />
+    owner && summary && recording.status === "done" && hasFormat(sessionType) && (!oldKhusus || needsKhususUpgrade(oldKhusus)) ? (
+      <KhususAdd recordingId={recording.id} sessionType={sessionType} upgrade={Boolean(oldKhusus)} />
     ) : undefined;
   const summarizing = recording.status !== "done" && recording.status !== "failed";
 

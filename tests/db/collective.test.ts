@@ -115,7 +115,8 @@ describe.skipIf(!url)("Collective Brain", { timeout: 120_000 }, () => {
 
   it("bagian khusus: klaim sekali, simpan hanya oleh pemilik, lapis lain tetap utuh (docs/PLAN.md bagian 23)", async () => {
     const target = { recordingId: ayuRec, brainId: ayuMain };
-    const khusus = { jenis: "meeting" as const, tugas: [{ apa: "Siapkan usulan", siapa: "Ayu", tenggat: "", sumber: [0] }] };
+    const khusus = { jenis: "meeting" as const, versi: 2, tugas: [{ apa: "Siapkan usulan", siapa: "Ayu", tenggat: "", sumber: [0] }], isu: [] };
+    const oldKhusus = { jenis: "meeting" as const, tugas: [{ apa: "Siapkan usulan", siapa: "Ayu", tenggat: "", sumber: [0] }] };
     const readLayers = async () =>
       (await withUser(url, ayu.id, (tx) => tx.select({ layers: summaries.layers }).from(summaries).where(and(eq(summaries.recordingId, ayuRec), eq(summaries.brainId, ayuMain)))))[0]
         .layers as Record<string, unknown>;
@@ -131,13 +132,16 @@ describe.skipIf(!url)("Collective Brain", { timeout: 120_000 }, () => {
     // Bila gagal, klaim dilepas dan bisa diambil lagi.
     await releaseKhusus(url, ayu.id, target);
     expect(await claimKhusus(url, ayu.id, target)).toBe(true);
+    // Bagian khusus lama (tanpa versi) masih boleh disusun ulang sekali untuk mind map per jenis sesi (bagian 33).
+    expect(await saveKhusus(url, ayu.id, target, oldKhusus, { onlyIfMissing: true })).toBe(true);
+    expect(await claimKhusus(url, ayu.id, target)).toBe(true);
     // Simpan menghapus klaim, mengisi khusus, dan tidak menyentuh lapis lain.
     expect(await saveKhusus(url, ayu.id, target, khusus, { onlyIfMissing: true })).toBe(true);
     const saved = await readLayers();
     expect(saved.khusus).toEqual(khusus);
     expect(saved.inti).toBe("versi pribadi Ayu");
     expect(saved).not.toHaveProperty("khususKlaim");
-    // Sudah ada: simpan bersyarat dan klaim baru ditolak.
+    // Sudah ada dan sudah versi terbaru: simpan bersyarat dan klaim baru ditolak.
     expect(await saveKhusus(url, ayu.id, target, { ...khusus, tugas: [] }, { onlyIfMissing: true })).toBe(false);
     expect(await claimKhusus(url, ayu.id, target)).toBe(false);
     expect((await readLayers()).khusus).toEqual(khusus);

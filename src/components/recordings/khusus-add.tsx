@@ -14,11 +14,27 @@ const LABEL: Record<FormatSessionType, string> = {
   meeting: "Tambahkan pembagian tugas",
 };
 
+/** Untuk bagian khusus lama: disusun ulang supaya mind map memakai bentuk jenis sesinya (docs/PLAN.md bagian 33). */
+const UPGRADE_LABEL: Record<FormatSessionType, string> = {
+  learning: "Perbarui mind map: konsep dan contoh",
+  interview: "Perbarui mind map: tema, kode, dan kutipan",
+  meeting: "Perbarui mind map: isu, usulan, dan keputusan",
+};
+
 /**
  * Untuk rekaman yang diproses sebelum ada bagian khusus per jenis sesi (docs/PLAN.md bagian 23): pemilik
  * menyusunnya sekali dari hasil olahan yang tersimpan. Hasilnya digambar server setelah halaman dimuat ulang.
  */
-export function KhususAdd({ recordingId, sessionType }: { recordingId: string; sessionType: FormatSessionType }) {
+export function KhususAdd({
+  recordingId,
+  sessionType,
+  upgrade = false,
+}: {
+  recordingId: string;
+  sessionType: FormatSessionType;
+  /** Bagian khusus sudah ada tetapi versi lama; disusun ulang dengan bahan mind map per jenis sesi. */
+  upgrade?: boolean;
+}) {
   const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -43,7 +59,9 @@ export function KhususAdd({ recordingId, sessionType }: { recordingId: string; s
       <p className="text-sm leading-relaxed text-muted-foreground">
         {busy
           ? t("Sedang menyusun dari hasil olahan rekaman ini. Biasanya kurang dari satu menit.")
-          : t("Rekaman ini diproses sebelum bagian ini tersedia. Bisa disusun dari hasil olahan yang ada, tanpa memproses ulang audio.")}
+          : upgrade
+            ? t("Mind map rekaman ini masih bentuk umum. Bagian khususnya bisa disusun ulang supaya mind map mengikuti jenis sesinya, tanpa memproses ulang audio. Isi bagian khusus ikut diperbarui.")
+            : t("Rekaman ini diproses sebelum bagian ini tersedia. Bisa disusun dari hasil olahan yang ada, tanpa memproses ulang audio.")}
         {error && (
           <span role="alert" className="mt-1 block text-destructive">
             {error}
@@ -52,7 +70,7 @@ export function KhususAdd({ recordingId, sessionType }: { recordingId: string; s
       </p>
       <Button className="h-10 shrink-0 gap-2 px-4" onClick={add} disabled={busy}>
         {busy ? <Spinner /> : <Sparkles className="size-4" aria-hidden="true" />}
-        {t(LABEL[sessionType])}
+        {t(upgrade ? UPGRADE_LABEL[sessionType] : LABEL[sessionType])}
       </Button>
     </div>
   );

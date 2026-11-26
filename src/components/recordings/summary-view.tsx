@@ -62,8 +62,8 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
   const taskTable = khusus?.jenis === "meeting" && khusus.tugas.length > 0 ? khusus.tugas : null;
   const followUpGroups = FOLLOW_UP_GROUPS.filter((g) => !(taskTable && g.jenis === "tugas"));
   const followUps = layers.tindakLanjut.filter((item) => followUpGroups.some((g) => g.jenis === item.jenis));
-  const mindMap = buildMindMap(layers, title, timeOf, t("Tindak lanjut"));
   const rich = map && map.concepts.length > 0 ? map : null;
+  const mindMap = buildMindMap(layers, title, timeOf, { followUp: t("Tindak lanjut"), differences: t("Perbedaan pendapat") }, rich);
   const hasConcepts = rich !== null || layers.peta.konsep.length > 0;
   const conceptMap = rich ? <KnowledgeMap map={rich} /> : <ConceptMap peta={layers.peta} />;
   const Time = ({ sumber }: { sumber: number[] }) => {

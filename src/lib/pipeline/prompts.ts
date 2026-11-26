@@ -14,7 +14,7 @@ import {
  * Instruksi AI alur pemrosesan. Mengubah isi file ini wajib menjalankan set uji (CLAUDE.md,
  * docs/PLAN.md bagian 16) dan menaikkan versinya. Versi disimpan bersama setiap summary.
  */
-export const PROMPT_VERSION = "2026-11-23.2";
+export const PROMPT_VERSION = "2026-11-26.1";
 
 export type SessionType = "learning" | "interview" | "meeting" | "other";
 
@@ -212,7 +212,10 @@ const FORMAT_TASK: Record<FormatSessionType, { tugas: string; contoh: unknown }>
   learning: {
     tugas: `Susun "ujiDiri": 3 sampai 6 pertanyaan untuk menguji pemahaman, gaya catatan Cornell.
 - Pertanyaan menguji pemahaman gagasan penting, bukan hafalan angka kecil. Urutkan sesuai alur sesi.
-- Jawaban 1 sampai 2 kalimat, hanya dari bahan.`,
+- Jawaban 1 sampai 2 kalimat, hanya dari bahan.
+Susun juga "contoh": contoh konkret yang disebut di sesi untuk konsep penting (kasus, angka, cerita, atau
+penerapan), paling banyak 12. "konsep" ditulis persis seperti nama konsep di bahan ekstraksi; "teks" satu kalimat
+utuh. Hanya contoh yang memang disebut di bahan; kosongkan bila tidak ada.`,
     contoh: {
       ujiDiri: [
         {
@@ -221,6 +224,7 @@ const FORMAT_TASK: Record<FormatSessionType, { tugas: string; contoh: unknown }>
           sumber: [15],
         },
       ],
+      contoh: [{ konsep: "Skala prioritas", teks: "Jalan 150 meter yang paling rusak dikerjakan lebih dulu.", sumber: [15] }],
     },
   },
   interview: {
@@ -228,6 +232,8 @@ const FORMAT_TASK: Record<FormatSessionType, { tugas: string; contoh: unknown }>
 - "tema": 2 sampai 6 tema yang muncul. Tiap tema punya judul singkat (2 sampai 5 kata), "ringkas" 1 sampai 2
   kalimat, dan "kutipan" 1 sampai 3 kalimat asli narasumber yang mendukung tema itu. Kutipan disalin persis dari
   bahan (bagian "kutipan" atau poin yang jelas ucapan langsung), dalam bahasa aslinya; jangan mengarang kutipan.
+- "kode" di tiap tema: 1 sampai 4 pola yang lebih spesifik di dalam tema itu (label 2 sampai 5 kata), masing-masing
+  dengan 1 sampai 3 kutipan asli yang mendukungnya. Kutipan di "kode" juga disalin persis; jangan mengarang.
 - "perbedaan": pendapat yang berbeda atau bertentangan antar-narasumber, bila ada. Kosongkan bila tidak ada.`,
     contoh: {
       tema: [
@@ -235,6 +241,7 @@ const FORMAT_TASK: Record<FormatSessionType, { tugas: string; contoh: unknown }>
           judul: "Kondisi jalan dusun",
           ringkas: "Warga menilai jalan rusak parah dan menghambat panen.",
           kutipan: [{ teks: "Yang 150 meter paling parah kita cor dulu.", sumber: [15] }],
+          kode: [{ label: "Prioritas bagian terparah", kutipan: [{ teks: "Yang 150 meter paling parah kita cor dulu.", sumber: [15] }] }],
         },
       ],
       perbedaan: [{ teks: "Pembicara 1 ingin dicor penuh, Pembicara 2 cukup bagian terparah.", sumber: [14, 15] }],
@@ -246,9 +253,32 @@ const FORMAT_TASK: Record<FormatSessionType, { tugas: string; contoh: unknown }>
 - "siapa": penanggung jawab persis seperti di bahan. Kosongkan bila tidak disebut; jangan menebak.
 - "tenggat": batas waktu persis seperti di bahan (mis. "tanggal 9", "minggu depan"). Kosongkan bila tidak disebut;
   jangan menambah bulan atau tahun.
-Semua tugas dari bahan wajib masuk; gabungkan yang sama persis.`,
+Semua tugas dari bahan wajib masuk; gabungkan yang sama persis.
+Susun juga "isu": peta pembahasan rapat gaya IBIS, paling banyak 8 isu.
+- "pertanyaan": isu yang dibahas, ditulis sebagai satu kalimat tanya.
+- "usulan": jawaban atau usulan yang diajukan untuk isu itu, satu kalimat utuh. "oleh" berisi pengusulnya persis
+  seperti di bahan; kosongkan bila tidak disebut.
+- "pro" dan "kontra": alasan yang mendukung atau menolak usulan itu, masing-masing satu kalimat utuh. Kosongkan bila
+  tidak disebut.
+- "keputusan": keputusan akhir untuk isu itu, bila ada. Kosongkan bila belum diputuskan; jangan menebak.`,
     contoh: {
       tugas: [{ apa: "Menyiapkan usulan perbaikan ke kabupaten.", siapa: "Pak Carik", tenggat: "minggu depan", sumber: [17] }],
+      isu: [
+        {
+          pertanyaan: "Bagian jalan mana yang dicor lebih dulu?",
+          sumber: [14],
+          usulan: [
+            {
+              teks: "Cor dulu 150 meter yang paling rusak.",
+              oleh: "Pak Kades",
+              sumber: [15],
+              pro: [{ teks: "Dana desa belum cukup untuk seluruh jalan.", sumber: [13] }],
+              kontra: [{ teks: "Bagian lain bisa makin rusak saat musim hujan.", sumber: [16] }],
+            },
+          ],
+          keputusan: [{ teks: "Bagian 150 meter dicor bulan depan.", sumber: [18] }],
+        },
+      ],
     },
   },
 };

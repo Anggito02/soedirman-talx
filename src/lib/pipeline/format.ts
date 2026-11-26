@@ -4,7 +4,7 @@ import { withUser } from "@/lib/db/client";
 import { summaries } from "@/lib/db/schema";
 import { keepSupported } from "./postprocess";
 import { formatPrompt, type FormatSessionType, type SessionType } from "./prompts";
-import { khususSchema, selfTestSchema, tasksSchema, themesSchema, type Extraction, type Khusus, type SummaryLayers } from "./schemas";
+import { KHUSUS_VERSION, khususSchema, selfTestSchema, tasksSchema, themesSchema, type Extraction, type Khusus, type SummaryLayers } from "./schemas";
 
 /**
  * Tahap 6b: bagian khusus per jenis sesi (docs/PLAN.md bagian 23): uji pemahaman untuk pembelajaran, tema dan
@@ -13,7 +13,10 @@ import { khususSchema, selfTestSchema, tasksSchema, themesSchema, type Extractio
 
 export const hasFormat = (sessionType: SessionType): sessionType is FormatSessionType => sessionType !== "other";
 
-const LIMITS = { ujiDiri: 6, tema: 6, kutipan: 3, perbedaan: 4, tugas: 15 } as const;
+const LIMITS = { ujiDiri: 6, tema: 6, kutipan: 3, perbedaan: 4, tugas: 15, contoh: 12, kode: 4, isu: 8, usulan: 5, alasan: 3, keputusan: 3 } as const;
+
+/** Bagian khusus disusun sebelum mind map per jenis sesi (docs/PLAN.md bagian 33, potongan 3). */
+export const needsKhususUpgrade = (khusus: Khusus) => (khusus.versi ?? 1) < KHUSUS_VERSION;
 
 const normalized = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ");
 
@@ -21,13 +24,28 @@ const normalized = (text: string) => text.trim().toLowerCase().replace(/\s+/g, "
 export function cleanKhusus(khusus: Khusus, validSeqs: ReadonlySet<number>): Khusus {
   switch (khusus.jenis) {
     case "learning":
-      return { jenis: "learning", ujiDiri: keepSupported(khusus.ujiDiri, validSeqs).slice(0, LIMITS.ujiDiri) };
+      return {
+        jenis: "learning",
+        versi: KHUSUS_VERSION,
+        ujiDiri: keepSupported(khusus.ujiDiri, validSeqs).slice(0, LIMITS.ujiDiri),
+        contoh: keepSupported(khusus.contoh ?? [], validSeqs).slice(0, LIMITS.contoh),
+      };
     case "interview":
       return {
         jenis: "interview",
-        // Tema tanpa kutipan bersumber dibuang: tema interview harus bertumpu pada ucapan narasumber.
+        versi: KHUSUS_VERSION,
+        // Tema tanpa kutipan bersumber dibuang: tema interview harus bertumpu pada ucapan narasumber. Bila kutipan
+        // tema kosong, kutipan dari kode-kodenya yang dipakai.
         tema: khusus.tema
-          .map((t) => ({ ...t, kutipan: keepSupported(t.kutipan, validSeqs).slice(0, LIMITS.kutipan) }))
+          .map((t) => {
+            const kode = (t.kode ?? [])
+              .map((k) => ({ label: k.label, kutipan: keepSupported(k.kutipan, validSeqs).slice(0, LIMITS.kutipan) }))
+              .filter((k) => k.kutipan.length > 0)
+              .slice(0, LIMITS.kode);
+            const own = keepSupported(t.kutipan, validSeqs);
+            const fromCodes = kode.flatMap((k) => k.kutipan).filter((q, i, all) => all.findIndex((x) => x.teks === q.teks) === i);
+            return { ...t, kutipan: (own.length > 0 ? own : fromCodes).slice(0, LIMITS.kutipan), kode };
+          })
           .filter((t) => t.kutipan.length > 0)
           .slice(0, LIMITS.tema),
         perbedaan: keepSupported(khusus.perbedaan, validSeqs).slice(0, LIMITS.perbedaan),
@@ -40,7 +58,21 @@ export function cleanKhusus(khusus: Khusus, validSeqs: ReadonlySet<number>): Khu
         seen.add(key);
         return true;
       });
-      return { jenis: "meeting", tugas: tugas.slice(0, LIMITS.tugas) };
+      // Isu tanpa sumber dibuang; usulan, alasan, dan keputusan di dalamnya juga harus bersumber.
+      const isu = keepSupported(khusus.isu ?? [], validSeqs)
+        .map((i) => ({
+          ...i,
+          usulan: keepSupported(i.usulan, validSeqs)
+            .map((u) => ({
+              ...u,
+              pro: keepSupported(u.pro, validSeqs).slice(0, LIMITS.alasan),
+              kontra: keepSupported(u.kontra, validSeqs).slice(0, LIMITS.alasan),
+            }))
+            .slice(0, LIMITS.usulan),
+          keputusan: keepSupported(i.keputusan, validSeqs).slice(0, LIMITS.keputusan),
+        }))
+        .slice(0, LIMITS.isu);
+      return { jenis: "meeting", versi: KHUSUS_VERSION, tugas: tugas.slice(0, LIMITS.tugas), isu };
     }
   }
 }
@@ -73,15 +105,15 @@ export async function buildKhusus(
   const prompt = formatPrompt(input);
   switch (input.sessionType) {
     case "learning": {
-      const result = await generator.generate({ ...prompt, schema: selfTestSchema, maxTokens: 2500 });
+      const result = await generator.generate({ ...prompt, schema: selfTestSchema, maxTokens: 3200 });
       return { khusus: cleanKhusus({ jenis: "learning", ...result.data }, input.validSeqs), model: result.model, usage: result.usage };
     }
     case "interview": {
-      const result = await generator.generate({ ...prompt, schema: themesSchema, maxTokens: 3500 });
+      const result = await generator.generate({ ...prompt, schema: themesSchema, maxTokens: 4500 });
       return { khusus: cleanKhusus({ jenis: "interview", ...result.data }, input.validSeqs), model: result.model, usage: result.usage };
     }
     case "meeting": {
-      const result = await generator.generate({ ...prompt, schema: tasksSchema, maxTokens: 2500 });
+      const result = await generator.generate({ ...prompt, schema: tasksSchema, maxTokens: 4000 });
       return { khusus: cleanKhusus({ jenis: "meeting", ...result.data }, input.validSeqs), model: result.model, usage: result.usage };
     }
   }
@@ -101,9 +133,14 @@ const CLAIM_TTL = sql.raw("interval '5 minutes'");
 
 const sameSummary = (target: Target) =>
   and(eq(summaries.recordingId, target.recordingId), eq(summaries.brainId, target.brainId));
-const hasNoKhusus = sql`not (${summaries.layers} ? 'khusus')`;
+/** Belum ada bagian khusus, atau bagian khusus lama tanpa bahan mind map per jenis sesi (bagian 33, potongan 3). */
+const missingOrOutdated = sql`(not (${summaries.layers} ? 'khusus')
+  or coalesce((${summaries.layers} -> 'khusus' ->> 'versi')::int, 1) < ${KHUSUS_VERSION})`;
 
-/** Mengklaim penyusunan bagian khusus secara atomik. `false` bila sudah ada, sedang disusun, atau bukan haknya. */
+/**
+ * Mengklaim penyusunan bagian khusus secara atomik. `false` bila sudah ada (dan sudah versi terbaru), sedang
+ * disusun, atau bukan haknya.
+ */
 export async function claimKhusus(databaseUrl: string, userId: string, target: Target): Promise<boolean> {
   const claimed = await withUser(databaseUrl, userId, (tx) =>
     tx
@@ -112,7 +149,7 @@ export async function claimKhusus(databaseUrl: string, userId: string, target: T
       .where(
         and(
           sameSummary(target),
-          hasNoKhusus,
+          missingOrOutdated,
           sql`(not (${summaries.layers} ? ${CLAIM_KEY}::text)
                or (${summaries.layers} ->> ${CLAIM_KEY}::text)::timestamptz < now() - ${CLAIM_TTL})`,
         ),
@@ -146,7 +183,8 @@ export async function releaseKhusus(databaseUrl: string, userId: string, target:
 
 /**
  * Menyimpan bagian khusus ke summary rekaman versi brain tersebut, tanpa menyentuh lapis lain, dan melepas klaim.
- * `onlyIfMissing`: hanya bila belum ada (rute untuk rekaman lama). `false` bila tidak ada baris yang berubah.
+ * `onlyIfMissing`: hanya bila belum ada atau masih versi lama (rute untuk rekaman lama). `false` bila tidak ada baris
+ * yang berubah.
  */
 export async function saveKhusus(
   databaseUrl: string,
@@ -161,7 +199,7 @@ export async function saveKhusus(
       .set({
         layers: sql`(${summaries.layers} - ${CLAIM_KEY}::text) || jsonb_build_object('khusus', ${JSON.stringify(khusus)}::jsonb)`,
       })
-      .where(onlyIfMissing ? and(sameSummary(target), hasNoKhusus) : sameSummary(target))
+      .where(onlyIfMissing ? and(sameSummary(target), missingOrOutdated) : sameSummary(target))
       .returning({ id: summaries.id }),
   );
   return updated.length > 0;

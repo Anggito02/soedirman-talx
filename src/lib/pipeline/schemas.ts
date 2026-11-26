@@ -72,8 +72,17 @@ const optionalText = z
  * Tahap 6b: bagian khusus per jenis sesi (docs/PLAN.md bagian 23). Satu skema per jenis untuk keluaran AI;
  * yang disimpan di `layers.khusus` adalah gabungan bertanda `jenis`.
  */
+/**
+ * Bahan mind map per jenis sesi (docs/PLAN.md bagian 33, potongan 3) ikut disusun di panggilan yang sama. Kolomnya
+ * opsional: bagian khusus lama tidak memilikinya, dan `versi` (2) menandai bagian khusus yang sudah memuatnya.
+ */
+const citedText = cited({ teks }, ["teks"]);
+export const KHUSUS_VERSION = 2;
+
 export const selfTestSchema = z.object({
   ujiDiri: z.array(cited({ pertanyaan: teks, jawaban: teks }, ["jawaban", "pertanyaan"])).default([]),
+  /** Contoh konkret per konsep dari sesi, untuk mind map topik → konsep → contoh. */
+  contoh: z.array(cited({ konsep: teks, teks }, ["teks"])).optional(),
 });
 export const themesSchema = z.object({
   tema: z
@@ -81,20 +90,36 @@ export const themesSchema = z.object({
       z.object({
         judul: teks.transform(stripCitations),
         ringkas: optionalText,
-        kutipan: z.array(cited({ teks }, ["teks"])).default([]),
+        kutipan: z.array(citedText).default([]),
+        /** Kode (pola berulang) di dalam tema, masing-masing dengan kutipannya, untuk mind map tema → kode → kutipan. */
+        kode: z.array(z.object({ label: teks.transform(stripCitations), kutipan: z.array(citedText).default([]) })).optional(),
       }),
     )
     .default([]),
-  perbedaan: z.array(cited({ teks }, ["teks"])).default([]),
+  perbedaan: z.array(citedText).default([]),
 });
 export const tasksSchema = z.object({
   tugas: z.array(cited({ apa: teks, siapa: optionalText, tenggat: optionalText }, ["apa"])).default([]),
+  /** Peta isu rapat gaya IBIS: isu → usulan (dan pengusulnya) → alasan pro dan kontra → keputusan. */
+  isu: z
+    .array(
+      cited(
+        {
+          pertanyaan: teks,
+          usulan: z.array(cited({ teks, oleh: optionalText, pro: z.array(citedText).default([]), kontra: z.array(citedText).default([]) }, ["teks"])).default([]),
+          keputusan: z.array(citedText).default([]),
+        },
+        ["pertanyaan"],
+      ),
+    )
+    .optional(),
 });
 
+const version = z.number().int().optional();
 export const khususSchema = z.discriminatedUnion("jenis", [
-  selfTestSchema.extend({ jenis: z.literal("learning") }),
-  themesSchema.extend({ jenis: z.literal("interview") }),
-  tasksSchema.extend({ jenis: z.literal("meeting") }),
+  selfTestSchema.extend({ jenis: z.literal("learning"), versi: version }),
+  themesSchema.extend({ jenis: z.literal("interview"), versi: version }),
+  tasksSchema.extend({ jenis: z.literal("meeting"), versi: version }),
 ]);
 export type Khusus = z.infer<typeof khususSchema>;
 

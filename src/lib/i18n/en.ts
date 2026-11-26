@@ -1047,6 +1047,24 @@ export const EN: Record<string, string> = {
     "Colours mark groups of related concepts. Thick line: a link mentioned in more recordings. Dashed yellow outline: a concept linking groups.",
   "Penghubung":
     "Link between groups",
+  "Mind map rekaman ini masih bentuk umum. Bagian khususnya bisa disusun ulang supaya mind map mengikuti jenis sesinya, tanpa memproses ulang audio. Isi bagian khusus ikut diperbarui.":
+    "This recording's mind map still uses the general layout. Its session section can be rebuilt so the mind map follows the session type, without reprocessing the audio. The section's content is refreshed too.",
+  "oleh {nama}":
+    "by {nama}",
+  "Perbarui mind map: konsep dan contoh":
+    "Update mind map: concepts and examples",
+  "Perbarui mind map: tema, kode, dan kutipan":
+    "Update mind map: themes, codes, and quotes",
+  "Perbarui mind map: isu, usulan, dan keputusan":
+    "Update mind map: issues, proposals, and decisions",
+  "Pro":
+    "For",
+  "Kontra":
+    "Against",
+  "Kode":
+    "Code",
+  "Contoh":
+    "Example",
   "Kelola Link":
     "Manage links",
   "{n} link aktif":

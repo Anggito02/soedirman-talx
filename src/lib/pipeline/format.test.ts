@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanKhusus, isEmptyKhusus } from "./format";
+import { cleanKhusus, isEmptyKhusus, needsKhususUpgrade } from "./format";
 import { khususSchema, selfTestSchema, summarySchema, tasksSchema, themesSchema } from "./schemas";
 
 const valid = new Set([1, 2, 3]);
@@ -27,7 +27,8 @@ describe("bagian khusus per jenis sesi", () => {
     );
     expect(interview).toEqual({
       jenis: "interview",
-      tema: [{ judul: "Bersumber", ringkas: "", kutipan: [{ teks: "a", sumber: [1] }] }],
+      versi: 2,
+      tema: [{ judul: "Bersumber", ringkas: "", kutipan: [{ teks: "a", sumber: [1] }], kode: [] }],
       perbedaan: [],
     });
   });
@@ -46,6 +47,77 @@ describe("bagian khusus per jenis sesi", () => {
     expect(meeting.jenis === "meeting" && meeting.tugas).toHaveLength(1);
     const empty = cleanKhusus({ jenis: "learning", ...selfTestSchema.parse({ ujiDiri: [{ pertanyaan: "x?", jawaban: "y", sumber: [9] }] }) }, valid);
     expect(isEmptyKhusus(empty)).toBe(true);
+  });
+
+  it("bahan mind map: kode, isu IBIS, dan contoh dirapikan; butir tanpa sumber dibuang; ditandai versi 2", () => {
+    const interview = cleanKhusus(
+      {
+        jenis: "interview",
+        tema: [
+          {
+            judul: "Jalan",
+            ringkas: "",
+            kutipan: [],
+            kode: [
+              { label: "Licin", kutipan: [{ teks: "Licin sekali", sumber: [2] }] },
+              { label: "Tanpa sumber", kutipan: [{ teks: "x", sumber: [99] }] },
+            ],
+          },
+        ],
+        perbedaan: [],
+      },
+      valid,
+    );
+    // Kutipan tema kosong diambil dari kodenya; kode tanpa kutipan sah dibuang.
+    expect(interview.jenis === "interview" && interview.tema[0]).toEqual({
+      judul: "Jalan",
+      ringkas: "",
+      kutipan: [{ teks: "Licin sekali", sumber: [2] }],
+      kode: [{ label: "Licin", kutipan: [{ teks: "Licin sekali", sumber: [2] }] }],
+    });
+
+    const meeting = cleanKhusus(
+      {
+        jenis: "meeting",
+        ...tasksSchema.parse({
+          tugas: [],
+          isu: [
+            {
+              pertanyaan: "Dicor di mana? [1]",
+              usulan: [
+                { teks: "Bagian terparah [2]", oleh: null, pro: ["Dana kurang [3]", "Tanpa sumber"], kontra: [] },
+                { teks: "Tanpa sumber", oleh: "Bu Sri", pro: [], kontra: [] },
+              ],
+              keputusan: ["Dicor bulan depan [3]"],
+            },
+            { pertanyaan: "Isu tanpa sumber", usulan: [], keputusan: [] },
+          ],
+        }),
+      },
+      valid,
+    );
+    expect(meeting.jenis === "meeting" && meeting.versi).toBe(2);
+    expect(meeting.jenis === "meeting" && meeting.isu).toEqual([
+      {
+        pertanyaan: "Dicor di mana?",
+        sumber: [1],
+        usulan: [{ teks: "Bagian terparah", oleh: "", sumber: [2], pro: [{ teks: "Dana kurang", sumber: [3] }], kontra: [] }],
+        keputusan: [{ teks: "Dicor bulan depan", sumber: [3] }],
+      },
+    ]);
+
+    const learning = cleanKhusus(
+      { jenis: "learning", ...selfTestSchema.parse({ ujiDiri: [], contoh: [{ konsep: "Dana", teks: "95 juta [1]" }, { konsep: "X", teks: "y" }] }) },
+      valid,
+    );
+    expect(learning.jenis === "learning" && learning.contoh).toEqual([{ konsep: "Dana", teks: "95 juta", sumber: [1] }]);
+  });
+
+  it("bagian khusus lama (tanpa versi) perlu disusun ulang untuk mind map baru", () => {
+    expect(needsKhususUpgrade({ jenis: "meeting", tugas: [] })).toBe(true);
+    expect(needsKhususUpgrade(cleanKhusus({ jenis: "meeting", tugas: [] }, valid))).toBe(false);
+    const old = khususSchema.parse({ jenis: "interview", tema: [], perbedaan: [] });
+    expect(old.versi).toBeUndefined();
   });
 
   it("bagian khusus yang rusak tidak membuat summary gagal dibaca", () => {

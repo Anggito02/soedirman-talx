@@ -4,7 +4,7 @@ import { z } from "zod";
 import { AiProviderError, WorkersAiJsonGenerator, type AiRunner } from "@/lib/ai/workers-ai";
 import { readAsUser, withUser } from "@/lib/db/client";
 import { recordings } from "@/lib/db/schema";
-import { buildKhusus, claimKhusus, hasFormat, releaseKhusus, saveKhusus } from "@/lib/pipeline/format";
+import { buildKhusus, claimKhusus, hasFormat, needsKhususUpgrade, releaseKhusus, saveKhusus } from "@/lib/pipeline/format";
 import { summarySchema } from "@/lib/pipeline/schemas";
 import { loadExtractions, loadJob, loadSegmentSeqs, logUsage } from "@/lib/pipeline/store";
 import { databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
@@ -12,8 +12,10 @@ import { databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/se
 type Context = { params: Promise<{ id: string }> };
 
 /**
- * Menyusun bagian khusus per jenis sesi untuk rekaman yang diproses sebelum fitur ini ada (docs/PLAN.md bagian 23).
- * Hanya pemilik, hanya sekali (bila belum ada), dari hasil olahan yang tersimpan, tanpa memproses ulang audio.
+ * Menyusun bagian khusus per jenis sesi untuk rekaman yang diproses sebelum fitur ini ada (docs/PLAN.md bagian 23),
+ * atau menyusun ulang bagian khusus lama supaya memuat bahan mind map per jenis sesi (bagian 33, potongan 3).
+ * Hanya pemilik, hanya sekali (bila belum ada atau masih versi lama), dari hasil olahan yang tersimpan, tanpa
+ * memproses ulang audio.
  * Satu panggilan AI di permintaan ini; klaim atomik sebelumnya mencegah panggilan ganda dari permintaan serentak.
  */
 export async function POST(_request: Request, { params }: Context) {
@@ -44,7 +46,7 @@ export async function POST(_request: Request, { params }: Context) {
     const row = z.array(z.object({ layers: z.unknown() })).parse(rows)[0];
     const parsed = row ? summarySchema.safeParse(row.layers) : null;
     if (!parsed?.success) return jsonError(409, "Summary rekaman ini belum ada.");
-    if (parsed.data.khusus) return jsonError(409, "Bagian khusus rekaman ini sudah ada.");
+    if (parsed.data.khusus && !needsKhususUpgrade(parsed.data.khusus)) return jsonError(409, "Bagian khusus rekaman ini sudah ada.");
 
     if (!(await claimKhusus(db, user.id, target))) {
       return jsonError(409, "Bagian khusus sedang disusun. Muat ulang halaman sebentar lagi.");

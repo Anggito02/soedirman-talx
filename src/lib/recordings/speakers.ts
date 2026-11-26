@@ -46,16 +46,31 @@ export function nameLayers(layers: SummaryLayers, names: SpeakerNames): SummaryL
 function nameKhusus(khusus: Khusus, n: (text: string) => string): Khusus {
   switch (khusus.jenis) {
     case "learning":
-      return { ...khusus, ujiDiri: khusus.ujiDiri.map((q) => ({ ...q, pertanyaan: n(q.pertanyaan), jawaban: n(q.jawaban) })) };
+      return {
+        ...khusus,
+        ujiDiri: khusus.ujiDiri.map((q) => ({ ...q, pertanyaan: n(q.pertanyaan), jawaban: n(q.jawaban) })),
+        contoh: khusus.contoh?.map((c) => ({ ...c, konsep: n(c.konsep), teks: n(c.teks) })),
+      };
     case "interview":
       return {
         ...khusus,
         // Kutipan adalah ucapan asli, jadi tidak diubah.
-        tema: khusus.tema.map((t) => ({ ...t, judul: n(t.judul), ringkas: n(t.ringkas) })),
+        tema: khusus.tema.map((t) => ({ ...t, judul: n(t.judul), ringkas: n(t.ringkas), kode: t.kode?.map((k) => ({ ...k, label: n(k.label) })) })),
         perbedaan: khusus.perbedaan.map((p) => ({ ...p, teks: n(p.teks) })),
       };
-    case "meeting":
-      return { ...khusus, tugas: khusus.tugas.map((t) => ({ ...t, apa: n(t.apa), siapa: n(t.siapa) })) };
+    case "meeting": {
+      const named = (items: Array<{ teks: string; sumber: number[] }>) => items.map((x) => ({ ...x, teks: n(x.teks) }));
+      return {
+        ...khusus,
+        tugas: khusus.tugas.map((t) => ({ ...t, apa: n(t.apa), siapa: n(t.siapa) })),
+        isu: khusus.isu?.map((i) => ({
+          ...i,
+          pertanyaan: n(i.pertanyaan),
+          usulan: i.usulan.map((u) => ({ ...u, teks: n(u.teks), oleh: n(u.oleh), pro: named(u.pro), kontra: named(u.kontra) })),
+          keputusan: named(i.keputusan),
+        })),
+      };
+    }
   }
 }
 

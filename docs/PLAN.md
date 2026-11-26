@@ -1699,7 +1699,37 @@ Disepakati dengan pemilik proyek 26 November 2026 lewat tanya-jawab, berdasarkan
 - **Diuji di browser** (Main Brain pemilik, laptop dan lebar HP): 6 kelompok berwarna, buka semua awan, dan fokus
   awal di HP. Konsep gabungan Main Brain masih hasil penyusunan lama. Bahan baru dan sinyal tetangga baru berlaku
   setelah pemilik menekan "Susun ringkasan brain", yang belum dijalankan supaya jatah AI tidak terpakai.
-- **Belum:** potongan 3 (mind map per jenis sesi) dan 4 (set uji).
+
+**Potongan 3 selesai di branch `fase-1`, belum di produksi:**
+- **Mind map menjadi pohon bertingkat** (`src/lib/recordings/mindmap.ts`, `src/components/recordings/mind-map.tsx`),
+  dengan ranting tetap kalimat utuh dan lencana per jenis ranting (Usulan, Pro, Kontra, Keputusan, Kode, Contoh;
+  kutipan bergaya kutip):
+  - Rapat: isu → usulan (beserta pengusulnya) → pro dan kontra; keputusan di bawah isunya;
+  - Interview: tema → kode → kutipan, lalu cabang "Perbedaan pendapat";
+  - Pembelajaran: topik → konsep (dari awan peta konsep, beserta artinya) → contoh. Contoh yang konsepnya tidak
+    tampil masuk ke topik dengan irisan sumber terbanyak;
+  - cabang Tindak lanjut tetap ada; jenis Lainnya memakai bentuk dasar.
+- **Bagian khusus:**
+  - kolom opsional baru `isu` (rapat), `kode` di tiap tema (interview), dan `contoh` (pembelajaran), plus penanda
+    `versi: 2`;
+  - disusun di panggilan AI bagian khusus yang sudah ada; batas token keluaran dinaikkan (3.200 / 4.500 / 4.000);
+  - semua butir wajib bersumber nomor segmen; butir tanpa sumber dibuang;
+  - bila kutipan tema kosong, kutipan dari kodenya yang dipakai, supaya "Tema dan kutipan" tetap terisi;
+  - `PROMPT_VERSION` naik ke 2026-11-26.1.
+- **Rekaman lama:**
+  - bagian khusus tanpa `versi` tetap terbaca dan mind map-nya memakai bentuk dasar;
+  - pemilik melihat tombol "Perbarui mind map: …" sesuai jenis sesi. Rute `POST /api/recordings/[id]/format` kini
+    juga menerima bagian khusus versi lama, dengan klaim atomik yang sama. Isi bagian khusus (mis. tabel tugas) ikut
+    disusun ulang;
+  - summary versi brain lama tidak punya tombol ini; versi brain yang disusun berikutnya otomatis memakai bentuk baru.
+- **Tes:**
+  - unit: ketiga bentuk mind map, bentuk dasar untuk bagian khusus lama, perapian kolom baru, dan penanda versi;
+  - database: klaim dan simpan bagian khusus (versi lama boleh disusun ulang sekali, versi 2 ditolak).
+- **Diuji di browser:** tombol muncul sesuai jenis sesi pada 4 rekaman (tidak muncul untuk jenis Lainnya) dan mind
+  map lama tetap tampil.
+- **Belum diuji:** penyusunan ulang dengan AI sungguhan, karena memakai jatah AI. Perlu satu kali uji pada rekaman
+  pendek setelah pemilik setuju.
+- **Belum:** potongan 4 (set uji: skor struktur Novak dan uji contoh di instruksi AI).
 
 ## 34. Warna mode gelap yang lebih nyaman
 
