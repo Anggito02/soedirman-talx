@@ -158,7 +158,7 @@ export function ShareDialogProvider({
         // Klik di luar kotak (di latar) menutup modal.
         onClick={(e) => e.target === e.currentTarget && close()}
         className={cn(
-          "m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-border bg-card p-0 text-foreground shadow-xl",
+          "m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-border bg-popover p-0 text-popover-foreground shadow-xl",
           "backdrop:bg-black/50 sm:m-auto sm:max-w-lg sm:rounded-2xl",
         )}
       >

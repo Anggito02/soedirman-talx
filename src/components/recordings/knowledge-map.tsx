@@ -33,8 +33,9 @@ const MAX_ZOOM = 4;
 const CLOUD_NODE_H = NODE_HEIGHT + 8;
 
 /** Warna awan; dipakai tipis sebagai latar dan tegas sebagai garis tepi, jadi terbaca di mode terang dan gelap. */
-const CLOUD_COLORS = ["#4263eb", "#1f8a70", "#c77d00", "#b03a7a", "#2f86c9", "#c2552c", "#6b8a1f", "#7a5bc4"];
-const cloudColor = (index: number) => (index < 0 ? "var(--muted-foreground)" : CLOUD_COLORS[index % CLOUD_COLORS.length]);
+/** Warna awan: token `--peta-1` sampai `--peta-8` di `globals.css`, dengan nilai sendiri di mode gelap (bagian 34). */
+const CLOUD_COLOR_COUNT = 8;
+const cloudColor = (index: number) => (index < 0 ? "var(--muted-foreground)" : `var(--peta-${(index % CLOUD_COLOR_COUNT) + 1})`);
 
 const heightOf = (n: MapNode) => (n.kind === "cloud" ? CLOUD_NODE_H : NODE_HEIGHT);
 

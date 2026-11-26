@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pratinjau palet mode gelap</title>
+<style>
+  /* Halaman pratinjau bagian 34 (docs/PLAN.md). Tidak ikut ke aplikasi. Isi contoh adalah teks buatan. */
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #0b0c0f; color: #e8e8ec; }
+  .pilih { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; background: #0b0c0fee; border-bottom: 1px solid #2a2c33; }
+  .pilih button { font: inherit; font-size: 14px; font-weight: 600; padding: 8px 14px; border-radius: 999px; border: 1px solid #3a3d46; background: #1a1c21; color: #e8e8ec; cursor: pointer; }
+  .pilih button[aria-pressed="true"] { background: #e8e8ec; color: #111; }
+  .pilih .mode { margin-left: auto; }
+  .catatan { padding: 12px 16px 0; font-size: 14px; color: #a9abb4; max-width: 72rem; margin: 0 auto; line-height: 1.5; }
+  .grid { display: grid; gap: 16px; padding: 16px; max-width: 72rem; margin: 0 auto; }
+  .grid.berdampingan { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); max-width: none; }
+
+  .app { background: var(--background); color: var(--foreground); border-radius: 16px; overflow: hidden; border: 1px solid #2a2c33; }
+  .app h3.nama { margin: 0; padding: 10px 16px; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted-foreground); background: var(--background); border-bottom: 1px solid var(--border); }
+  .kepala { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--card); border-bottom: 1px solid var(--border); }
+  .logo { width: 28px; height: 28px; border-radius: 8px; background: var(--nila-latar); display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 13px; }
+  .kepala b { color: var(--nila-pekat); }
+  .nav { margin-left: auto; display: flex; gap: 4px; }
+  .nav span { font-size: 13px; font-weight: 600; color: var(--muted-foreground); padding: 6px 10px; border-radius: 8px; }
+  .nav span.aktif { background: var(--secondary); color: var(--nila-pekat); }
+  .isi { padding: 20px 16px 24px; display: flex; flex-direction: column; gap: 16px; }
+  h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.02em; color: var(--nila-pekat); }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--muted-foreground); }
+  .lencana { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px; }
+  .l-selesai { background: color-mix(in srgb, var(--daun) 15%, transparent); color: var(--daun); }
+  .l-proses { background: var(--accent); color: var(--accent-foreground); }
+  .l-gagal { background: color-mix(in srgb, var(--destructive) 12%, transparent); color: var(--destructive); }
+  .l-brain { background: var(--secondary); color: var(--secondary-foreground); }
+  .inti { background: var(--nila-latar); color: #fff; border-radius: 16px; padding: 18px 20px; }
+  .inti small { display: block; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .75; margin-bottom: 6px; }
+  .inti p { margin: 0; line-height: 1.55; }
+  .kartu { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+  .kartu h2 { margin: 0 0 10px; font-size: 17px; color: var(--nila-pekat); }
+  .kartu ul { margin: 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .kartu li { display: flex; gap: 8px; line-height: 1.5; font-size: 15px; }
+  .waktu { flex-shrink: 0; height: fit-content; font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: var(--kunyit); color: var(--kunyit-foreground); }
+  .ket { font-size: 13px; color: var(--muted-foreground); margin: 10px 0 0; }
+  .tombol { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tombol button { font: inherit; font-size: 14px; font-weight: 600; height: 38px; padding: 0 14px; border-radius: 9px; border: 1px solid transparent; cursor: pointer; }
+  .t-utama { background: var(--primary); color: var(--primary-foreground); }
+  .t-merek { background: var(--nila-latar); color: #fff; }
+  .t-merek:hover { background: var(--nila-latar-hover); }
+  .t-garis { background: transparent; color: var(--foreground); border-color: var(--border) !important; }
+  .t-garis:hover, .t-hantu:hover { background: var(--secondary); }
+  .t-hantu { background: transparent; color: var(--nila); }
+  .t-bahaya { background: var(--destructive-latar); color: #fff; }
+  .isian label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; max-width: 360px; }
+  .isian input { font: inherit; font-weight: 400; height: 40px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--input); background: transparent; color: var(--foreground); }
+  .isian input::placeholder { color: var(--muted-foreground); }
+  .isian input:focus { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .pembicara { display: grid; gap: 8px; }
+  .pembicara div { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--background); border-left: 4px solid var(--c); font-size: 14px; }
+  .pembicara i { width: 10px; height: 10px; border-radius: 99px; background: var(--c); }
+  .pembicara b { color: var(--c); }
+  .modal { background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--border); border-radius: 16px; padding: 16px; box-shadow: 0 18px 40px -12px #000a; }
+  .modal h2 { margin: 0 0 6px; font-size: 17px; color: var(--nila-pekat); }
+  .menu { margin-top: 12px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .menu div { padding: 9px 12px; font-size: 14px; }
+  .menu div + div { border-top: 1px solid var(--border); }
+  .menu .sorot { background: var(--secondary); }
+  .peta { width: 100%; height: auto; display: block; background: var(--background); border-radius: 10px; border: 1px solid var(--border); }
+  .mind { list-style: none; margin: 0; padding: 0; }
+  .mind > li > p { margin: 0 0 6px; font-weight: 700; color: var(--nila-pekat); }
+  .mind ul { list-style: none; margin: 0 0 10px 6px; padding-left: 14px; border-left: 1px solid var(--border); }
+  .mind ul li { display: flex; gap: 6px; padding: 4px 0; font-size: 14px; line-height: 1.45; color: color-mix(in srgb, var(--foreground) 85%, transparent); }
+  .b-usulan { background: var(--secondary); color: var(--secondary-foreground); }
+  .b-pro { background: color-mix(in srgb, var(--daun) 15%, transparent); color: var(--daun); }
+  .b-kontra { background: color-mix(in srgb, var(--destructive) 10%, transparent); color: var(--destructive); }
+  .b-keputusan { background: var(--nila-latar); color: #fff; }
+  .kontras { font-size: 12px; color: var(--muted-foreground); display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; }
+  .kontras .kurang { color: var(--destructive); font-weight: 700; }
+  .dua { display: grid; gap: 16px; }
+  @media (min-width: 760px) { .grid:not(.berdampingan) .dua { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<div class="pilih" role="toolbar" aria-label="Pilih palet">
+  <button data-p="sekarang">Sekarang</button>
+  <button data-p="A_batu">A. Batu nila</button>
+  <button data-p="B_lembut">B. Malam lembut</button>
+  <button data-p="C_redup">C. Nila redup</button>
+  <button class="mode" id="mode">Bandingkan berdampingan</button>
+</div>
+<p class="catatan">
+  Pratinjau warna mode gelap (PLAN bagian 34). "Sekarang" adalah warna yang dipakai aplikasi saat ini, sebagai pembanding.
+  A paling netral (abu batu, sedikit biru). B paling hangat dan paling sedikit birunya. C masih terasa biru, tetapi lebih redup
+  dan lapisannya lebih jelas daripada sekarang. Arahkan kursor ke tombol "Simpan ke brain" untuk melihat warna saat disentuh.
+  Isi halaman ini contoh buatan.
+</p>
+<div class="grid" id="grid"></div>
+
+<template id="contoh">
+  <section class="app">
+    <h3 class="nama"></h3>
+    <div class="kepala"><span class="logo">ST</span><b>Soedirman-Talx</b>
+      <nav class="nav"><span class="aktif">Beranda</span><span>Rekam</span><span>Pengaturan</span></nav></div>
+    <div class="isi">
+      <div>
+        <h1>Rapat koordinasi program desa</h1>
+        <div class="meta"><span class="lencana l-selesai">Selesai</span><span class="lencana l-proses">Menyusun summary</span><span class="lencana l-gagal">Gagal</span><span class="lencana l-brain">Main Brain</span><span>42 menit · 3 pembicara</span></div>
+      </div>
+      <div class="inti"><small>Inti</small><p>Tim sepakat memulai pendataan ulang penerima bantuan bulan depan, dengan pelatihan kader lebih dulu agar data seragam.</p></div>
+      <div class="dua">
+        <div class="kartu">
+          <h2>Poin utama</h2>
+          <ul>
+            <li><span class="waktu">03:12</span><span>Pendataan ulang dimulai minggu kedua bulan depan.</span></li>
+            <li><span class="waktu">11:40</span><span>Kader dilatih dua hari sebelum turun ke lapangan.</span></li>
+            <li><span class="waktu">27:05</span><span>Formulir digital dicoba di dua dusun lebih dulu.</span></li>
+          </ul>
+          <p class="ket">Klik waktu untuk memutar audio dari titik itu.</p>
+        </div>
+        <div class="kartu">
+          <h2>Pembicara</h2>
+          <div class="pembicara">
+            <div style="--c: var(--pembicara-1)"><i></i><b>Pembicara 1</b> 18 menit</div>
+            <div style="--c: var(--pembicara-2)"><i></i><b>Pembicara 2</b> 14 menit</div>
+            <div style="--c: var(--pembicara-3)"><i></i><b>Pembicara 3</b> 10 menit</div>
+            <div style="--c: var(--pembicara-4)"><i></i><b>Pembicara 4</b> 2 menit</div>
+          </div>
+        </div>
+      </div>
+      <div class="kartu">
+        <h2>Peta konsep</h2>
+        <svg class="peta" viewBox="0 0 520 230" role="img" aria-label="Contoh peta konsep">
+          <rect x="10" y="12" width="230" height="200" rx="22" fill="var(--peta-1)" fill-opacity=".07" stroke="var(--peta-1)" stroke-opacity=".55" stroke-width="1.5"/>
+          <rect x="280" y="12" width="230" height="95" rx="22" fill="var(--peta-2)" fill-opacity=".07" stroke="var(--peta-2)" stroke-opacity=".55" stroke-width="1.5"/>
+          <rect x="280" y="117" width="230" height="95" rx="22" fill="var(--peta-3)" fill-opacity=".07" stroke="var(--peta-3)" stroke-opacity=".55" stroke-width="1.5"/>
+          <text x="26" y="34" font-size="12" font-weight="700" fill="var(--peta-1)">Pendataan</text>
+          <text x="296" y="34" font-size="12" font-weight="700" fill="var(--peta-2)">Pelatihan kader</text>
+          <text x="296" y="139" font-size="12" font-weight="700" fill="var(--peta-3)">Formulir digital</text>
+          <g stroke="var(--muted-foreground)" stroke-width="1.4" fill="none">
+            <path d="M125 80 L125 150"/><path d="M190 80 L340 65"/><path d="M190 165 L340 170" stroke-dasharray="5 4"/>
+          </g>
+          <text x="232" y="62" font-size="11" fill="var(--muted-foreground)">butuh</text>
+          <text x="228" y="182" font-size="11" fill="var(--muted-foreground)">dicoba lewat</text>
+          <rect x="55" y="58" width="140" height="34" rx="17" fill="var(--nila-latar)" stroke="var(--nila)" stroke-width="1.5"/>
+          <text x="125" y="80" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">Pendataan ulang</text>
+          <rect x="55" y="150" width="140" height="32" rx="16" fill="var(--card)" stroke="var(--peta-1)" stroke-width="1.5"/>
+          <text x="125" y="171" font-size="13" fill="var(--nila)" text-anchor="middle">Penerima bantuan</text>
+          <rect x="330" y="50" width="150" height="32" rx="16" fill="var(--card)" stroke="var(--peta-2)" stroke-width="1.5"/>
+          <text x="405" y="71" font-size="13" fill="var(--nila)" text-anchor="middle">Pelatihan dua hari</text>
+          <rect x="330" y="155" width="150" height="32" rx="16" fill="var(--kunyit)" stroke="var(--kunyit-foreground)" stroke-width="1.5"/>
+          <text x="405" y="176" font-size="13" font-weight="700" fill="var(--kunyit-foreground)" text-anchor="middle">Uji dua dusun</text>
+        </svg>
+        <p class="ket">Garis putus-putus: hubungan yang lemah di transkrip. Simpul kuning: konsep yang sedang dipilih.</p>
+      </div>
+      <div class="dua">
+        <div class="kartu">
+          <h2>Mind map</h2>
+          <ul class="mind"><li><p>Kapan pendataan dimulai?</p>
+            <ul>
+              <li><span class="lencana b-usulan">Usulan</span>Mulai bulan depan setelah pelatihan.</li>
+              <li><span class="lencana b-pro">Pro</span>Kader sudah siap dengan formulir yang sama.</li>
+              <li><span class="lencana b-kontra">Kontra</span>Jadwal bentrok dengan musim panen.</li>
+              <li><span class="lencana b-keputusan">Keputusan</span>Mulai minggu kedua bulan depan.</li>
+            </ul></li></ul>
+        </div>
+        <div class="modal">
+          <h2>Bagikan summary</h2>
+          <p class="ket" style="margin-top:0">Modal dan menu memakai permukaan terangkat, lebih terang dari kartu.</p>
+          <div class="menu"><div>Berlaku 1 hari</div><div class="sorot">Berlaku 7 hari</div><div>Berlaku 30 hari</div></div>
+        </div>
+      </div>
+      <div class="kartu">
+        <h2>Tombol dan isian</h2>
+        <div class="tombol">
+          <button class="t-utama">Buat summary</button><button class="t-merek">Simpan ke brain</button>
+          <button class="t-garis">Batal</button><button class="t-hantu">Lihat transkrip</button><button class="t-bahaya">Hapus rekaman</button>
+        </div>
+        <div class="isian" style="margin-top:14px"><label>Judul rekaman<input placeholder="Mis. Rapat koordinasi"></label></div>
+      </div>
+      <div class="kartu"><h2>Rasio kontras</h2><div class="kontras"></div>
+        <p class="ket">Teks minimal 4,5 : 1 (WCAG AA); tepi kolom isian minimal 3 : 1. Merah berarti di bawah batas.</p></div>
+    </div>
+  </section>
+</template>
+
+<script>
+const PALETTES = {"sekarang":{"background":"#0d1222","card":"#161c33","popover":"#161c33","secondary":"#222a4a","muted":"#1d2440","foreground":"#e3e7f6","muted-foreground":"#9aa3c7","nila":"#aab7ff","primary":"#aab7ff","primary-foreground":"#0d1222","nila-latar":"#2b3884","nila-latar-hover":"#2b3884","nila-pekat":"#e8ebfa","kunyit":"#f0b429","kunyit-foreground":"#141b3d","daun":"#4cc9a4","accent":"#3a2f0b","accent-foreground":"#f5d77a","destructive":"#ff8a80","destructive-latar":"#ff8a80","border":"#2a3256","input":"#6b76a0","peta-1":"#4263eb","peta-2":"#1f8a70","peta-3":"#c77d00","peta-4":"#b03a7a","peta-5":"#2f86c9","peta-6":"#c2552c","peta-7":"#6b8a1f","peta-8":"#7a5bc4","pembicara-1":"#1e2a5e","pembicara-2":"#1f8a70","pembicara-3":"#a86b00","pembicara-4":"#8a3b6e","pembicara-5":"#2f6fb0","pembicara-6":"#a4492b","pembicara-7":"#4d5b2a","pembicara-8":"#5e4a9c","card-foreground":"#e3e7f6","popover-foreground":"#e3e7f6","secondary-foreground":"#c9d1ff","ring":"#aab7ff"},"A_batu":{"background":"#111318","card":"#1e2129","popover":"#282c36","secondary":"#2c313c","muted":"#242831","foreground":"#e7e9ee","muted-foreground":"#a4aab8","nila":"#a9b6f2","primary":"#a9b6f2","primary-foreground":"#121419","nila-latar":"#343f7a","nila-latar-hover":"#3f4b8c","nila-pekat":"#eef0f6","kunyit":"#e9b03a","kunyit-foreground":"#1b1e25","daun":"#5cc3a2","accent":"#352d17","accent-foreground":"#efd590","destructive":"#f19b92","destructive-latar":"#b23a32","border":"#3b4150","input":"#7c8396","peta-1":"#8ea2f0","peta-2":"#5cc3a2","peta-3":"#e3ad4f","peta-4":"#e08bb8","peta-5":"#6fb4e6","peta-6":"#e59576","peta-7":"#a9c46a","peta-8":"#b49ce8","pembicara-1":"#a9b6f2","pembicara-2":"#5cc3a2","pembicara-3":"#e3ad4f","pembicara-4":"#e08bb8","pembicara-5":"#6fb4e6","pembicara-6":"#e59576","pembicara-7":"#a9c46a","pembicara-8":"#b49ce8","card-foreground":"#e7e9ee","popover-foreground":"#e7e9ee","secondary-foreground":"#cdd4f2","ring":"#a9b6f2"},"B_lembut":{"background":"#151619","card":"#212328","popover":"#2c2e35","secondary":"#30333b","muted":"#27292f","foreground":"#e9e9ec","muted-foreground":"#a9abb4","nila":"#aeb8ee","primary":"#aeb8ee","primary-foreground":"#16171b","nila-latar":"#3b4482","nila-latar-hover":"#465093","nila-pekat":"#f0f0f4","kunyit":"#e6b24a","kunyit-foreground":"#1f2126","daun":"#66c2a5","accent":"#382f1c","accent-foreground":"#ecd59c","destructive":"#ef9f97","destructive-latar":"#ad3d35","border":"#3f424c","input":"#80838e","peta-1":"#97a6ea","peta-2":"#66c2a5","peta-3":"#e2b15e","peta-4":"#dd93bb","peta-5":"#7bb7e2","peta-6":"#e29c80","peta-7":"#adc479","peta-8":"#b8a3e4","pembicara-1":"#aeb8ee","pembicara-2":"#66c2a5","pembicara-3":"#e2b15e","pembicara-4":"#dd93bb","pembicara-5":"#7bb7e2","pembicara-6":"#e29c80","pembicara-7":"#adc479","pembicara-8":"#b8a3e4","card-foreground":"#e9e9ec","popover-foreground":"#e9e9ec","secondary-foreground":"#d0d5f0","ring":"#aeb8ee"},"C_redup":{"background":"#10131b","card":"#1c2230","popover":"#262d3d","secondary":"#2b3346","muted":"#222839","foreground":"#e5e8f0","muted-foreground":"#a2a9bd","nila":"#a6b4f6","primary":"#a6b4f6","primary-foreground":"#11141d","nila-latar":"#303c82","nila-latar-hover":"#3b4895","nila-pekat":"#edf0f8","kunyit":"#ebb135","kunyit-foreground":"#1a1f2b","daun":"#55c4a1","accent":"#342c14","accent-foreground":"#f0d68c","destructive":"#f39a90","destructive-latar":"#b3372f","border":"#3a4560","input":"#7a849f","peta-1":"#8b9ff2","peta-2":"#55c4a1","peta-3":"#e5ac48","peta-4":"#e288b9","peta-5":"#69b3e8","peta-6":"#e79271","peta-7":"#a6c663","peta-8":"#b199ea","pembicara-1":"#a6b4f6","pembicara-2":"#55c4a1","pembicara-3":"#e5ac48","pembicara-4":"#e288b9","pembicara-5":"#69b3e8","pembicara-6":"#e79271","pembicara-7":"#a6c663","pembicara-8":"#b199ea","card-foreground":"#e5e8f0","popover-foreground":"#e5e8f0","secondary-foreground":"#cbd3f6","ring":"#a6b4f6"}};
+const NAMES = { sekarang: "Sekarang", A_batu: "A. Batu nila", B_lembut: "B. Malam lembut", C_redup: "C. Nila redup" };
+const lum = (hex) => { const h = hex.slice(1); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0); };
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const CHECKS = [
+  ["teks / latar", "foreground", "background", 4.5], ["teks / kartu", "foreground", "card", 4.5], ["teks / modal", "foreground", "popover", 4.5],
+  ["keterangan / latar", "muted-foreground", "background", 4.5], ["keterangan / kartu", "muted-foreground", "card", 4.5], ["keterangan / modal", "muted-foreground", "popover", 4.5],
+  ["nila / kartu", "nila", "card", 4.5], ["putih / blok Inti", "#ffffff", "nila-latar", 4.5], ["putih / tombol hapus", "#ffffff", "destructive-latar", 4.5],
+  ["tepi isian / kartu", "input", "card", 3], ["kartu / latar", "card", "background", 0], ["modal / kartu", "popover", "card", 0],
+];
+const grid = document.getElementById("grid");
+let side = false, current = "A_batu";
+function render() {
+  grid.className = side ? "grid berdampingan" : "grid";
+  grid.replaceChildren();
+  for (const key of side ? Object.keys(PALETTES) : [current]) {
+    const node = document.getElementById("contoh").content.cloneNode(true);
+    const app = node.querySelector(".app");
+    const p = PALETTES[key];
+    for (const [k, v] of Object.entries(p)) app.style.setProperty(`--${k}`, v);
+    node.querySelector(".nama").textContent = NAMES[key];
+    node.querySelector(".kontras").innerHTML = CHECKS.map(([label, a, b, min]) => {
+      const r = ratio(a.startsWith("#") ? a : p[a], p[b]);
+      return `<span class="${r < min ? "kurang" : ""}">${label}: ${r.toFixed(2)}</span>`;
+    }).join("");
+    grid.append(node);
+  }
+  for (const b of document.querySelectorAll("[data-p]")) b.setAttribute("aria-pressed", String(!side && b.dataset.p === current));
+  document.getElementById("mode").setAttribute("aria-pressed", String(side));
+}
+document.querySelector(".pilih").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "mode") side = !side; else { side = false; current = b.dataset.p; }
+  render();
+});
+render();
+</script>
+</body>
+</html>

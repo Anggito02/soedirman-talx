@@ -64,52 +64,36 @@
   --sidebar-accent-foreground: #1e2a5e;
   --sidebar-border: #dde1ee;
   --sidebar-ring: #1e2a5e;
+  /* Latar tombol merek saat disentuh, dan latar tombol hapus bertulisan putih. */
+  --nila-latar-hover: #141b3d;
+  --destructive-latar: #b3261e;
+  /* Warna awan peta konsep (bagian 33) dan warna pembeda pembicara (bagian 19). */
+  --peta-1: #4263eb;
+  --peta-2: #1f8a70;
+  --peta-3: #c77d00;
+  --peta-4: #b03a7a;
+  --peta-5: #2f86c9;
+  --peta-6: #c2552c;
+  --peta-7: #6b8a1f;
+  --peta-8: #7a5bc4;
+  --pembicara-1: #1e2a5e;
+  /* Pembicara 2 dan 3 sedikit lebih gelap dari daun dan kunyit, supaya namanya 4,5:1 di atas kartu putih. */
+  --pembicara-2: #1b7d66;
+  --pembicara-3: #9a6300;
+  --pembicara-4: #8a3b6e;
+  --pembicara-5: #2f6fb0;
+  --pembicara-6: #a4492b;
+  --pembicara-7: #4d5b2a;
+  --pembicara-8: #5e4a9c;
 }
 
-/* Mode gelap: dipilih manual, atau mengikuti perangkat (bawaan). Kedua blok harus sama isinya. */
-:root.dark {
-  color-scheme: dark;
-  --nila: #aab7ff;
-  --nila-latar: #2b3884;
-  --nila-pekat: #e8ebfa;
-  --kunyit: #f0b429;
-  --kunyit-foreground: #141b3d;
-  --daun: #4cc9a4;
-  --background: #0d1222;
-  --foreground: #e3e7f6;
-  --card: #161c33;
-  --card-foreground: #e3e7f6;
-  --popover: #161c33;
-  --popover-foreground: #e3e7f6;
-  --primary: #aab7ff;
-  --primary-foreground: #0d1222;
-  --secondary: #222a4a;
-  --secondary-foreground: #c9d1ff;
-  --muted: #1d2440;
-  --muted-foreground: #9aa3c7;
-  --accent: #3a2f0b;
-  --accent-foreground: #f5d77a;
-  --destructive: #ff8a80;
-  --border: #2a3256;
-  /* Tepi kolom isian minimal 3:1 terhadap latar kartu (WCAG 1.4.11). */
-  --input: #6b76a0;
-  --ring: #aab7ff;
-  --chart-1: #aab7ff;
-  --chart-2: #f0b429;
-  --chart-3: #4cc9a4;
-  --chart-4: #9aa3c7;
-  --chart-5: #3a4470;
-  --sidebar: #161c33;
-  --sidebar-foreground: #e3e7f6;
-  --sidebar-primary: #aab7ff;
-  --sidebar-primary-foreground: #0d1222;
-  --sidebar-accent: #222a4a;
-  --sidebar-accent-foreground: #c9d1ff;
-  --sidebar-border: #2a3256;
-  --sidebar-ring: #aab7ff;
-}
-@media (prefers-color-scheme: dark) {
-  :root.tema-perangkat {
+/*
+ * Mode gelap (docs/PLAN.md bagian 34): satu blok untuk kedua jalur. `@variant dark` memakai varian di atas, jadi nilai
+ * yang sama berlaku untuk kelas `dark` (dipilih manual) dan `tema-perangkat` saat perangkat memakai mode gelap.
+ * Kontras pasangan token diperiksa `src/lib/theme/contrast.test.ts`.
+ */
+:root {
+  @variant dark {
     color-scheme: dark;
     --nila: #aab7ff;
     --nila-latar: #2b3884;
@@ -149,12 +133,33 @@
     --sidebar-accent-foreground: #c9d1ff;
     --sidebar-border: #2a3256;
     --sidebar-ring: #aab7ff;
+    --nila-latar-hover: #36439a;
+    --destructive-latar: #b23a32;
+    /* Warna awan peta konsep dan pembicara: versi terang supaya terbaca di atas kartu gelap. */
+    --peta-1: #8ea2f0;
+    --peta-2: #5cc3a2;
+    --peta-3: #e3ad4f;
+    --peta-4: #e08bb8;
+    --peta-5: #6fb4e6;
+    --peta-6: #e59576;
+    --peta-7: #a9c46a;
+    --peta-8: #b49ce8;
+    --pembicara-1: #a9b6f2;
+    --pembicara-2: #5cc3a2;
+    --pembicara-3: #e3ad4f;
+    --pembicara-4: #e08bb8;
+    --pembicara-5: #6fb4e6;
+    --pembicara-6: #e59576;
+    --pembicara-7: #a9c46a;
+    --pembicara-8: #b49ce8;
   }
 }
 
 @theme inline {
   --color-nila: var(--nila);
   --color-nila-latar: var(--nila-latar);
+  --color-nila-latar-hover: var(--nila-latar-hover);
+  --color-destructive-latar: var(--destructive-latar);
   --color-kunyit-foreground: var(--kunyit-foreground);
   --color-nila-pekat: var(--nila-pekat);
   --color-kunyit: var(--kunyit);

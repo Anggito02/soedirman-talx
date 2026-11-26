@@ -3,10 +3,13 @@ import type { Khusus, SummaryLayers } from "@/lib/pipeline/schemas";
 
 /** Tampilan pembicara (docs/PLAN.md bagian 19). Fungsi murni, dipakai di server dan browser. */
 
-/** Warna pembeda pembicara; semuanya cukup kontras di atas latar terang. */
-export const SPEAKER_COLORS = ["#1e2a5e", "#1f8a70", "#a86b00", "#8a3b6e", "#2f6fb0", "#a4492b", "#4d5b2a", "#5e4a9c"];
+/**
+ * Warna pembeda pembicara: token `--pembicara-1` sampai `--pembicara-8` di `globals.css`, yang punya nilai sendiri di
+ * mode terang dan gelap (docs/PLAN.md bagian 34), jadi tetap kontras di atas kartu pada kedua mode.
+ */
+export const SPEAKER_COLOR_COUNT = 8;
 
-export const speakerColor = (speaker: number) => SPEAKER_COLORS[speaker % SPEAKER_COLORS.length];
+export const speakerColor = (speaker: number) => `var(--pembicara-${(speaker % SPEAKER_COLOR_COUNT) + 1})`;
 
 export type SpeakerNames = ReadonlyMap<number, string>;
 

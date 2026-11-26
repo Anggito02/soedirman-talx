@@ -602,7 +602,7 @@ export function Recorder({ brains = [] }: { brains?: BrainChoice[] }) {
               {paused ? <Play aria-hidden="true" className="size-4" /> : <Pause aria-hidden="true" className="size-4" />}
               {paused ? t("Lanjutkan") : t("Jeda")}
             </Button>
-            <Button className="h-12 gap-2 bg-destructive px-8 text-base text-white hover:bg-destructive/90" onClick={stop}>
+            <Button className="h-12 gap-2 bg-destructive-latar px-8 text-base text-white hover:bg-destructive-latar/90" onClick={stop}>
               <span aria-hidden="true" className="size-3 rounded-sm bg-white" />
               {t("Selesai merekam")}</Button>
           </div>

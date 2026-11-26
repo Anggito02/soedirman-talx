@@ -166,7 +166,7 @@ export function PlayerProvider({
               type="button"
               onClick={toggle}
               aria-label={playing ? t("Jeda") : t("Putar rekaman")}
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-nila-latar text-white hover:bg-nila-pekat"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-nila-latar text-white hover:bg-nila-latar-hover"
             >
               {playing ? <Pause className="size-5" aria-hidden="true" /> : <Play className="size-5 translate-x-px" aria-hidden="true" />}
             </button>

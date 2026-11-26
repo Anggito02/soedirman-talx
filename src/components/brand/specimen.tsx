@@ -68,15 +68,15 @@ function ConceptMap() {
         </text>
       </g>
       <g fontSize="12" fontWeight="700">
-        <rect x="4" y="28" width="90" height="34" rx="17" fill="var(--nila)" />
+        <rect x="4" y="28" width="90" height="34" rx="17" fill="var(--nila-latar)" />
         <text x="49" y="49" textAnchor="middle" fill="#fff">
           Jalan dusun
         </text>
-        <rect x="214" y="10" width="84" height="32" rx="16" fill="#fff" stroke="var(--nila)" strokeWidth="1.5" />
+        <rect x="214" y="10" width="84" height="32" rx="16" fill="var(--card)" stroke="var(--nila)" strokeWidth="1.5" />
         <text x="256" y="30" textAnchor="middle" fill="var(--nila)">
           Dana desa
         </text>
-        <rect x="196" y="104" width="116" height="32" rx="16" fill="#fff" stroke="var(--nila)" strokeWidth="1.5" />
+        <rect x="196" y="104" width="116" height="32" rx="16" fill="var(--card)" stroke="var(--nila)" strokeWidth="1.5" />
         <text x="254" y="124" textAnchor="middle" fill="var(--nila)">
           Gotong royong
         </text>
