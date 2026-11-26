@@ -1,118 +1,138 @@
 # Release Report — Soedirman-Talx
 
 - **Tanggal:** 26 November 2026
-- **Commit yang direview:** `5d9a6ce` (branch `fase-1`)
-- **Cakupan:** semua perubahan sejak `main` (`84fa838..5d9a6ce`):
-  - bagian 28 dan 31: modal Bagikan, halaman Kelola Link, token link berbagi terenkripsi (migrasi `0026`);
-  - perbaikan rekaman lama di rencana bagian 29;
-  - bagian 32: tombol kembali, susunan tombol halaman rekaman, Zona berbahaya, cari judul (migrasi `0027`), nomor
-    halaman, lazy-load, dan loading saat ganti bahasa.
+- **Commit yang direview:** `9efa46e` (branch `fase-1`)
+- **Cakupan:** semua perubahan sejak `main` (`3b261e4..9efa46e`):
+  - PLAN bagian 33: peta konsep berawan (rekaman dan brain), PageRank/Louvain/betweenness, sinyal tetangga di
+    penyatuan konsep, mind map per jenis sesi (bagian khusus versi 2, rute penyusunan ulang), dan skor Novak di set uji;
+  - migrasi `0028` (pencabutan link berbagi lama) dan dokumen.
 
-## Vonis: GO dengan catatan
+## Vonis: NO-GO
 
 - Tahap 1 lulus.
-- Tidak ada temuan CRITICAL atau HIGH.
-- Ada 2 temuan MEDIUM. Atas izin pemilik, keduanya langsung diperbaiki di commit berikutnya dan tesnya lulus (lihat
-  "Perbaikan").
-- Ada 7 temuan LOW. Tidak ada yang menghalangi rilis.
+- Ada **2 temuan HIGH**, keduanya soal performa di paket gratis Cloudflare, dan sudah diverifikasi ke kode dan
+  pengukuran.
+- Ada 4 temuan MEDIUM dan 9 temuan LOW.
+- Keamanan dan database: tidak ada temuan di atas LOW.
+- Belum ada yang diperbaiki. Perbaikan menunggu persetujuan pemilik.
 
 ## Tahap 1 — Kesehatan build
 
 | Pemeriksaan | Hasil |
 |---|---|
-| `npm run check` (tipe, lint, unit) | Lulus: 154 tes, 108 dilewati (tes DB) |
+| `npm run check` (tipe, lint, unit) | Lulus: 187 tes, 113 dilewati (tes DB) |
 | `npm run build` | Lulus |
-| `npm run test:db` (Neon) | Lulus: 13 berkas, 108 tes |
+| `npm run test:db` (Neon) | Lulus: 13 berkas, 113 tes |
 | `npx playwright test` | Lulus: 13 tes |
 | `npm audit --omit=dev` | 13 moderate, tidak ada high/critical (sama dengan sebelumnya) |
 | File rahasia ter-track git | Tidak ada; yang ter-track hanya `.env.example` |
 
 ## Tahap 2 — Temuan
 
-### CRITICAL / HIGH
+### HIGH
 
-Tidak ada.
+1. **Penyatuan konsep brain bisa melampaui batas 50 permintaan keluar per Worker** (performance-optimizer)
+   - Lokasi: `src/lib/pipeline/brain.ts:48-62`, `src/lib/concepts/store.ts` (embedding, `best`, konfirmasi).
+   - Penyebab: bahan penyatuan kini ditambah konsep dari ekstraksi (potongan 2). Rekaman 3 jam bisa memberi sekitar
+     430 konsep (36 bagian × 12), dibanding sekitar 10 dari peta ringkas.
+   - Dampak:
+     - satu batch embedding berisi 50 konsep, jadi brain dengan beberapa rekaman panjang butuh puluhan panggilan
+       embedding, ditambah grup konfirmasi AI dan kueri Neon, dalam satu langkah Workflow;
+     - perbandingan kosinus di JavaScript tumbuh kuadratik;
+     - bila langkah ini gagal, summary brain tetap jadi, tetapi peta brain tidak diperbarui.
+   - Saran:
+     - kembali ke bahan peta ringkas saja, atau batasi konsep ekstraksi per rekaman (mis. 10 teratas menurut jumlah
+       sumber);
+     - atau pecah penyatuan menjadi beberapa langkah kecil seperti pemrosesan rekaman (PLAN bagian 26).
+2. **Biaya CPU penyusunan peta berawan di setiap render halaman rekaman** (performance-optimizer)
+   - Lokasi: `src/lib/recordings/recording-map.ts:71-82, 124-157`; dipanggil di `rekaman/[id]/page.tsx` dan
+     `share/store.ts`.
+   - Penyebab:
+     - sumber konsep dan hubungan peta ringkas dicari di semua segmen transkrip;
+     - nama konsep dinormalkan ulang di setiap perbandingan.
+   - Dampak:
+     - uji pada data nyata mengukur 37 ms untuk rekaman 53 menit, padahal batas CPU paket gratis 10 ms per
+       permintaan;
+     - rekaman 3 jam (1.000+ segmen) akan jauh lebih berat, dan permintaan bisa dihentikan Cloudflare.
+   - Saran:
+     - normalkan nama konsep sekali;
+     - hitung daftar segmen per konsep sekali, lalu irisan untuk hubungan;
+     - simpan hasil peta per versi summary supaya tidak dihitung tiap render.
 
-### MEDIUM (sudah diperbaiki)
+### MEDIUM
 
-1. **Urutan daftar berhalaman tanpa tie-breaker** (database-reviewer)
-   - Lokasi: `src/lib/recordings/queries.ts:57`, `src/lib/brains/queries.ts:68`, `:84`, `:241`.
-   - Dampak: rekaman yang dibuat pada waktu yang sama, misalnya hasil impor massal, bisa muncul dua kali atau terlewat di
-     batas halaman 1 dan 2.
-   - Perbaikan:
-     - ditambahkan `id desc` sebagai urutan kedua di keempat kueri;
-     - tes baru memeriksa bahwa 26 rekaman yang dibuat dalam satu transaksi terbagi ke halaman 1 dan 2 tanpa
-       tumpang tindih, dan urutannya sama di setiap pemanggilan.
-2. **`getBrain` masih memuat semua rekaman brain** (performance-optimizer)
-   - Lokasi: `src/lib/brains/queries.ts:146`, dipakai `src/app/(app)/brain/[id]/page.tsx`.
-   - Dampak: daftar rekaman brain sudah berhalaman, tetapi setiap kali halaman brain dibuka, semua rekaman brain tetap
-     dibaca. Brain bersama dengan ratusan rekaman jadi lambat.
-   - Perbaikan:
-     - `getBrain` tidak lagi memuat rekaman;
-     - fungsi baru `getBrainSummarySources` mengambil jumlah rekaman yang selesai dan judul rekaman yang dirujuk
-       summary brain dalam satu kueri;
-     - tes database baru mencakup pemilik dan orang luar;
-     - hasilnya dibandingkan dengan cara lama pada data nyata: cocok untuk satu-satunya brain yang sudah punya
-       summary (hanya jumlah yang dicetak).
+1. **Penyusunan ulang bagian khusus bisa menimpa isi lama dengan hasil kosong** (code-reviewer)
+   - Lokasi: `src/app/api/recordings/[id]/format/route.ts:60-69`, `src/lib/pipeline/format.ts`.
+   - Dampak:
+     - bila keluaran AI kosong setelah dirapikan, `tugas`, `ujiDiri`, atau `tema` lama hilang;
+     - hasil kosong ditandai versi 2, jadi tombol "Perbarui mind map" juga hilang.
+   - Saran: bila bagian khusus lama ada dan hasil baru kosong (`isEmptyKhusus`), lepas klaim dan jangan simpan.
+2. **"Lompat ke konsep" di kartu tidak menggulir ke awan yang tertutup** (react-reviewer)
+   - Lokasi: `src/components/recordings/knowledge-map.tsx:406-414`.
+   - Dampak: awan dibuka, tetapi gulir dan fokus terjadi sebelum kartu tampil. Pengguna papan ketik dan pembaca layar
+     tidak merasakan perubahan.
+   - Saran: jalankan gulir dan fokus setelah awan terbuka (effect atau `flushSync`).
+3. **Geser dan cubit me-render ulang seluruh peta dan daftar kartu setiap frame** (performance-optimizer)
+   - Lokasi: `src/components/recordings/knowledge-map.tsx`.
+   - Dampak: untuk peta brain besar (400 konsep, 1.500 hubungan), gerakan di HP terasa tersendat.
+   - Saran: pindahkan state geser/zoom ke kanvas, dan memo daftar kartu serta pengelompokan hubungan.
+4. **Tata letak `relax` tanpa batas ukuran awan** (performance-optimizer)
+   - Lokasi: `src/lib/recordings/concept-layout.ts:185-325`, `src/lib/recordings/cloud-layout.ts`.
+   - Dampak:
+     - awan sangat besar (ratusan konsep) bisa butuh beberapa detik di HP;
+     - "Buka semua awan" menghitung ulang semua awan.
+   - Saran: simpan hasil tata letak per awan, dan kurangi iterasi untuk awan besar.
 
-### LOW (belum diperbaiki, menunggu keputusan pemilik)
+### LOW
 
-1. **Kotak cari tidak ikut berubah saat alamat berubah dari luar**
-   - Ditemukan oleh typescript-reviewer dan react-reviewer.
-   - Lokasi: `src/components/nav/search-box.tsx:25-29`.
-   - Dampak: setelah tombol Kembali di browser, daftar sudah memakai kata baru, tetapi kotak masih menampilkan kata
-     lama.
-2. **Halaman di luar jangkauan tanpa tombol halaman** (code-reviewer)
-   - Lokasi: `src/app/(app)/beranda/page.tsx` dan halaman brain.
-   - Dampak: `?halaman=999` menampilkan "Halaman ini kosong" tanpa tautan kembali ke halaman terakhir.
-3. **`aria-current="page"` pada teks "Halaman n dari N"** (react-reviewer)
-   - Lokasi: `src/components/nav/pager.tsx:44`.
-   - Dampak: pembaca layar menyebut teks itu sebagai halaman aktif, padahal bukan tautan.
-4. **Modal Bagikan bisa tertutup saat teks diseret keluar kotak** (react-reviewer)
-   - Lokasi: `src/components/recordings/share-dialog.tsx:~153`.
-   - Dampak: link yang baru dibuat hilang dari layar, meski masih bisa disalin dari Kelola Link.
-5. **Cast `as ShareDuration` pada nilai pilihan masa berlaku** (typescript-reviewer)
-   - Lokasi: `src/components/recordings/share-dialog.tsx:204`.
-   - Dampak: hanya terjadi bila daftar pilihan salah ketik; API lalu menolak dengan galat 400.
-6. **Cari dengan 1–2 huruf tidak memakai indeks trigram** (performance-optimizer)
-   - Dampak: kueri memindai semua rekaman milik pengguna. Masih ringan untuk jumlah data per pengguna saat ini.
-7. **`listBrains` tanpa batas di halaman rekaman dan Kelola Link** (performance-optimizer)
-   - Ini kode lama, bukan regresi.
-   - Dampak: baru terasa bila satu pengguna punya sangat banyak brain.
-
-Satu catatan dari database-reviewer tidak dihitung sebagai temuan: `listBrainRecordings` belum punya indeks
-pendukung untuk urutan `recorded_at`. Indeks baru perlu bila satu brain berisi ribuan rekaman.
+1. **Jalur anggota Collective Brain untuk `listExtractions` belum dites** (database-reviewer;
+   `tests/db/paging.test.ts`).
+2. **Bacaan relasi tersimpan di `mergeBrainConcepts` tanpa batas** (database-reviewer;
+   `src/lib/concepts/store.ts`). Belum terasa pada skala sekarang.
+3. **Bagian khusus kosong versi 2 tidak bisa dicoba ulang** (code-reviewer; `src/lib/pipeline/format.ts`). Satu
+   perbaikan dengan MEDIUM 1.
+4. **State peta tidak disetel ulang saat prop `map` berganti** (react-reviewer; `knowledge-map.tsx`). Contoh: setelah
+   "Perbarui mind map" atau ganti versi brain.
+5. **Judul awan "Lain-lain" ditulis literal di salinan link** (typescript-reviewer; `src/lib/share/store.ts:78`).
+   Tidak diterjemahkan untuk penonton berbahasa Inggris.
+6. **Pencarian kunci konsep tidak konsisten di tata letak awan** (typescript-reviewer;
+   `src/lib/recordings/cloud-layout.ts:112,123`). Simpul bisa ganda atau hilang bila dua nama menjadi kunci sama.
+7. **Rujukan nomor dari AI memakai `z.coerce.number()`** (typescript-reviewer; `src/lib/pipeline/schemas.ts`). Satu
+   rujukan rusak (`null` → 0) menggagalkan seluruh keluaran.
+8. **Peta brain disusun ulang di setiap render halaman brain** (performance-optimizer;
+   `src/lib/concepts/brain-map.ts`). Hubungan juga tidak disaring ke 400 konsep terpilih di SQL.
+9. **Satu kueri Neon tambahan per render halaman rekaman** (performance-optimizer; `listExtractions`). Tidak
+   berarti bila hanya satu kueri, dan teratasi bila hasil peta disimpan.
 
 ### Diverifikasi aman
 
 - **Keamanan:** tidak ada temuan.
-  - Token hanya bisa diambil oleh yang boleh membagikan rekaman: lewat RLS `share_links_read`, dan hanya untuk link
-    yang aktif.
-  - Enkripsi memakai AES-GCM dengan IV acak, dan id link sebagai additionalData.
-  - Kunci hanya ada di server. Respons token memakai `no-store`, dan token maupun kunci tidak tercetak di log.
-  - Hapus rekaman dan brain tetap diperiksa di server lewat RLS.
-  - Pola pencarian di-escape dan dikirim sebagai parameter.
+  - Salinan link berbagi menyamarkan semua teks peta, dan kunci konsep netral (`k0, k1, …`).
+  - `listExtractions`, `loadExtractionsOf`, dan `getBrainGraph` berjalan lewat RLS.
+  - Rute penyusunan ulang hanya untuk pemilik, dengan klaim atomik. Setelah berhasil, panggilan berikutnya mendapat
+    409 tanpa memanggil AI.
+  - Instruksi AI tetap memperlakukan transkrip sebagai data.
+  - Migrasi `0028` hanya mencabut akses dan idempoten.
 - **Database:**
-  - migrasi `0026` dan `0027` hanya menambah;
-  - `schema.ts` dan snapshot cocok;
-  - semua kueri baru lewat `readAsUser` atau `withUser`;
-  - tes orang luar mencakup daftar, brain, header, chunk, token, dan konteks.
+  - tidak ada tabel baru;
+  - klaim dan simpan bagian khusus atomik;
+  - indeks yang ada mencakup kueri baru;
+  - tes orang luar ada.
+- **Kode:**
+  - Louvain, PageRank, dan betweenness konvergen dan aman untuk graf kosong atau terputus;
+  - rujukan nomor di luar jangkauan disaring;
+  - keluaran AI divalidasi Zod;
+  - tidak ada panggilan SDK penyedia di luar `src/lib/ai/`.
+- **TypeScript:** tidak ada `any` atau cast tak aman; link lama tetap terbaca.
 - **React:**
-  - token dan kunci tidak terkirim ke klien;
-  - `<dialog>` modal bisa ditutup dengan Escape dan mengembalikan fokus;
-  - timer debounce dibersihkan;
-  - tombol Hapus di Zona berbahaya juga dijaga di submit.
-- **Performa:**
-  - jumlah kueri Neon per halaman antara sekitar 5 dan 11, jauh di bawah batas 50;
-  - debounce 350 ms;
-  - tidak ada pustaka berat baru.
-- **Tidak berubah di rentang ini:** perekam, `src/lib/pipeline/`, `src/lib/audio/`, dan `src/components/graph/`.
+  - tidak ada hydration mismatch;
+  - listener dibersihkan;
+  - `<dialog>` layar penuh benar;
+  - aksesibilitas tombol SVG lengkap.
+- **Tidak berubah:** perekam, `src/lib/audio/`, dan `src/components/graph/`.
 
 ## Langkah berikutnya
 
-1. Pemilik mengisi rahasia `SHARE_TOKEN_KEY` di Cloudflare dengan nilai yang sama dengan `.env.local`. Tanpa rahasia
-   ini, membuat link baru di produksi gagal dengan galat 503.
-2. Merge `fase-1` ke `main` dengan fast-forward, hanya setelah pemilik mengizinkan.
-3. Setelah deploy, buat dan jalankan migrasi pencabutan link lama yang belum punya `token_ciphertext` (PLAN bagian 31).
-4. Pemilik mencoba salin otomatis dan lembar bagikan di HP.
-5. Temuan LOW diputuskan pemilik: diperbaiki sekarang atau nanti.
+1. Pemilik memutuskan perbaikan dua temuan HIGH dan empat MEDIUM.
+2. Setelah diperbaiki: jalankan ulang tes dan uji browser, lalu release-gate lagi sebelum merge.
+3. Merge ke `main` hanya setelah vonis GO atau GO dengan catatan, dan dengan izin pemilik.
