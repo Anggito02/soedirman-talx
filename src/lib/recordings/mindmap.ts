@@ -36,6 +36,10 @@ export interface MindMapNode {
   ms: number | null;
   /** Pengusul (usulan rapat), bila disebut. */
   by?: string;
+  /** Dari suntingan pengguna (docs/PLAN.md bagian 35): catatan, warna cabang (token peta 1–8), dan penanda. */
+  note?: string;
+  color?: number;
+  marks?: Array<"penting" | "selesai">;
   children: MindMapNode[];
 }
 

@@ -80,6 +80,23 @@ Ini hanya bisa diuji setelah deploy ke produksi, atau lewat server lokal di lapt
 - **Privasi:** klik Keluar, lalu nyalakan mode pesawat dan buka aplikasi. Tidak boleh ada summary yang tampil.
 - Coba di Android (Chrome) dan iPhone (Safari dan aplikasi yang dipasang).
 
+### Bagian 35: mind map yang bisa disunting (potongan 1–2)
+
+Sudah di `fase-1`. Migrasi `0031` (tabel baru) sudah dijalankan.
+
+- **Perlu Anda putuskan:** mind map memakai editor **daftar bertingkat** di HP dan laptop. Di laptop, simpul bisa
+  diseret ke simpul lain. Kanvas posisi bebas saya kerjakan untuk peta konsep saja. Apakah ini cukup, atau mind map
+  juga perlu kanvas?
+- **Uji:** buka rekaman, Peta pengetahuan → Mind map → **Sunting**.
+  - Ubah teks, tambah ranting, beri warna dan penanda "Penting", isi catatan dan menit (mis. 1:30), lalu pindahkan
+    satu ranting ke cabang lain.
+  - Tunggu tulisan "Tersimpan", lalu klik **Selesai menyunting**. Mind map harus menampilkan suntingan dan keterangan
+    "Disunting …".
+  - Buka lagi, klik **Riwayat** → **Pulihkan**, lalu coba **Kembalikan ke versi AI** dan **Urungkan**.
+  - Buka di dua perangkat sekaligus. Perangkat kedua harus melihat "Sedang disunting …" dan tidak bisa menyimpan.
+  - Biarkan editor terbuka 2 menit tanpa disentuh: editor menutup sendiri dan kuncinya lepas.
+- Di Collective Brain (versi tim): editor bisa menyunting, viewer hanya membaca, dan pemilik brain bisa "Ambil alih".
+
 ## Catatan umum
 
 - Pengaturan "lanjut otomatis setelah limit" tidak tersedia di aplikasi Claude. Yang saya nyalakan adalah "tetap

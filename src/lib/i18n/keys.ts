@@ -27,6 +27,7 @@ const LABEL_CONSTANTS = new Set([
   "PROGRESS_LABEL",
   "UPGRADE_LABEL",
   "BADGE_LABEL",
+  "MARK_LABEL",
 ]);
 const MESSAGE_CALLS = new Set(["jsonError", "UserFacingError", "ShareError"]);
 /** Komponen yang menerjemahkan prop `label`-nya sendiri. */

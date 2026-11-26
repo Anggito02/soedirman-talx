@@ -2069,3 +2069,35 @@ untuk orang yang menerima link berbagi.
   - pengambilalihan;
   - hak viewer dan orang luar, serta batas 10 versi;
   - penghapusan berantai.
+
+**Status 27 November 2026, potongan 2 (editor mind map):** selesai di `fase-1`, belum di produksi.
+- **Penyesuaian dari rancangan, mohon dikonfirmasi pemilik.** Mind map memakai satu editor daftar bertingkat untuk HP
+  dan laptop.
+  - Di laptop, simpul bisa **diseret** ke simpul lain atau ke area "jadikan cabang". Inilah pengganti kanvas untuk
+    mind map.
+  - Kanvas dengan posisi bebas dikerjakan untuk **peta konsep** (potongan 3), karena posisi simpul hanya disimpan di
+    sana.
+- **Fitur editor:**
+  - ubah teks pusat, cabang, dan ranting;
+  - tambah ranting atau simpul di bawahnya, hapus (dengan konfirmasi bila punya ranting);
+  - naik/turun urutan, naikkan tingkat (ranting menjadi cabang), dan jorokkan;
+  - "Pindah ke" simpul mana pun;
+  - warna 1–8 dari token peta, penanda Penting/Selesai, catatan, dan menit rekaman;
+  - urungkan/ulangi (juga Ctrl+Z / Ctrl+Y);
+  - simpan otomatis setelah 1,5 detik;
+  - "Kembalikan ke versi AI";
+  - riwayat 10 versi yang bisa dipulihkan.
+- **Kunci:**
+  - diperpanjang tiap 30 detik selama ada aktivitas;
+  - dilepas saat "Selesai menyunting", setelah 2 menit tanpa aktivitas, atau saat tab ditutup (`sendBeacon`, yang
+    sekaligus menyimpan perubahan terakhir);
+  - bila dipegang orang lain, tampil "Sedang disunting {nama}", dengan tombol "Ambil alih" untuk pemilik Collective
+    Brain.
+- **Tampilan baca** memakai mind map suntingan bila ada, dengan keterangan "Disunting {nama}, {waktu}", warna cabang,
+  penanda, dan catatan.
+- **Berkas:**
+  - `src/lib/maps/mindmap-doc.ts` (konversi dan operasi pohon, diuji);
+  - `src/components/recordings/mind-map-editor.tsx`;
+  - `src/app/api/recordings/[id]/peta/route.ts`.
+- **Diperiksa di browser** dengan rekaman uji sementara, yang sudah dihapus lagi: menyunting, simpan otomatis,
+  keterangan disunting, riwayat, dan kunci lepas setelah selesai.

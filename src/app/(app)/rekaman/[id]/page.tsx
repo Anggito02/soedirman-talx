@@ -10,6 +10,8 @@ import { ConnectionSuggestions } from "@/components/recordings/connection-sugges
 import { KhususAdd } from "@/components/recordings/khusus-add";
 import { ResummaryNotice, SummaryRequestPanel } from "@/components/recordings/summary-request";
 import { contextChanged } from "@/lib/pipeline/summary-context";
+import { getMapEdit } from "@/lib/maps/edit-store";
+import type { MindMapDoc } from "@/lib/maps/edit-doc";
 import { PlayerProvider, TimeButton } from "@/components/recordings/player";
 import { RecapPanel } from "@/components/recordings/recap-panel";
 import { ScrollToSegment } from "@/components/recordings/scroll-to-segment";
@@ -180,6 +182,7 @@ export default async function RekamanPage({ params, searchParams }: Props) {
           shareOptions={shareOptions}
           focusSeq={focusSeq}
           inMainBrain={brainList.some((b) => b.type === "main" && memberOf.includes(b.id))}
+          mainBrainId={brainList.find((b) => b.type === "main")?.id ?? null}
         />
       </Suspense>
 
@@ -212,6 +215,7 @@ async function RecordingBody({
   shareOptions,
   focusSeq,
   inMainBrain,
+  mainBrainId,
 }: {
   me: { id: string; databaseUrl: string };
   recording: RecordingHeader;
@@ -222,16 +226,23 @@ async function RecordingBody({
   focusSeq: number | null;
   /** Untuk menawarkan "Susun ulang summary" bila keanggotaan Main Brain berubah (docs/PLAN.md bagian 30). */
   inMainBrain: boolean;
+  /** Kunci penyimpanan summary dasar dan suntingan petanya (docs/PLAN.md bagian 30 dan 35). */
+  mainBrainId: string | null;
 }) {
   const t = await getT();
   const owner = header.mine;
-  const [detail, ownFeedback, suggestions, version, extractions] = await Promise.all([
+  const [detail, ownFeedback, suggestions, version, extractions, baseEdit, versionEdit] = await Promise.all([
     getRecordingDetail(me.databaseUrl, me.id, header.id),
     getRecordingFeedback(me.databaseUrl, me.id, header.id),
     listSuggestions(me.databaseUrl, me.id, header.id),
     selectedBrain ? getBrainVersion(me.databaseUrl, me.id, header.id, selectedBrain.id) : null,
     listExtractions(me.databaseUrl, me.id, header.id),
+    // Mind map hasil suntingan per versi summary (docs/PLAN.md bagian 35).
+    owner && mainBrainId ? getMapEdit(me.databaseUrl, me.id, { recordingId: header.id, brainId: mainBrainId, kind: "mindmap" }) : null,
+    selectedBrain ? getMapEdit(me.databaseUrl, me.id, { recordingId: header.id, brainId: selectedBrain.id, kind: "mindmap" }) : null,
   ]);
+  const editedView = (edit: typeof baseEdit) =>
+    edit ? { doc: edit.doc as MindMapDoc, by: edit.editedBy, at: edit.editedAt } : null;
   if (!detail) return null;
   const { recording, chunks, segments, summary, speakers, recap } = detail;
   const baseReady = owner ? summary !== null : recording.status === "done";
@@ -318,6 +329,12 @@ async function RecordingBody({
             speakerOf={speakerOf}
             share={shareIcons(selectedBrain.id)}
             map={mapOf(version.summary.layers)}
+            mindMapEdit={editedView(versionEdit)}
+            editTarget={
+              canEdit(selectedBrain.role)
+                ? { recordingId: recording.id, brainId: selectedBrain.id, canTakeOver: selectedBrain.type === "collective" && selectedBrain.role === "owner" }
+                : null
+            }
           />
         )}
       </>
@@ -342,6 +359,8 @@ async function RecordingBody({
           addKhusus={addKhusus}
           share={shareIcons(null)}
           map={mapOf(summary.layers)}
+          mindMapEdit={editedView(baseEdit)}
+          editTarget={mainBrainId ? { recordingId: recording.id, brainId: mainBrainId, canTakeOver: false } : null}
         />
         <SummaryFeedback key={summary.createdAt} endpoint={`/api/recordings/${recording.id}/feedback`} initial={ownFeedback} />
       </>

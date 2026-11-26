@@ -1358,4 +1358,122 @@ export const EN: Record<string, string> = {
   // Fase 5 bagian 4: membaca tanpa internet.
   "Kamu sedang offline. Summary dan transkrip yang pernah dibuka tetap bisa dibaca; merekam dan fitur AI butuh internet.":
     "You are offline. Summaries and transcripts you have opened can still be read; recording and AI features need internet.",
+  // Bagian 35: mind map yang bisa disunting.
+  "Ada simpul atau pusat yang masih kosong. Isi dulu supaya bisa disimpan.":
+    "A node or the center is still empty. Fill it in so it can be saved.",
+  "Aksi simpul terpilih":
+    "Selected node actions",
+  "Ambil alih":
+    "Take over",
+  "Belum ada riwayat.":
+    "No history yet.",
+  "Belum tersimpan":
+    "Not saved yet",
+  "Cabang baru":
+    "New branch",
+  "Catatan":
+    "Note",
+  "Di bawahnya":
+    "Below it",
+  "Disunting manusia.":
+    "Edited by a person.",
+  "Disunting {nama}, {waktu}.":
+    "Edited by {nama}, {waktu}.",
+  "Hapus simpul":
+    "Delete node",
+  "Hapus simpul ini beserta {n} rantingnya?":
+    "Delete this node and its {n} child nodes?",
+  "Isi peta tidak sah.":
+    "The map content is not valid.",
+  "Jadikan cabang utama":
+    "Make it a main branch",
+  "Jadikan ranting simpul di atasnya":
+    "Make it a child of the node above",
+  "Kamu tidak bisa menyunting peta ini.":
+    "You cannot edit this map.",
+  "Kembalikan ke versi AI":
+    "Restore the AI version",
+  "Kembalikan mind map ke versi AI? Suntinganmu bisa dipulihkan lagi lewat Urungkan atau Riwayat.":
+    "Restore the mind map to the AI version? Your edits can be brought back with Undo or History.",
+  "Kunci menyunting sudah lepas atau diambil alih. Muat ulang halaman.":
+    "Your editing lock was released or taken over. Reload the page.",
+  "Kunci menyunting sudah lepas. Buka penyunting lagi.":
+    "Your editing lock was released. Open the editor again.",
+  "Menit rekaman (mis. 12:05)":
+    "Recording time (e.g. 12:05)",
+  "Naikkan tingkat":
+    "Move up a level",
+  "Naikkan urutan":
+    "Move up",
+  "Penting":
+    "Important",
+  "Penyunting ditutup karena 2 menit tanpa aktivitas, supaya orang lain bisa menyunting. Buka lagi untuk melanjutkan.":
+    "The editor was closed after 2 minutes without activity so others can edit. Open it again to continue.",
+  "Penyunting gagal dibuka. Coba lagi.":
+    "The editor could not be opened. Try again.",
+  "Permintaan menyunting peta tidak sah.":
+    "The map edit request is not valid.",
+  "Peta gagal disimpan. Coba lagi.":
+    "The map could not be saved. Try again.",
+  "Peta ini sudah berubah di tempat lain. Muat ulang untuk melihat versi terbaru.":
+    "This map was changed elsewhere. Reload to see the latest version.",
+  "Peta terlalu besar untuk disimpan.":
+    "The map is too large to save.",
+  "Pilih simpul tujuan…":
+    "Choose a destination node…",
+  "Pindah ke":
+    "Move to",
+  "Pulihkan":
+    "Restore",
+  "Pusat":
+    "Center",
+  "Ranting":
+    "Child",
+  "Ranting baru":
+    "New child",
+  "Riwayat":
+    "History",
+  "Riwayat suntingan":
+    "Edit history",
+  "Sedang disunting {nama}.":
+    "Being edited by {nama}.",
+  "Simpul baru":
+    "New node",
+  "Sunting":
+    "Edit",
+  "Sunting mind map":
+    "Edit mind map",
+  "Tambah cabang":
+    "Add branch",
+  "Tanpa warna":
+    "No color",
+  "Teks simpul":
+    "Node text",
+  "Tersimpan":
+    "Saved",
+  "Tidak tersimpan":
+    "Not saved",
+  "Turunkan urutan":
+    "Move down",
+  "Ulangi":
+    "Redo",
+  "Urungkan":
+    "Undo",
+  "Versi ini gagal dibuka.":
+    "This version could not be opened.",
+  "Versi ini tidak ditemukan.":
+    "This version was not found.",
+  "Warna dan penanda":
+    "Color and markers",
+  "Warna {n}":
+    "Color {n}",
+  "atau seret simpul ke sini untuk menjadikannya cabang":
+    "or drag a node here to make it a branch",
+  "orang lain":
+    "someone else",
+  "seseorang":
+    "someone",
+  // Bagian 35: tombol tutup penyunting.
+  "Selesai menyunting":
+    "Done editing",
 };

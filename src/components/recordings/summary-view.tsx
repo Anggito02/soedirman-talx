@@ -9,6 +9,9 @@ import { SelfTestList, TaskTable, ThemeList } from "@/components/recordings/sess
 import { getT } from "@/lib/i18n/server";
 import type { SummaryLayers } from "@/lib/pipeline/schemas";
 import { buildMindMap } from "@/lib/recordings/mindmap";
+import type { MindMapDoc } from "@/lib/maps/edit-doc";
+import { docToMindMap, mindMapToDoc, sourceHashOf } from "@/lib/maps/mindmap-doc";
+import { MindMapEditor } from "@/components/recordings/mind-map-editor";
 import type { RecordingMap } from "@/lib/recordings/recording-map";
 
 /**
@@ -53,9 +56,13 @@ interface SummaryProps {
    * `layers.peta` yang dipakai.
    */
   map?: RecordingMap | null;
+  /** Mind map hasil suntingan manusia (docs/PLAN.md bagian 35); bila ada, ini yang ditampilkan. */
+  mindMapEdit?: { doc: MindMapDoc; by: string | null; at: string | null } | null;
+  /** Versi summary yang boleh disunting pembaca ini; tanpa nilai, tombol "Sunting" tidak tampil. */
+  editTarget?: { recordingId: string; brainId: string; canTakeOver: boolean } | null;
 }
 
-export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, share, map }: SummaryProps) {
+export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, share, map, mindMapEdit, editTarget }: SummaryProps) {
   const t = await getT();
   const khusus = layers.khusus;
   // Rapat dengan tabel tugas: daftar "Tugas" di tindak lanjut digantikan tabel.
@@ -63,7 +70,22 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
   const followUpGroups = FOLLOW_UP_GROUPS.filter((g) => !(taskTable && g.jenis === "tugas"));
   const followUps = layers.tindakLanjut.filter((item) => followUpGroups.some((g) => g.jenis === item.jenis));
   const rich = map && map.concepts.length > 0 ? map : null;
-  const mindMap = buildMindMap(layers, title, timeOf, { followUp: t("Tindak lanjut"), differences: t("Perbedaan pendapat") }, rich);
+  const aiMindMap = buildMindMap(layers, title, timeOf, { followUp: t("Tindak lanjut"), differences: t("Perbedaan pendapat") }, rich);
+  const mindMap = mindMapEdit ? docToMindMap(mindMapEdit.doc) : aiMindMap;
+  const aiDoc = editTarget ? mindMapToDoc(aiMindMap) : null;
+  const mindMapAction =
+    editTarget && aiDoc ? (
+      <MindMapEditor
+        recordingId={editTarget.recordingId}
+        brainId={editTarget.brainId}
+        aiDoc={aiDoc}
+        sourceHash={await sourceHashOf(aiDoc)}
+        canTakeOver={editTarget.canTakeOver}
+      />
+    ) : undefined;
+  const mindMapView = (
+    <MindMapTree map={mindMap} edited={mindMapEdit ? { by: mindMapEdit.by, at: mindMapEdit.at } : null} action={mindMapAction} />
+  );
   const hasConcepts = rich !== null || layers.peta.konsep.length > 0;
   const conceptMap = rich ? <KnowledgeMap map={rich} /> : <ConceptMap peta={layers.peta} />;
   const Time = ({ sumber }: { sumber: number[] }) => {
@@ -158,11 +180,11 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
       {(hasConcepts || mindMap.branches.length > 0) && (
         <Section title={t("Peta pengetahuan")} id="peta" action={share?.peta}>
           {hasConcepts && mindMap.branches.length > 0 ? (
-            <KnowledgeViews conceptMap={conceptMap} mindMap={<MindMapTree map={mindMap} />} />
+            <KnowledgeViews conceptMap={conceptMap} mindMap={mindMapView} />
           ) : hasConcepts ? (
             conceptMap
           ) : (
-            <MindMapTree map={mindMap} />
+            mindMapView
           )}
         </Section>
       )}
