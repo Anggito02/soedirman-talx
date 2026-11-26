@@ -144,7 +144,8 @@ describe("bagian khusus per jenis sesi", () => {
     );
     expect(themes.tema.map((t) => [t.judul, t.kode?.map((k) => k.label)])).toEqual([["Jalan", ["Licin"]], ["Air", []]]);
     expect(themes.tema[0].kode?.[0].kutipan[0]).toEqual({ teks: "Licin sekali", sumber: [1] });
-    expect(cleanKhusus(themes, valid).jenis === "interview" && cleanKhusus(themes, valid).tema.map((t) => t.kutipan[0]?.teks)).toEqual(["Licin sekali", "Sumur kering"]);
+    const cleaned = cleanKhusus(themes, valid);
+    expect(cleaned.jenis === "interview" ? cleaned.tema.map((t) => t.kutipan[0]?.teks) : null).toEqual(["Licin sekali", "Sumur kering"]);
   });
 
   it("bagian khusus lama (tanpa versi) perlu disusun ulang untuk mind map baru", () => {
