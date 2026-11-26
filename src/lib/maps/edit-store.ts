@@ -195,7 +195,7 @@ export async function saveMapEdit(
   databaseUrl: string,
   userId: string,
   target: MapTarget,
-  input: { doc: unknown; baseVersion: number },
+  input: { doc: unknown; baseVersion: number; sourceHash?: string },
 ): Promise<SaveResult> {
   const parsed = parseMapDoc(target.kind, input.doc);
   if (!parsed.ok) return { ok: false, reason: "invalid" };
@@ -204,6 +204,7 @@ export async function saveMapEdit(
       const updated = await tx.execute(sql`
         update map_edits
         set doc = ${JSON.stringify(parsed.doc)}::jsonb, version = version + 1, edited_by = ${userId}, edited_at = now(),
+            source_hash = coalesce(${input.sourceHash ?? null}, source_hash),
             lock_expires_at = now() + make_interval(mins => ${LOCK_MINUTES})
         where recording_id = ${target.recordingId} and brain_id = ${target.brainId} and kind = ${target.kind}
           and locked_by = ${userId} and lock_expires_at > now() and version = ${input.baseVersion}

@@ -167,3 +167,22 @@ export function mapConceptDocText(doc: ConceptDoc, fn: (text: string) => string)
     relations: doc.relations.map((r) => ({ ...r, label: fn(r.label) })),
   };
 }
+
+/**
+ * Peta konsep suntingan dalam bentuk peta ringkas summary (`layers.peta`), sebagai bahan penyatuan konsep brain
+ * (bagian 35, potongan 5): hubungan memakai nama konsep, bukan kunci.
+ */
+export function conceptDocToPeta(doc: ConceptDoc): {
+  konsep: Array<{ nama: string; definisi: string }>;
+  hubungan: Array<{ dari: string; ke: string; label: string }>;
+} {
+  const nameOf = new Map(doc.concepts.map((c) => [c.key, c.nama]));
+  return {
+    konsep: doc.concepts.map((c) => ({ nama: c.nama, definisi: c.definisi })),
+    hubungan: doc.relations.flatMap((r) => {
+      const dari = nameOf.get(r.from);
+      const ke = nameOf.get(r.to);
+      return dari && ke ? [{ dari, ke, label: r.label }] : [];
+    }),
+  };
+}

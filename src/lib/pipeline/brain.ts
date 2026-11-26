@@ -4,7 +4,8 @@ import { AiProviderError, WorkersAiEmbedder, WorkersAiJsonGenerator, type AiRunn
 import { brainMaterial } from "@/lib/concepts/merge";
 import { mergeBrainConcepts } from "@/lib/concepts/store";
 import { DEFAULT_PREFS } from "@/lib/prefs/schemas";
-import { loadBrainSource, saveBrainSummary, updateBrainSummary } from "./brain-store";
+import { loadBrainSource, loadConceptEdits, saveBrainSummary, updateBrainSummary } from "./brain-store";
+import { conceptDocToPeta } from "@/lib/maps/concept-doc";
 import { buildKhusus, hasFormat, loadKhusus } from "./format";
 import { formatTime } from "./parts";
 import { cleanBrainSummary, cleanSummary } from "./postprocess";
@@ -48,12 +49,17 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
         const generator = new WorkersAiJsonGenerator(ai);
         // Bahan: peta ringkas tiap rekaman ditambah konsep ekstraksi yang paling banyak disebut (bagian 33). Dibatasi
         // per rekaman supaya panggilan embedding dan konfirmasi tetap di bawah batas permintaan keluar Worker.
-        const extracted = await loadExtractionsOf(db, ownerId, source.recordings.map((r) => r.id));
+        const ids = source.recordings.map((r) => r.id);
+        const [extracted, edited] = await Promise.all([loadExtractionsOf(db, ownerId, ids), loadConceptEdits(db, ownerId, brainId, ids)]);
         const result = await mergeBrainConcepts(
           db,
           ownerId,
           brainId,
-          source.recordings.map((r) => brainMaterial(r.id, r.layers.peta, extracted.get(r.id) ?? [])),
+          // Peta konsep rekaman yang sudah disunting menggantikan peta otomatis dan konsep ekstraksinya (bagian 35).
+          source.recordings.map((r) => {
+            const edit = edited.get(r.id);
+            return edit ? brainMaterial(r.id, conceptDocToPeta(edit), []) : brainMaterial(r.id, r.layers.peta, extracted.get(r.id) ?? []);
+          }),
           {
             embed: (texts) => new WorkersAiEmbedder(ai).embed(texts),
             confirm: async (pairs) => {

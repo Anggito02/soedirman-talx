@@ -5,6 +5,7 @@ import { brains, brainSummaries } from "@/lib/db/schema";
 import type { BrainSourceRecording } from "./prompts";
 import { DEFAULT_PREFS, readPrefs, type SummaryPrefs } from "@/lib/prefs/schemas";
 import { summarySchema, type BrainSummary } from "./schemas";
+import { conceptDocSchema, type ConceptDoc } from "@/lib/maps/edit-doc";
 
 /** Akses database untuk summary tingkat brain, atas nama pemilik brain. */
 
@@ -171,4 +172,35 @@ export async function saveBrainSummary(
       .where(eq(brainSummaries.brainId, brainId));
     await tx.update(brains).set({ contextSummary: result.layers.konteks, updatedAt: new Date() }).where(eq(brains.id, brainId));
   });
+}
+
+/**
+ * Peta konsep rekaman yang sudah disunting (bagian 35, potongan 5), sebagai bahan penyatuan konsep brain. Untuk Main
+ * dan Private Brain dipakai suntingan summary dasar (kunci Main Brain pemilik); untuk Collective Brain, suntingan versi
+ * tim brain itu sendiri, sama seperti summary yang dipakai (aturan 7).
+ */
+export async function loadConceptEdits(
+  databaseUrl: string,
+  ownerId: string,
+  brainId: string,
+  recordingIds: string[],
+): Promise<Map<string, ConceptDoc>> {
+  if (recordingIds.length === 0) return new Map();
+  const rows = await readAsUser(
+    databaseUrl,
+    ownerId,
+    (sql) => sql`select e.recording_id, e.doc from map_edits e
+                 where e.kind = 'concept' and e.edited_at is not null
+                   and e.recording_id = any(${recordingIds}::uuid[])
+                   and e.brain_id = case
+                     when (select type from brains where id = ${brainId}) = 'collective' then ${brainId}::uuid
+                     else (select id from brains where owner_id = ${ownerId} and type = 'main')
+                   end`,
+  );
+  const result = new Map<string, ConceptDoc>();
+  for (const row of z.array(z.object({ recording_id: z.string(), doc: z.unknown() })).parse(rows)) {
+    const parsed = conceptDocSchema.safeParse(row.doc);
+    if (parsed.success) result.set(row.recording_id, parsed.data);
+  }
+  return result;
 }

@@ -243,10 +243,11 @@ async function RecordingBody({
     owner && mainBrainId ? getMapEdit(me.databaseUrl, me.id, { recordingId: header.id, brainId: mainBrainId, kind: "concept" }) : null,
     selectedBrain ? getMapEdit(me.databaseUrl, me.id, { recordingId: header.id, brainId: selectedBrain.id, kind: "concept" }) : null,
   ]);
+  // Hanya suntingan yang pernah disimpan; baris yang dibuat saat penyunting dibuka tanpa perubahan bukan suntingan.
   const editedView = (edit: typeof baseEdit) =>
-    edit ? { doc: edit.doc as MindMapDoc, by: edit.editedBy, at: edit.editedAt } : null;
+    edit?.editedAt ? { doc: edit.doc as MindMapDoc, by: edit.editedBy, at: edit.editedAt, sourceHash: edit.sourceHash, version: edit.version } : null;
   const conceptView = (edit: typeof baseConcept) =>
-    edit ? { doc: edit.doc as ConceptDoc, by: edit.editedBy, at: edit.editedAt } : null;
+    edit?.editedAt ? { doc: edit.doc as ConceptDoc, by: edit.editedBy, at: edit.editedAt, sourceHash: edit.sourceHash, version: edit.version } : null;
   if (!detail) return null;
   const { recording, chunks, segments, summary, speakers, recap } = detail;
   const baseReady = owner ? summary !== null : recording.status === "done";

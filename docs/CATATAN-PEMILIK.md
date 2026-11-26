@@ -109,6 +109,13 @@ Sudah di `fase-1`. Migrasi `0031` (tabel baru) sudah dijalankan.
 - **Unduh:** di mind map dan peta konsep ada tombol **PNG** dan **PDF**.
   - PNG mengunduh gambar seluruh peta.
   - PDF membuka dialog cetak; pilih "Simpan sebagai PDF". Coba juga di HP.
+- **Versi AI baru (potongan 5):**
+  - sunting mind map rekaman yang lama, lalu klik "Perbarui mind map" atau "Susun ulang summary" (memakai jatah AI);
+  - di atas mind map harus muncul "Ada versi AI baru" dengan pilihan Suntingan / Versi AI / Bandingkan, dan tombol
+    "Ganti dengan versi AI";
+  - tanda ini juga muncul setelah Anda memberi nama pembicara, karena teks AI ikut berubah.
+- **Peta brain:** setelah menyunting peta konsep beberapa rekaman, klik "Susun ringkasan brain". Peta brain harus
+  memakai konsep hasil suntingan Anda.
 
 ## Catatan umum
 

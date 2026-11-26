@@ -5,7 +5,8 @@ import { ensureAccount } from "@/lib/account/bootstrap";
 import { hashInviteToken, newInviteToken } from "@/lib/brains/invites";
 import { withUser } from "@/lib/db/client";
 import { brainInvites, brainRecordings, brains, mapEdits, recordings } from "@/lib/db/schema";
-import type { MindMapDoc } from "@/lib/maps/edit-doc";
+import type { ConceptDoc, MindMapDoc } from "@/lib/maps/edit-doc";
+import { loadConceptEdits } from "@/lib/pipeline/brain-store";
 import {
   acquireMapLock,
   getMapEdit,
@@ -147,6 +148,33 @@ describe.skipIf(!url)("suntingan peta", { timeout: 120_000 }, () => {
     const versions = await listMapEditVersions(url, ayu.id, main);
     expect(versions).toHaveLength(MAX_VERSIONS);
     expect(await listMapEditVersions(url, bima.id, main)).toEqual([]);
+  });
+
+  it("peta brain memakai peta konsep suntingan versi yang sesuai, dan sidik AI bisa diperbarui (potongan 5)", async () => {
+    const concept = (nama: string): ConceptDoc => ({
+      clouds: [{ id: "c1", judul: "Dana" }],
+      concepts: [{ key: "k0", nama, definisi: "", cloud: "c1", origin: "user" }],
+      relations: [],
+    });
+    const edited = async (userId: string, where: MapTarget, nama: string) => {
+      const lock = await acquireMapLock(url, userId, where, { doc: concept("awal"), sourceHash: "lama" });
+      if (!lock.ok) throw new Error("kunci gagal");
+      const saved = await saveMapEdit(url, userId, where, { doc: concept(nama), baseVersion: lock.edit.version, sourceHash: "baru" });
+      await releaseMapLock(url, userId, where);
+      return saved;
+    };
+    const baseConcept = { ...main, kind: "concept" as const };
+    const teamConcept = { ...team, kind: "concept" as const };
+    expect(await edited(ayu.id, baseConcept, "Dana desa pribadi")).toMatchObject({ ok: true });
+    expect(await edited(bima.id, teamConcept, "Dana desa tim")).toMatchObject({ ok: true });
+    expect((await getMapEdit(url, ayu.id, baseConcept))?.sourceHash).toBe("baru");
+    // Main Brain memakai suntingan summary dasar; Collective Brain memakai suntingan versi tim.
+    const forMain = await loadConceptEdits(url, ayu.id, main.brainId, [main.recordingId]);
+    expect(forMain.get(main.recordingId)?.concepts[0].nama).toBe("Dana desa pribadi");
+    const forTeam = await loadConceptEdits(url, bima.id, team.brainId, [team.recordingId]);
+    expect(forTeam.get(team.recordingId)?.concepts[0].nama).toBe("Dana desa tim");
+    // Anggota tim tidak membaca suntingan versi pribadi pemilik lewat jalur Main Brain-nya sendiri.
+    expect((await loadConceptEdits(url, bima.id, main.brainId, [main.recordingId])).size).toBe(0);
   });
 
   it("menghapus rekaman menghapus suntingannya", async () => {

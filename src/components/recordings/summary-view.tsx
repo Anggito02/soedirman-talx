@@ -12,6 +12,7 @@ import { buildMindMap } from "@/lib/recordings/mindmap";
 import type { ConceptDoc, MindMapDoc } from "@/lib/maps/edit-doc";
 import { docToRecordingMap, recordingMapToDoc } from "@/lib/maps/concept-doc";
 import { ConceptMapEditor } from "@/components/recordings/concept-map-editor";
+import { AiVersionNotice } from "@/components/recordings/ai-version-notice";
 import { formatDateTime } from "@/lib/recordings/format";
 import { docToMindMap, mindMapToDoc, sourceHashOf } from "@/lib/maps/mindmap-doc";
 import { MindMapEditor } from "@/components/recordings/mind-map-editor";
@@ -60,9 +61,9 @@ interface SummaryProps {
    */
   map?: RecordingMap | null;
   /** Mind map hasil suntingan manusia (docs/PLAN.md bagian 35); bila ada, ini yang ditampilkan. */
-  mindMapEdit?: { doc: MindMapDoc; by: string | null; at: string | null } | null;
+  mindMapEdit?: { doc: MindMapDoc; by: string | null; at: string | null; sourceHash?: string | null; version?: number } | null;
   /** Peta konsep hasil suntingan manusia (bagian 35); hanya berlaku bila peta berawan AI ada. */
-  conceptEdit?: { doc: ConceptDoc; by: string | null; at: string | null } | null;
+  conceptEdit?: { doc: ConceptDoc; by: string | null; at: string | null; sourceHash?: string | null; version?: number } | null;
   /** Versi summary yang boleh disunting pembaca ini; tanpa nilai, tombol "Sunting" tidak tampil. */
   editTarget?: { recordingId: string; brainId: string; canTakeOver: boolean } | null;
 }
@@ -77,24 +78,41 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
   const rich = map && map.concepts.length > 0 ? map : null;
   const aiMindMap = buildMindMap(layers, title, timeOf, { followUp: t("Tindak lanjut"), differences: t("Perbedaan pendapat") }, rich);
   const mindMap = mindMapEdit ? docToMindMap(mindMapEdit.doc) : aiMindMap;
-  const aiDoc = editTarget ? mindMapToDoc(aiMindMap) : null;
+  // Dokumen dan sidik versi AI saat ini: isi awal penyunting, dan pembanding untuk tanda "Ada versi AI baru" (bagian 35).
+  const aiDoc = mindMapToDoc(aiMindMap);
+  const aiHash = editTarget || mindMapEdit?.sourceHash ? await sourceHashOf(aiDoc) : null;
   const mindMapAction =
-    editTarget && aiDoc ? (
+    editTarget && aiHash ? (
       <MindMapEditor
         recordingId={editTarget.recordingId}
         brainId={editTarget.brainId}
         aiDoc={aiDoc}
-        sourceHash={await sourceHashOf(aiDoc)}
+        sourceHash={aiHash}
         canTakeOver={editTarget.canTakeOver}
       />
     ) : undefined;
-  const mindMapView = (
+  const editedMindMap = (
     <MindMapTree map={mindMap} edited={mindMapEdit ? { by: mindMapEdit.by, at: mindMapEdit.at } : null} action={mindMapAction} />
   );
+  const mindMapView =
+    mindMapEdit?.sourceHash && aiHash && mindMapEdit.sourceHash !== aiHash ? (
+      <AiVersionNotice
+        edited={editedMindMap}
+        ai={<MindMapTree map={aiMindMap} />}
+        replace={
+          editTarget && mindMapEdit.version
+            ? { recordingId: editTarget.recordingId, brainId: editTarget.brainId, kind: "mindmap", aiDoc, sourceHash: aiHash, version: mindMapEdit.version }
+            : null
+        }
+      />
+    ) : (
+      editedMindMap
+    );
   const hasConcepts = rich !== null || layers.peta.konsep.length > 0;
   // Peta konsep suntingan menggantikan peta AI; sumber dan bobot konsep asal AI diambil lagi dari peta AI.
   const shownConcepts = rich && conceptEdit ? docToRecordingMap(conceptEdit.doc, rich) : rich;
-  const conceptAiDoc = rich && editTarget ? recordingMapToDoc(rich) : null;
+  const conceptAiDoc = rich ? recordingMapToDoc(rich) : null;
+  const conceptAiHash = conceptAiDoc && (editTarget || conceptEdit?.sourceHash) ? await sourceHashOf(conceptAiDoc) : null;
   const editedNote = (edit: { by: string | null; at: string | null }) =>
     !edit.at
       ? t("Disunting manusia.")
@@ -105,19 +123,33 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
     conceptEdit || (editTarget && conceptAiDoc && rich) ? (
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">{conceptEdit ? editedNote(conceptEdit) : null}</p>
-        {editTarget && conceptAiDoc && rich && (
+        {editTarget && conceptAiDoc && conceptAiHash && rich && (
           <ConceptMapEditor
             recordingId={editTarget.recordingId}
             brainId={editTarget.brainId}
             aiDoc={conceptAiDoc}
             aiMap={rich}
-            sourceHash={await sourceHashOf(conceptAiDoc)}
+            sourceHash={conceptAiHash}
             canTakeOver={editTarget.canTakeOver}
           />
         )}
       </div>
     ) : undefined;
-  const conceptMap = shownConcepts ? <KnowledgeMap map={shownConcepts} header={conceptHeader} /> : <ConceptMap peta={layers.peta} />;
+  const editedConcepts = shownConcepts ? <KnowledgeMap map={shownConcepts} header={conceptHeader} /> : <ConceptMap peta={layers.peta} />;
+  const conceptMap =
+    rich && conceptAiDoc && conceptEdit?.sourceHash && conceptAiHash && conceptEdit.sourceHash !== conceptAiHash ? (
+      <AiVersionNotice
+        edited={editedConcepts}
+        ai={<KnowledgeMap map={rich} />}
+        replace={
+          editTarget && conceptEdit.version
+            ? { recordingId: editTarget.recordingId, brainId: editTarget.brainId, kind: "concept", aiDoc: conceptAiDoc, sourceHash: conceptAiHash, version: conceptEdit.version }
+            : null
+        }
+      />
+    ) : (
+      editedConcepts
+    );
   const Time = ({ sumber }: { sumber: number[] }) => {
     const ms = timeOf(sumber);
     return ms === null ? null : <TimeButton ms={ms} className="mt-0.5 h-fit shrink-0" />;

@@ -25,7 +25,15 @@ const bodySchema = z.discriminatedUnion("aksi", [
   z.object({ aksi: z.literal("perpanjang"), ...target }),
   z.object({ aksi: z.literal("lepas"), ...target }),
   // `lepas`: simpan terakhir saat tab ditutup, lalu kunci dilepas.
-  z.object({ aksi: z.literal("simpan"), ...target, doc: z.unknown(), versi: z.number().int().min(1), lepas: z.boolean().optional() }),
+  // `sidik`: suntingan diganti versi AI terbaru ("Ada versi AI baru"), jadi sidik bahannya ikut diperbarui.
+  z.object({
+    aksi: z.literal("simpan"),
+    ...target,
+    doc: z.unknown(),
+    versi: z.number().int().min(1),
+    lepas: z.boolean().optional(),
+    sidik: z.string().max(64).optional(),
+  }),
   z.object({ aksi: z.literal("ambil-alih"), ...target }),
   z.object({ aksi: z.literal("riwayat"), ...target }),
   z.object({ aksi: z.literal("buka-versi"), ...target, versiId: z.uuid() }),
@@ -70,7 +78,7 @@ export async function POST(request: Request, { params }: Context) {
       await releaseMapLock(db, user.id, where);
       return new Response(null, { status: 204 });
     case "simpan": {
-      const result = await saveMapEdit(db, user.id, where, { doc: body.doc, baseVersion: body.versi });
+      const result = await saveMapEdit(db, user.id, where, { doc: body.doc, baseVersion: body.versi, sourceHash: body.sidik });
       if (body.lepas) await releaseMapLock(db, user.id, where);
       if (result.ok) return Response.json({ versi: result.version }, noStore);
       if (result.reason === "invalid") return jsonError(400, "Isi peta tidak sah.");

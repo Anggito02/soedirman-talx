@@ -2142,3 +2142,23 @@ untuk orang yang menerima link berbagi.
   - tes database di `share-links.test.ts`: link lama ikut menampilkan suntingan baru, nama tersamar di link anonim,
     dan versi tim tidak menampilkan suntingan versi dasar;
   - PNG diperiksa di browser.
+
+**Status 27 November 2026, potongan 5 (versi AI baru dan peta brain):** selesai di `fase-1`, belum di produksi. Dengan
+ini kelima potongan bagian 35 selesai.
+- **"Ada versi AI baru":**
+  - sidik mind map dan peta konsep AI saat ini dibandingkan dengan `source_hash` suntingan;
+  - bila berbeda, tampil tanda dengan pilihan Suntingan, Versi AI, dan Bandingkan (berdampingan di layar lebar);
+  - yang boleh menyunting juga mendapat "Ganti dengan versi AI": suntingan diganti versi AI dan sidiknya diperbarui,
+    sementara suntingan lama tetap ada di Riwayat;
+  - catatan: mengganti nama pembicara juga mengubah teks AI, jadi tanda ini bisa muncul setelah pembicara diberi
+    nama.
+- **Peta brain:**
+  - saat "Susun ringkasan brain", peta konsep rekaman yang sudah disunting (`loadConceptEdits`) menggantikan peta
+    otomatis dan konsep ekstraksinya sebagai bahan penyatuan;
+  - Main dan Private Brain memakai suntingan summary dasar; Collective Brain memakai suntingan versi timnya.
+- **Perbaikan kecil:** baris suntingan yang dibuat saat penyunting dibuka tanpa perubahan tidak lagi dianggap
+  "disunting".
+- **Tes:**
+  - `concept-doc.test.ts` (`conceptDocToPeta`);
+  - `map-edits.test.ts`: bahan brain per versi, dan sidik yang diperbarui.
+- **Diperiksa di browser:** tanda, Bandingkan, dan Ganti dengan versi AI.

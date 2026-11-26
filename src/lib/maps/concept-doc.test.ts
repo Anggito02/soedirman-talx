@@ -7,6 +7,7 @@ import {
   addConcept,
   addRelation,
   clearPositions,
+  conceptDocToPeta,
   docToRecordingMap,
   moveConcept,
   recordingMapToDoc,
@@ -74,5 +75,20 @@ describe("peta konsep yang bisa disunting (bagian 35)", () => {
     expect(clearPositions(doc).concepts.some((c) => c.x !== undefined)).toBe(false);
     // Memindah awan membuang posisi lama.
     expect(moveConcept(doc, "k1", "lain").concepts.find((c) => c.key === "k1")?.x).toBeUndefined();
+  });
+});
+
+describe("bahan peta brain dari suntingan (bagian 35, potongan 5)", () => {
+  it("hubungan memakai nama konsep, dan konsep yang dihapus tidak meninggalkan hubungan", () => {
+    const doc = recordingMapToDoc(ai);
+    expect(conceptDocToPeta(doc)).toEqual({
+      konsep: [
+        { nama: "Dana desa", definisi: "Anggaran desa." },
+        { nama: "Jalan", definisi: "" },
+        { nama: "Musyawarah", definisi: "" },
+      ],
+      hubungan: [{ dari: "Dana desa", ke: "Jalan", label: "membiayai" }],
+    });
+    expect(conceptDocToPeta(removeConcept(doc, "k1")).hubungan).toEqual([]);
   });
 });

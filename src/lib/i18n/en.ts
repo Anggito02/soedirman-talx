@@ -1546,4 +1546,21 @@ export const EN: Record<string, string> = {
     "This summary is a copy from when the link was shared; edited mind maps and concept maps always show the latest edits. Made with Soedirman-Talx.",
   "Unduh gambar PNG":
     "Download PNG image",
+  // Bagian 35: versi AI baru.
+  "Ada versi AI baru sejak peta ini disunting.":
+    "There is a new AI version since this map was edited.",
+  "Bandingkan":
+    "Compare",
+  "Ganti dengan versi AI":
+    "Replace with AI version",
+  "Ganti suntingan dengan versi AI terbaru? Suntinganmu tetap bisa dipulihkan lewat Riwayat.":
+    "Replace your edits with the latest AI version? Your edits can still be restored from History.",
+  "Peta gagal diganti. Coba lagi.":
+    "The map could not be replaced. Try again.",
+  "Peta ini sedang disunting orang lain. Coba lagi nanti.":
+    "Someone else is editing this map. Try again later.",
+  "Suntingan":
+    "Edited",
+  "Versi AI":
+    "AI version",
 };
