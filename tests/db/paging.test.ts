@@ -1,9 +1,9 @@
 import { neon } from "@neondatabase/serverless";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ensureAccount } from "@/lib/account/bootstrap";
-import { listBrainRecordings, listBrainsPage } from "@/lib/brains/queries";
+import { getBrainSummarySources, listBrainRecordings, listBrainsPage } from "@/lib/brains/queries";
 import { withUser } from "@/lib/db/client";
-import { brainRecordings, brains, recordings } from "@/lib/db/schema";
+import { brainRecordings, brainSummaries, brains, recordings } from "@/lib/db/schema";
 import { getRecordingHeader, listChunks, listRecordings } from "@/lib/recordings/queries";
 
 /**
@@ -32,6 +32,9 @@ describe.skipIf(!url)("cari judul dan nomor halaman", { timeout: 120_000 }, () =
         .values(Array.from({ length: 11 }, (_, i) => ({ type: "private" as const, ownerId: ayu.id, name: `Topik ${i}` })))
         .returning({ id: brains.id });
       await tx.insert(brainRecordings).values(recs.map((r) => ({ brainId: made[0].id, recordingId: r.id, addedBy: ayu.id })));
+      // Summary brain yang merujuk dua rekaman, salah satunya id yang tidak ada di brain.
+      const rapat = recs.find((r) => r.title === "Rapat desa 0");
+      await tx.insert(brainSummaries).values({ brainId: made[0].id, status: "done", recordingIds: [rapat?.id ?? "", crypto.randomUUID()] });
       return made[0].id;
     });
   }, 120_000);
@@ -75,6 +78,23 @@ describe.skipIf(!url)("cari judul dan nomor halaman", { timeout: 120_000 }, () =
     const inBrain = await listBrainRecordings(url, ayu.id, topic, { query: "kuliah", page: 2 });
     expect(inBrain).toMatchObject({ total: 22, pageCount: 2 });
     expect(inBrain.items).toHaveLength(2);
+  });
+
+  it("urutan stabil: semua rekaman dibuat bersamaan, halaman 1 dan 2 tidak tumpang tindih dan tetap sama", async () => {
+    const ids = async () =>
+      [...(await listRecordings(url, ayu.id, { query: null, page: 1 })).items, ...(await listRecordings(url, ayu.id, { query: null, page: 2 })).items].map((r) => r.id);
+    const first = await ids();
+    expect(new Set(first).size).toBe(26);
+    expect(await ids()).toEqual(first);
+  });
+
+  it("summary brain: jumlah rekaman selesai dan judul rujukan tanpa memuat semua rekaman", async () => {
+    await neon(url)`update recordings set status = 'done' where owner_id = ${ayu.id} and title like 'Rapat desa %'`;
+    const mine = await getBrainSummarySources(url, ayu.id, topic);
+    expect(mine.readyCount).toBe(3);
+    expect([...mine.titles.values()]).toEqual(["Rapat desa 0"]);
+    const outsider = await getBrainSummarySources(url, dodi.id, topic);
+    expect(outsider).toEqual({ readyCount: 0, titles: new Map() });
   });
 
   it("bagian atas halaman rekaman: data ringan tanpa transkrip", async () => {

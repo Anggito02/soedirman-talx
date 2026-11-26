@@ -10,7 +10,7 @@ berubah di tengah jalan, ubah dokumen ini dulu, baru kodenya.
 
 ---
 
-## 0. Status terkini (25 November 2026)
+## 0. Status terkini (26 November 2026)
 
 Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menutup pekerjaan.
 
@@ -27,9 +27,11 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
 
 **Belum selesai, urut prioritas:**
 1. **Bagian 28, 31, dan 32** (modal Bagikan, halaman Kelola Link, navigasi, Zona berbahaya, cari judul, nomor halaman,
-   lazy-load) sudah dikerjakan di `fase-1`, belum di produksi. Sisa pekerjaannya:
+   lazy-load) sudah dikerjakan di `fase-1`, belum di produksi. Release-gate 26 November 2026: GO dengan catatan.
+   Dua temuan MEDIUM-nya sudah diperbaiki, dan 7 temuan LOW menunggu keputusan pemilik (`docs/RELEASE_REPORT.md`).
+   Sisa pekerjaannya:
    - pemilik mengisi `SHARE_TOKEN_KEY` di Cloudflare (di `.env.local` sudah, dan uji di browser sudah lulus);
-   - `release-gate`, lalu merge;
+   - merge ke `main` setelah pemilik mengizinkan;
    - salin otomatis dan lembar bagikan dicoba di HP;
    - migrasi pencabutan link lama dijalankan setelah deploy (lihat status bagian 31).
 2. **Fitur baru yang sudah disepakati, belum dikerjakan:**

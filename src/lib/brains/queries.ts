@@ -65,7 +65,7 @@ export async function listBrains(databaseUrl: string, userId: string): Promise<B
     userId,
     (sql) => sql`select ${sql.unsafe(BRAIN_COLUMNS)}
                  from brains b
-                 order by (b.type = 'main') desc, b.created_at desc`,
+                 order by (b.type = 'main') desc, b.created_at desc, b.id desc`,
   );
   return z.array(brainRow).parse(rows).map(toItem);
 }
@@ -81,7 +81,7 @@ export async function listBrainsPage(databaseUrl: string, userId: string, page: 
       userId,
       (sql) => sql`select ${sql.unsafe(BRAIN_COLUMNS)}
                    from brains b
-                   order by (b.type = 'main') desc, b.created_at desc
+                   order by (b.type = 'main') desc, b.created_at desc, b.id desc
                    limit ${BRAINS_PER_PAGE} offset ${offsetOf(page, BRAINS_PER_PAGE)}`,
     ),
   ]);
@@ -128,8 +128,8 @@ export interface BrainInvite {
   createdAt: string;
 }
 
+/** Rekaman brain dimuat per halaman lewat `listBrainRecordings`, bukan di sini (docs/PLAN.md bagian 32). */
 export interface BrainDetail extends BrainItem {
-  recordings: BrainRecording[];
   /** Orang di Collective Brain (kosong untuk brain lain). */
   people: BrainPerson[];
   /** Undangan yang masih berlaku; hanya terbaca pemilik brain. */
@@ -139,21 +139,10 @@ export interface BrainDetail extends BrainItem {
 const personRow = z.object({ user_id: z.string(), name: z.string(), role: roleSchema, creator: z.boolean() });
 const inviteRow = z.object({ id: z.string(), role: z.enum(["editor", "viewer"]), expires_at: z.coerce.date(), created_at: z.coerce.date() });
 
-/** Satu brain beserta rekaman (dan anggotanya), atau `null` bila tidak ada atau tidak boleh dilihat pengguna. */
+/** Satu brain beserta anggotanya, atau `null` bila tidak ada atau tidak boleh dilihat pengguna. */
 export async function getBrain(databaseUrl: string, userId: string, brainId: string): Promise<BrainDetail | null> {
-  const [brainRows, recordingRows, peopleRows, inviteRows] = await Promise.all([
+  const [brainRows, peopleRows, inviteRows] = await Promise.all([
     readAsUser(databaseUrl, userId, (sql) => sql`select ${sql.unsafe(BRAIN_COLUMNS)} from brains b where b.id = ${brainId}`),
-    readAsUser(
-      databaseUrl,
-      userId,
-      (sql) => sql`select r.id, r.title, r.status, r.session_type, r.duration_ms, r.recorded_at,
-                          r.owner_id = current_setting('app.user_id', true) as mine, p.name as added_by
-                   from brain_recordings br
-                   join recordings r on r.id = br.recording_id
-                   left join profiles p on p.id = br.added_by
-                   where br.brain_id = ${brainId}
-                   order by r.recorded_at desc`,
-    ),
     // Pembuat lebih dulu, lalu anggota lain menurut waktu bergabung. Nama terlihat sesama anggota.
     readAsUser(
       databaseUrl,
@@ -187,20 +176,38 @@ export async function getBrain(databaseUrl: string, userId: string, brainId: str
       .array(inviteRow)
       .parse(inviteRows)
       .map((i) => ({ id: i.id, role: i.role, expiresAt: i.expires_at.toISOString(), createdAt: i.created_at.toISOString() })),
-    recordings: z
-      .array(memberRow)
-      .parse(recordingRows)
-      .map((r) => ({
-        id: r.id,
-        title: r.title,
-        status: r.status,
-        sessionType: r.session_type,
-        durationMs: r.duration_ms,
-        recordedAt: r.recorded_at.toISOString(),
-        mine: r.mine,
-        addedBy: r.added_by,
-      })),
   };
+}
+
+const sourcesRow = z.object({
+  ready: z.coerce.number(),
+  sources: z.array(z.object({ id: z.string(), title: z.string() })),
+});
+
+/**
+ * Bahan bagian summary brain tanpa memuat semua rekamannya: jumlah rekaman yang sudah selesai, dan judul rekaman yang
+ * dirujuk summary brain (yang masih ada di brain dan boleh dilihat pengguna).
+ */
+export async function getBrainSummarySources(
+  databaseUrl: string,
+  userId: string,
+  brainId: string,
+): Promise<{ readyCount: number; titles: Map<string, string> }> {
+  const rows = await readAsUser(
+    databaseUrl,
+    userId,
+    (sql) => sql`select
+                   (select count(*) from brain_recordings br join recordings r on r.id = br.recording_id
+                    where br.brain_id = ${brainId} and r.status = 'done') as ready,
+                   coalesce((select json_agg(json_build_object('id', r.id, 'title', r.title))
+                             from brain_summaries s
+                             cross join lateral jsonb_array_elements_text(s.recording_ids) as ref(id)
+                             join brain_recordings br on br.brain_id = s.brain_id and br.recording_id::text = ref.id
+                             join recordings r on r.id = br.recording_id
+                             where s.brain_id = ${brainId}), '[]'::json) as sources`,
+  );
+  const row = sourcesRow.parse(rows[0]);
+  return { readyCount: row.ready, titles: new Map(row.sources.map((s) => [s.id, s.title])) };
 }
 
 const toRecording = (r: z.infer<typeof memberRow>): BrainRecording => ({
@@ -238,7 +245,7 @@ export async function listBrainRecordings(
                    join recordings r on r.id = br.recording_id
                    left join profiles p on p.id = br.added_by
                    where br.brain_id = ${brainId} and (${pattern}::text is null or r.title ilike ${pattern})
-                   order by r.recorded_at desc
+                   order by r.recorded_at desc, r.id desc
                    limit ${RECORDINGS_PER_PAGE} offset ${offsetOf(page, RECORDINGS_PER_PAGE)}`,
     ),
   ]);

@@ -18,7 +18,7 @@ import { StatusBadge } from "@/components/recordings/status-badge";
 import { BlockSkeleton, ListSkeleton } from "@/components/ui/skeleton";
 import { requirePageUser } from "@/lib/auth/page";
 import { brainMeta, canEdit } from "@/lib/brains/labels";
-import { getBrain, getBrainSummary, getSummaryPrefs, listBrainRecordings, type BrainDetail } from "@/lib/brains/queries";
+import { getBrain, getBrainSummary, getBrainSummarySources, getSummaryPrefs, listBrainRecordings, type BrainDetail } from "@/lib/brains/queries";
 import { getBrainGraph } from "@/lib/concepts/queries";
 import { getBrainFeedback } from "@/lib/feedback/queries";
 import { listGlossary } from "@/lib/glossary/queries";
@@ -119,14 +119,13 @@ export default async function BrainPage({
 }
 
 async function BrainSummarySection({ brain, me }: { brain: BrainDetail; me: Me }) {
-  const [summary, graph, ownFeedback] = await Promise.all([
+  const [summary, graph, ownFeedback, { readyCount, titles }] = await Promise.all([
     getBrainSummary(me.databaseUrl, me.id, brain.id),
     getBrainGraph(me.databaseUrl, me.id, brain.id),
     getBrainFeedback(me.databaseUrl, me.id, brain.id),
+    getBrainSummarySources(me.databaseUrl, me.id, brain.id),
   ]);
-  const titleOf = new Map(brain.recordings.map((r) => [r.id, r.title]));
-  const sources = (summary?.recordingIds ?? []).map((rid) => ({ id: rid, title: titleOf.get(rid) ?? "Rekaman" }));
-  const readyCount = brain.recordings.filter((r) => r.status === "done").length;
+  const sources = (summary?.recordingIds ?? []).map((rid) => ({ id: rid, title: titles.get(rid) ?? "Rekaman" }));
   return (
     <>
       <BrainSummaryPanel brainId={brain.id} summary={summary} readyCount={readyCount} canEdit={canEdit(brain.role)} />

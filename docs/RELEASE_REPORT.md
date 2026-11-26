@@ -1,104 +1,118 @@
 # Release Report — Soedirman-Talx
 
-- **Tanggal:** 24 November 2026
-- **Commit:** `2dc01e4` (branch `fase-1`)
-- **Cakupan:** semua perubahan sejak `main` (`4f1705c..2dc01e4`):
-  - perbaikan 6 temuan MEDIUM dari release-gate sebelumnya;
-  - aturan kerja graphify di `CLAUDE.md`.
+- **Tanggal:** 26 November 2026
+- **Commit yang direview:** `5d9a6ce` (branch `fase-1`)
+- **Cakupan:** semua perubahan sejak `main` (`84fa838..5d9a6ce`):
+  - bagian 28 dan 31: modal Bagikan, halaman Kelola Link, token link berbagi terenkripsi (migrasi `0026`);
+  - perbaikan rekaman lama di rencana bagian 29;
+  - bagian 32: tombol kembali, susunan tombol halaman rekaman, Zona berbahaya, cari judul (migrasi `0027`), nomor
+    halaman, lazy-load, dan loading saat ganti bahasa.
 
 ## Vonis: GO dengan catatan
 
-Tahap 1 lulus. Tidak ada temuan CRITICAL, HIGH, atau MEDIUM. Keenam temuan MEDIUM dari laporan sebelumnya
-terverifikasi sudah tertutup. Ada 7 temuan LOW baru, dan tidak ada yang menghalangi rilis.
+- Tahap 1 lulus.
+- Tidak ada temuan CRITICAL atau HIGH.
+- Ada 2 temuan MEDIUM. Atas izin pemilik, keduanya langsung diperbaiki di commit berikutnya dan tesnya lulus (lihat
+  "Perbaikan").
+- Ada 7 temuan LOW. Tidak ada yang menghalangi rilis.
 
 ## Tahap 1 — Kesehatan build
 
 | Pemeriksaan | Hasil |
 |---|---|
-| `npm run check` (tipe, lint, unit) | Lulus: 144 tes, 100 dilewati (tes DB) |
+| `npm run check` (tipe, lint, unit) | Lulus: 154 tes, 108 dilewati (tes DB) |
 | `npm run build` | Lulus |
-| `npm run test:db` (Neon) | Lulus: 12 berkas, 100 tes. Dijalankan pada kode yang sama; sesudahnya hanya dokumen yang berubah. |
-| `npx playwright test` | Lulus: 12 tes |
+| `npm run test:db` (Neon) | Lulus: 13 berkas, 108 tes |
+| `npx playwright test` | Lulus: 13 tes |
 | `npm audit --omit=dev` | 13 moderate, tidak ada high/critical (sama dengan sebelumnya) |
 | File rahasia ter-track git | Tidak ada; yang ter-track hanya `.env.example` |
 
-Catatan: percobaan pertama Playwright gagal karena server pengembangan belum siap dalam 120 detik (kompilasi awal).
-Setelah server dinyalakan dan dipanaskan lebih dulu, semua tes lulus.
-
 ## Tahap 2 — Temuan
 
-### Perbaikan MEDIUM sebelumnya (terverifikasi tertutup)
+### CRITICAL / HIGH
 
-1. **M1, batas 30 hari link berbagi.** Aturan baris `share_links_create` mengikat `created_at` ke `now()` ±1 menit dan
-   `expires_at` ke `now()` + 30 hari 1 menit (migrasi `0025`, sudah berlaku di database). Kolom lain yang bisa diisi
-   saat INSERT tidak berdampak keamanan. Tes menutup celah lama (security, database).
-2. **M2, ambang "macet".** Sekarang 45 menit, konsisten di `retry/route.ts`, status rekaman, dan teks UI (code, react).
-3. **M3, id instance lanjutan.** Format `<id instance pertama>-h<hop>`. Langkah yang diulang memakai instance yang sudah
-   ada, dan tidak bentrok dengan rantai dari "Proses ulang" (code, typescript).
-4. **M4, permintaan keluar per potongan.** Satu transaksi per potongan; hop 6 potongan sekitar 24 permintaan
-   (performance, database).
-5. **M5, versi Collective Brain.** Paling banyak 5 per instance; tidak ada loop tanpa ujung, dan `saran-koneksi`
-   tetap jalan sekali di hop terakhir (code, performance).
-6. **M6, panel Bagikan.** Respons divalidasi skema Zod bersama di `src/lib/share/api.ts`. File ini aman diimpor klien
-   (typescript, react).
+Tidak ada.
 
-### LOW (baru)
+### MEDIUM (sudah diperbaiki)
 
-- **Link berbagi:**
-  - Bila jam Worker lebih cepat dari jam Neon lebih dari 1 menit, link 30 hari ditolak dengan pesan "Kamu tidak boleh
-    membagikan versi ini." Risiko yang sama sudah ada di aturan lama (`src/lib/share/store.ts`, migrasi `0025`).
-    Saran: hitung `expires_at` di SQL, atau bedakan galat RLS dari galat lain (security).
-  - Bila respons pembuatan link tidak valid, link mungkin sudah terbentuk walau UI menampilkan galat. Daftar link
-    dimuat ulang, jadi link itu terlihat dan bisa dicabut (`share-panel.tsx:95-99`, react).
-  - Skema respons longgar: tanggal hanya `z.string()`, dan `viewCount` bukan bilangan bulat non-negatif
-    (`src/lib/share/api.ts:12-13`, typescript).
-  - Bentuk respons server hanya dijaga tipe TypeScript, belum ada tes yang mem-parse keluaran `listShareLinks` dengan
-    skema bersama (typescript).
-- **Alur pemrosesan:**
-  - Hop terakhir menumpuk `versi-brain` dan `saran-koneksi`. Bila `saran-koneksi` gagal sampai 3 kali, permintaan
-    keluar bisa mendekati 50, dan saran koneksi hilang diam-diam. Rekaman tetap selesai (`workflow.ts:402-423`,
-    performance).
-  - Hop tambahan untuk lebih dari 5 brain mengulang langkah dasar (memuat seluruh transkrip dua kali). Ini tidak
-    melewati batas, tetapi boros (`workflow.ts`, performance).
-  - Catatan pemakaian satu potongan bisa tercatat dua kali bila hasil langkah hilang setelah commit. Ini bukan
-    regresi; celahnya lebih kecil dari sebelumnya (`store.ts:132-139`, code).
+1. **Urutan daftar berhalaman tanpa tie-breaker** (database-reviewer)
+   - Lokasi: `src/lib/recordings/queries.ts:57`, `src/lib/brains/queries.ts:68`, `:84`, `:241`.
+   - Dampak: rekaman yang dibuat pada waktu yang sama, misalnya hasil impor massal, bisa muncul dua kali atau terlewat di
+     batas halaman 1 dan 2.
+   - Perbaikan:
+     - ditambahkan `id desc` sebagai urutan kedua di keempat kueri;
+     - tes baru memeriksa bahwa 26 rekaman yang dibuat dalam satu transaksi terbagi ke halaman 1 dan 2 tanpa
+       tumpang tindih, dan urutannya sama di setiap pemanggilan.
+2. **`getBrain` masih memuat semua rekaman brain** (performance-optimizer)
+   - Lokasi: `src/lib/brains/queries.ts:146`, dipakai `src/app/(app)/brain/[id]/page.tsx`.
+   - Dampak: daftar rekaman brain sudah berhalaman, tetapi setiap kali halaman brain dibuka, semua rekaman brain tetap
+     dibaca. Brain bersama dengan ratusan rekaman jadi lambat.
+   - Perbaikan:
+     - `getBrain` tidak lagi memuat rekaman;
+     - fungsi baru `getBrainSummarySources` mengambil jumlah rekaman yang selesai dan judul rekaman yang dirujuk
+       summary brain dalam satu kueri;
+     - tes database baru mencakup pemilik dan orang luar;
+     - hasilnya dibandingkan dengan cara lama pada data nyata: cocok untuk satu-satunya brain yang sudah punya
+       summary (hanya jumlah yang dicetak).
 
-### LOW (dari laporan sebelumnya, masih terbuka)
+### LOW (belum diperbaiki, menunggu keputusan pemilik)
 
-- **Link berbagi:**
-  - Halaman publik menulis `view_count` di setiap kunjungan tanpa pembatas laju.
-  - `purge_share_links` dan `open_share_link` bisa dipanggil semua `app_user`. Tidak berbahaya.
-  - Tidak ada indeks `share_links (brain_id, recording_id)` dan `created_by`.
-  - Dua pembicara bernama sama mendapat satu label saat disamarkan. Nama tidak bocor.
-- **Panel Bagikan:**
-  - Efek pemuatan daftar link tanpa penanda batal.
-  - Pesan galat dari server yang tidak ada di kamus tampil dalam bahasa Indonesia.
-- **Alur pemrosesan dan AI:**
-  - Galat kuota AI masih dicoba ulang dua kali oleh Workflows sebelum gagal.
-  - Beberapa `console.error` lama mencatat objek galat utuh: `workflow.ts`, `brain.ts:175`, `format/route.ts:75`.
-  - Cast ganda `AI as unknown as AiRunner` di tiga tempat.
-  - Langkah pembicara membaca seluruh transkrip berulang kali.
-  - `findBrainCandidates` tidak memakai indeks HNSW untuk brain yang sangat besar.
-  - `status-panel.tsx:44` memakai cast tanpa Zod untuk respons polling status.
-- **Lain-lain:**
-  - `scheduled` tanpa tipe kembalian eksplisit.
-  - `extractJson` meneruskan `SyntaxError` tanpa konteks.
+1. **Kotak cari tidak ikut berubah saat alamat berubah dari luar**
+   - Ditemukan oleh typescript-reviewer dan react-reviewer.
+   - Lokasi: `src/components/nav/search-box.tsx:25-29`.
+   - Dampak: setelah tombol Kembali di browser, daftar sudah memakai kata baru, tetapi kotak masih menampilkan kata
+     lama.
+2. **Halaman di luar jangkauan tanpa tombol halaman** (code-reviewer)
+   - Lokasi: `src/app/(app)/beranda/page.tsx` dan halaman brain.
+   - Dampak: `?halaman=999` menampilkan "Halaman ini kosong" tanpa tautan kembali ke halaman terakhir.
+3. **`aria-current="page"` pada teks "Halaman n dari N"** (react-reviewer)
+   - Lokasi: `src/components/nav/pager.tsx:44`.
+   - Dampak: pembaca layar menyebut teks itu sebagai halaman aktif, padahal bukan tautan.
+4. **Modal Bagikan bisa tertutup saat teks diseret keluar kotak** (react-reviewer)
+   - Lokasi: `src/components/recordings/share-dialog.tsx:~153`.
+   - Dampak: link yang baru dibuat hilang dari layar, meski masih bisa disalin dari Kelola Link.
+5. **Cast `as ShareDuration` pada nilai pilihan masa berlaku** (typescript-reviewer)
+   - Lokasi: `src/components/recordings/share-dialog.tsx:204`.
+   - Dampak: hanya terjadi bila daftar pilihan salah ketik; API lalu menolak dengan galat 400.
+6. **Cari dengan 1–2 huruf tidak memakai indeks trigram** (performance-optimizer)
+   - Dampak: kueri memindai semua rekaman milik pengguna. Masih ringan untuk jumlah data per pengguna saat ini.
+7. **`listBrains` tanpa batas di halaman rekaman dan Kelola Link** (performance-optimizer)
+   - Ini kode lama, bukan regresi.
+   - Dampak: baru terasa bila satu pengguna punya sangat banyak brain.
 
-### Terverifikasi aman (ringkas)
+Satu catatan dari database-reviewer tidak dihitung sebagai temuan: `listBrainRecordings` belum punya indeks
+pendukung untuk urutan `recorded_at`. Indeks baru perlu bila satu brain berisi ribuan rekaman.
 
-- Aturan hak akses bagian 6 tetap terjaga. Migrasi `0025` hanya mempersempit izin INSERT dan tidak mengubah GRANT.
-- Snapshot dan journal Drizzle `0025` konsisten dengan migrasinya.
-- `saveChunkSegments` memenuhi RLS `usage_log` dan `recordings`, dan rollback bersama bila gagal.
-- Rekaman 3 jam aman: setiap hop dibatasi konstanta, dan `MAX_HOPS` 100 cukup.
-- Tidak ada rahasia di client component, dan token link tidak masuk log.
-- Folder `src/lib/audio/` dan `src/components/graph/` belum ada.
+### Diverifikasi aman
+
+- **Keamanan:** tidak ada temuan.
+  - Token hanya bisa diambil oleh yang boleh membagikan rekaman: lewat RLS `share_links_read`, dan hanya untuk link
+    yang aktif.
+  - Enkripsi memakai AES-GCM dengan IV acak, dan id link sebagai additionalData.
+  - Kunci hanya ada di server. Respons token memakai `no-store`, dan token maupun kunci tidak tercetak di log.
+  - Hapus rekaman dan brain tetap diperiksa di server lewat RLS.
+  - Pola pencarian di-escape dan dikirim sebagai parameter.
+- **Database:**
+  - migrasi `0026` dan `0027` hanya menambah;
+  - `schema.ts` dan snapshot cocok;
+  - semua kueri baru lewat `readAsUser` atau `withUser`;
+  - tes orang luar mencakup daftar, brain, header, chunk, token, dan konteks.
+- **React:**
+  - token dan kunci tidak terkirim ke klien;
+  - `<dialog>` modal bisa ditutup dengan Escape dan mengembalikan fokus;
+  - timer debounce dibersihkan;
+  - tombol Hapus di Zona berbahaya juga dijaga di submit.
+- **Performa:**
+  - jumlah kueri Neon per halaman antara sekitar 5 dan 11, jauh di bawah batas 50;
+  - debounce 350 ms;
+  - tidak ada pustaka berat baru.
+- **Tidak berubah di rentang ini:** perekam, `src/lib/pipeline/`, `src/lib/audio/`, dan `src/components/graph/`.
 
 ## Langkah berikutnya
 
-1. Push `fase-1`, lalu merge ke `main` (deploy) setelah pemilik mengizinkan.
-2. Setelah deploy:
-   - pastikan Cron Trigger `17 3 * * *` terdaftar di dasbor Cloudflare;
-   - uji link berbagi dari HP (buat, buka, cabut);
-   - pantau rekaman panjang berikutnya: rantai instance (`…-h1`, `…-h2`) dan tidak ada pemrosesan ganda.
-3. Temuan LOW dikerjakan bila pemilik setuju. Yang paling layak: pisahkan `saran-koneksi` ke instance sendiri, dan
-   hitung `expires_at` link di database.
+1. Pemilik mengisi rahasia `SHARE_TOKEN_KEY` di Cloudflare dengan nilai yang sama dengan `.env.local`. Tanpa rahasia
+   ini, membuat link baru di produksi gagal dengan galat 503.
+2. Merge `fase-1` ke `main` dengan fast-forward, hanya setelah pemilik mengizinkan.
+3. Setelah deploy, buat dan jalankan migrasi pencabutan link lama yang belum punya `token_ciphertext` (PLAN bagian 31).
+4. Pemilik mencoba salin otomatis dan lembar bagikan di HP.
+5. Temuan LOW diputuskan pemilik: diperbaiki sekarang atau nanti.

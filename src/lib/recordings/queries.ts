@@ -54,7 +54,7 @@ export async function listRecordings(
                    from recordings
                    where owner_id = current_setting('app.user_id', true)
                      and (${pattern}::text is null or title ilike ${pattern})
-                   order by created_at desc
+                   order by created_at desc, id desc
                    limit ${RECORDINGS_PER_PAGE} offset ${offsetOf(page, RECORDINGS_PER_PAGE)}`,
     ),
   ]);
