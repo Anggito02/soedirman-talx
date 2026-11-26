@@ -11,7 +11,7 @@ import { KhususAdd } from "@/components/recordings/khusus-add";
 import { ResummaryNotice, SummaryRequestPanel } from "@/components/recordings/summary-request";
 import { contextChanged } from "@/lib/pipeline/summary-context";
 import { getMapEdit } from "@/lib/maps/edit-store";
-import type { MindMapDoc } from "@/lib/maps/edit-doc";
+import type { ConceptDoc, MindMapDoc } from "@/lib/maps/edit-doc";
 import { PlayerProvider, TimeButton } from "@/components/recordings/player";
 import { RecapPanel } from "@/components/recordings/recap-panel";
 import { ScrollToSegment } from "@/components/recordings/scroll-to-segment";
@@ -231,7 +231,7 @@ async function RecordingBody({
 }) {
   const t = await getT();
   const owner = header.mine;
-  const [detail, ownFeedback, suggestions, version, extractions, baseEdit, versionEdit] = await Promise.all([
+  const [detail, ownFeedback, suggestions, version, extractions, baseEdit, versionEdit, baseConcept, versionConcept] = await Promise.all([
     getRecordingDetail(me.databaseUrl, me.id, header.id),
     getRecordingFeedback(me.databaseUrl, me.id, header.id),
     listSuggestions(me.databaseUrl, me.id, header.id),
@@ -240,9 +240,13 @@ async function RecordingBody({
     // Mind map hasil suntingan per versi summary (docs/PLAN.md bagian 35).
     owner && mainBrainId ? getMapEdit(me.databaseUrl, me.id, { recordingId: header.id, brainId: mainBrainId, kind: "mindmap" }) : null,
     selectedBrain ? getMapEdit(me.databaseUrl, me.id, { recordingId: header.id, brainId: selectedBrain.id, kind: "mindmap" }) : null,
+    owner && mainBrainId ? getMapEdit(me.databaseUrl, me.id, { recordingId: header.id, brainId: mainBrainId, kind: "concept" }) : null,
+    selectedBrain ? getMapEdit(me.databaseUrl, me.id, { recordingId: header.id, brainId: selectedBrain.id, kind: "concept" }) : null,
   ]);
   const editedView = (edit: typeof baseEdit) =>
     edit ? { doc: edit.doc as MindMapDoc, by: edit.editedBy, at: edit.editedAt } : null;
+  const conceptView = (edit: typeof baseConcept) =>
+    edit ? { doc: edit.doc as ConceptDoc, by: edit.editedBy, at: edit.editedAt } : null;
   if (!detail) return null;
   const { recording, chunks, segments, summary, speakers, recap } = detail;
   const baseReady = owner ? summary !== null : recording.status === "done";
@@ -330,6 +334,7 @@ async function RecordingBody({
             share={shareIcons(selectedBrain.id)}
             map={mapOf(version.summary.layers)}
             mindMapEdit={editedView(versionEdit)}
+            conceptEdit={conceptView(versionConcept)}
             editTarget={
               canEdit(selectedBrain.role)
                 ? { recordingId: recording.id, brainId: selectedBrain.id, canTakeOver: selectedBrain.type === "collective" && selectedBrain.role === "owner" }
@@ -360,6 +365,7 @@ async function RecordingBody({
           share={shareIcons(null)}
           map={mapOf(summary.layers)}
           mindMapEdit={editedView(baseEdit)}
+          conceptEdit={conceptView(baseConcept)}
           editTarget={mainBrainId ? { recordingId: recording.id, brainId: mainBrainId, canTakeOver: false } : null}
         />
         <SummaryFeedback key={summary.createdAt} endpoint={`/api/recordings/${recording.id}/feedback`} initial={ownFeedback} />

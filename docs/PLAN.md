@@ -2101,3 +2101,23 @@ untuk orang yang menerima link berbagi.
   - `src/app/api/recordings/[id]/peta/route.ts`.
 - **Diperiksa di browser** dengan rekaman uji sementara, yang sudah dihapus lagi: menyunting, simpan otomatis,
   keterangan disunting, riwayat, dan kunci lepas setelah selesai.
+
+**Status 27 November 2026, potongan 3 (editor peta konsep):** selesai di `fase-1`, belum di produksi.
+- **Logika sesi dipisah ke `map-edit-session.tsx`** dan dipakai kedua editor. Isinya pembuka dengan kunci, simpan
+  otomatis, perpanjang dan lepas kunci, urungkan, riwayat, dan "Kembalikan ke versi AI".
+- **Mode Daftar** (HP dan laptop):
+  - awan dengan judul yang bisa diubah, ditambah, dan dihapus bila sudah kosong;
+  - konsep: nama, definisi, pindah awan, tambah, hapus beserta hubungannya;
+  - hubungan: dari, label, ke, balik arah panah, tambah, hapus.
+- **Mode Kanvas** (laptop, mulai lebar 768 px):
+  - semua awan terbuka, dan konsep digeser langsung;
+  - posisinya disimpan relatif terhadap pojok awan, dan awan melebar mengikuti simpul yang digeser
+    (`cloud-layout.ts`);
+  - "Tata letak otomatis" membuang semua posisi.
+- **Tampilan baca:**
+  - peta konsep suntingan menggantikan peta AI;
+  - sumber, rank, dan bobot konsep asal AI diambil lagi dari peta AI (`docToRecordingMap`);
+  - keterangan "Disunting …" tampil di atas peta.
+- **Tes:** `src/lib/maps/concept-doc.test.ts` (konversi, operasi, dan posisi di tata letak).
+- **Diperiksa di browser** dengan rekaman uji sementara, yang sudah dihapus lagi: kanvas, geser, mode daftar, simpan,
+  keterangan disunting, dan kunci lepas.

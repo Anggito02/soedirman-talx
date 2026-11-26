@@ -24,6 +24,8 @@ export const recordingMapSchema = z.object({
       rank: z.number(),
       /** Konsep penghubung antarkelompok (peta brain, docs/PLAN.md bagian 33 potongan 2). */
       bridge: z.boolean().optional(),
+      /** Posisi hasil digeser pengguna, relatif terhadap pojok kiri atas awannya (bagian 35). */
+      pos: z.object({ x: z.number(), y: z.number() }).optional(),
     }),
   ),
   relations: z.array(

@@ -12,6 +12,7 @@ import {
   useSyncExternalStore,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
 import { edgeLabel, LABEL_HEIGHT, NODE_HEIGHT } from "@/lib/recordings/concept-layout";
 import { cloudNodeKey, initialOpenClouds, layoutRecordingMap, type MapEdge, type MapLayout, type MapNode } from "@/lib/recordings/cloud-layout";
@@ -535,7 +536,16 @@ const ConceptCards = memo(function ConceptCards({
  * `kind`: `recording` untuk peta rekaman (garis putus-putus = hubungan lemah), `brain` untuk peta brain (garis tebal =
  * disebut di lebih banyak rekaman, bingkai kuning = konsep penghubung antarkelompok).
  */
-export function KnowledgeMap({ map, kind = "recording" }: { map: RecordingMap; kind?: "recording" | "brain" }) {
+export function KnowledgeMap({
+  map,
+  kind = "recording",
+  header,
+}: {
+  map: RecordingMap;
+  kind?: "recording" | "brain";
+  /** Keterangan "Disunting …" dan tombol "Sunting" (docs/PLAN.md bagian 35). */
+  header?: ReactNode;
+}) {
   const t = useT();
   const [open, setOpen] = useState<ReadonlySet<string>>(() => initialOpenClouds(map));
   const [picked, setPicked] = useState<string | null>(null);
@@ -633,6 +643,7 @@ export function KnowledgeMap({ map, kind = "recording" }: { map: RecordingMap; k
   return (
     <figure className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
+        {header}
         <p className="text-sm text-muted-foreground">
           <span className="hidden sm:inline">{t("Seret latar untuk menggeser, Ctrl + gulir untuk memperbesar.")} </span>
           <span className="sm:hidden">{t("Ketuk Layar penuh untuk menggeser dan mencubit peta.")} </span>

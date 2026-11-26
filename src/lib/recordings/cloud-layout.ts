@@ -193,11 +193,18 @@ export function layoutRecordingMap(map: RecordingMap, open: ReadonlySet<string>)
     const area = items.reduce((sum, it) => sum + (it.w + ITEM_GAP) * (it.h + ITEM_GAP), 0);
     const maxW = Math.max(420, Math.min(1100, Math.sqrt(area) * 1.5), ...items.map((it) => it.w));
     const packed = pack(items, maxW);
+    // Posisi hasil digeser pengguna (docs/PLAN.md bagian 35) menggantikan posisi otomatis; awan melebar mengikutinya.
+    const posOf = new Map(map.concepts.filter((c) => c.cloud === cloud.id && c.pos).map((c) => [c.key, c.pos!]));
     const nodes = items.flatMap((it, i) =>
-      it.nodes.map((n) => ({ ...n, x: n.x + packed.offsets[i].x + CLOUD_PAD, y: n.y + packed.offsets[i].y + CLOUD_PAD + CLOUD_HEADER })),
+      it.nodes.map((n) => {
+        const pos = posOf.get(n.key);
+        return pos
+          ? { ...n, x: Math.max(pos.x, CLOUD_PAD + n.w / 2), y: Math.max(pos.y, CLOUD_PAD + CLOUD_HEADER + NODE_HEIGHT / 2) }
+          : { ...n, x: n.x + packed.offsets[i].x + CLOUD_PAD, y: n.y + packed.offsets[i].y + CLOUD_PAD + CLOUD_HEADER };
+      }),
     );
-    const w = Math.max(packed.w + CLOUD_PAD * 2, pillWidth(cloud.judul) + 80);
-    const h = packed.h + CLOUD_PAD * 2 + CLOUD_HEADER;
+    const w = Math.max(packed.w + CLOUD_PAD * 2, pillWidth(cloud.judul) + 80, ...nodes.map((n) => n.x + n.w / 2 + CLOUD_PAD));
+    const h = Math.max(packed.h + CLOUD_PAD * 2 + CLOUD_HEADER, ...nodes.map((n) => n.y + NODE_HEIGHT / 2 + CLOUD_PAD));
     return { cloud, count, open: true, w, h, nodes };
   });
 

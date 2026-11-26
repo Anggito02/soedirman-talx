@@ -1476,4 +1476,61 @@ export const EN: Record<string, string> = {
   // Bagian 35: tombol tutup penyunting.
   "Selesai menyunting":
     "Done editing",
+  // Bagian 35: peta konsep yang bisa disunting.
+  "Ada konsep atau awan tanpa nama. Isi dulu supaya bisa disimpan.":
+    "A concept or cloud has no name. Fill it in so it can be saved.",
+  "Awan":
+    "Cloud",
+  "Awan baru":
+    "New cloud",
+  "Balik arah panah":
+    "Reverse arrow",
+  "Dari konsep":
+    "From concept",
+  "Definisi singkat (boleh kosong)":
+    "Short definition (optional)",
+  "Definisi {nama}":
+    "Definition of {nama}",
+  "Hapus awan kosong":
+    "Delete empty cloud",
+  "Hapus hubungan":
+    "Delete relation",
+  "Hapus konsep {nama}":
+    "Delete concept {nama}",
+  "Hubungan":
+    "Relations",
+  "Judul awan":
+    "Cloud title",
+  "Kanvas":
+    "Canvas",
+  "Kanvas peta konsep":
+    "Concept map canvas",
+  "Ke konsep":
+    "To concept",
+  "Kembalikan peta konsep ke versi AI? Suntinganmu bisa dipulihkan lagi lewat Urungkan atau Riwayat.":
+    "Restore the concept map to the AI version? Your edits can be brought back with Undo or History.",
+  "Konsep baru":
+    "New concept",
+  "Konsep terpilih":
+    "Selected concept",
+  "Label hubungan {dari} ke {ke}":
+    "Relation label from {dari} to {ke}",
+  "Nama konsep":
+    "Concept name",
+  "Seret konsep untuk memindahkan posisinya. Klik konsep untuk mengubah nama, definisi, atau awannya.":
+    "Drag a concept to move it. Click a concept to change its name, definition, or cloud.",
+  "Sunting peta konsep":
+    "Edit concept map",
+  "Tambah awan":
+    "Add cloud",
+  "Tambah hubungan":
+    "Add relation",
+  "Tambah konsep":
+    "Add concept",
+  "Tampilan penyunting":
+    "Editor view",
+  "Tata letak otomatis":
+    "Automatic layout",
+  "mis. membiayai":
+    "e.g. funds",
 };

@@ -96,6 +96,12 @@ Sudah di `fase-1`. Migrasi `0031` (tabel baru) sudah dijalankan.
   - Buka di dua perangkat sekaligus. Perangkat kedua harus melihat "Sedang disunting …" dan tidak bisa menyimpan.
   - Biarkan editor terbuka 2 menit tanpa disentuh: editor menutup sendiri dan kuncinya lepas.
 - Di Collective Brain (versi tim): editor bisa menyunting, viewer hanya membaca, dan pemilik brain bisa "Ambil alih".
+- **Peta konsep (potongan 3):** Peta pengetahuan → Peta konsep → **Sunting**.
+  - Di laptop terbuka mode **Kanvas**: geser beberapa konsep, klik satu konsep lalu ganti nama dan definisinya.
+  - Pindah ke mode **Daftar**: tambah awan baru, pindahkan konsep ke awan itu, tambah hubungan dan beri label, lalu
+    klik ⇄ untuk membalik arah panah.
+  - Klik **Selesai menyunting**: peta harus menampilkan posisi dan isi baru, dengan keterangan "Disunting …".
+  - Di HP hanya mode Daftar yang tersedia.
 
 ## Catatan umum
 
