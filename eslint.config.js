@@ -9,6 +9,8 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   // Skrip Node di luar aplikasi (uji dan alat bantu).
   { files: ["**/*.mjs"], languageOptions: { globals: globals.node } },
+  // Service worker ditulis tanpa build (docs/PLAN.md bagian 25).
+  { files: ["public/sw.js"], languageOptions: { sourceType: "script", globals: globals.serviceworker } },
   {
     files: ["**/*.{ts,tsx}"],
     languageOptions: { globals: { ...globals.browser, ...globals.node } },

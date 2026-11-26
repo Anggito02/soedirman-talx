@@ -60,6 +60,19 @@ Sudah di `fase-1`. Migrasi `0030` sudah dijalankan; kode lama di produksi tidak 
 - **Halaman Main Brain:** setelah rekaman dilepas, ringkasan Main Brain tetap ada tetapi ditandai perlu disusun ulang.
 - **Koreksi transkrip** pada rekaman di luar Main Brain tetap menambah kamus Main Brain.
 
+### Fase 5 bagian 4: membaca tanpa internet
+
+Ini hanya bisa diuji setelah deploy ke produksi, atau lewat server lokal di laptop.
+- Saat online, buka Beranda dan 2–3 rekaman (lewat klik biasa). Tunggu beberapa detik di tiap halaman.
+- Nyalakan **mode pesawat**, lalu tutup dan buka lagi aplikasinya (atau muat ulang halaman).
+  - Beranda dan rekaman yang tadi dibuka harus tetap tampil, lengkap dengan summary dan transkrip ("Tampilkan
+    transkrip lengkap").
+  - Di atas halaman ada bilah kuning "Kamu sedang offline…".
+  - Rekaman yang belum pernah dibuka menampilkan halaman "Kamu sedang offline" dengan tautan ke Beranda.
+- Matikan mode pesawat: bilahnya hilang dan semuanya normal lagi.
+- **Privasi:** klik Keluar, lalu nyalakan mode pesawat dan buka aplikasi. Tidak boleh ada summary yang tampil.
+- Coba di Android (Chrome) dan iPhone (Safari dan aplikasi yang dipasang).
+
 ## Catatan umum
 
 - Pengaturan "lanjut otomatis setelah limit" tidak tersedia di aplikasi Claude. Yang saya nyalakan adalah "tetap

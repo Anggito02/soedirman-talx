@@ -1159,7 +1159,56 @@ Bagian 1–3 lulus release-gate (GO dengan catatan; 1 HIGH perekam sudah diperba
   `Page.getInstallabilityErrors` di Chrome: tanpa galat. Tes `e2e/pwa.spec.ts` menjaganya.
 - Petunjuk khusus Android (menu ⋮ → "Instal aplikasi") tampil bila Chrome belum menawarkan tombol pasang.
 
-Bagian 4 belum dikerjakan.
+**Rancangan teknis bagian 4 (membaca tanpa internet)**, ditulis 27 November 2026 sebelum dikerjakan:
+- **Service worker** `public/sw.js`, cakupan seluruh aplikasi, didaftarkan dari kerangka halaman login
+  (`(app)/layout.tsx`).
+- **Halaman yang disimpan:** hanya halaman rekaman (`/rekaman/<id>`, tanpa subhalaman) dan Beranda (`/beranda`, supaya
+  aplikasi yang dipasang tetap terbuka saat offline).
+  - Simpanan diambil dari respons yang memang dibuka pengguna, tanpa permintaan tambahan ke server. Dengan begitu
+    tidak ada biaya CPU Worker tambahan.
+  - Halaman lain, API, link berbagi publik, dan halaman masuk tidak pernah disimpan.
+- **Pemisahan per akun:**
+  - Respons halaman ditahan sebentar di memori service worker. Halaman itu sendiri, setelah tampil, mengirim kunci
+    akunnya (SHA-256 dari id pengguna, yang dikirim server ke halaman).
+  - Baru setelah itu respons disimpan ke cache khusus akun tersebut (`baca-<kunci>`).
+  - Akibatnya, halaman tidak pernah tersimpan di cache akun yang salah, walau akun berganti tanpa keluar.
+  - Saat akun lain melapor, simpanan akun sebelumnya dihapus. Jadi di satu perangkat hanya ada simpanan satu akun.
+- **Keluar akun:** tombol Keluar menghapus semua cache `baca-*` dan kunci akun sebelum sesi diakhiri.
+- **Batas:** 30 halaman terakhir per akun; yang paling lama dibuang.
+- **Saat offline:**
+  - navigasi ke halaman yang pernah dibuka mendapat salinan terakhirnya;
+  - halaman yang belum pernah dibuka mendapat halaman offline sederhana dari service worker;
+  - berkas JS/CSS hasil build (`/assets/`) disimpan terpisah (cache statis, bukan data pribadi) supaya salinan halaman
+    tetap interaktif;
+  - selama offline, klik tautan internal menjadi navigasi penuh, supaya dilayani service worker, bukan lewat
+    permintaan data React yang pasti gagal;
+  - bilah "Kamu sedang offline" tampil di kerangka halaman.
+- **Tidak berubah:** perekaman, upload, audio, dan semua fitur AI tetap butuh internet. Transkrip tersimpan bersama
+  halaman rekamannya (bagian Transkrip memakai `<details>`, jadi tetap bisa dibuka tanpa JavaScript).
+- **Tes:**
+  - unit untuk aturan halaman yang boleh disimpan;
+  - e2e untuk halaman offline tanpa login;
+  - pemeriksaan isi cache di browser. Uji mode pesawat di HP oleh pemilik.
+
+**Status 27 November 2026:** bagian 4 selesai di `fase-1`, belum di produksi.
+- **Ada satu tambahan dari rancangan.** Halaman yang dibuka lewat navigasi di dalam aplikasi (klik tautan) tidak lewat
+  service worker sebagai dokumen.
+  - HTML-nya diambil sekali di latar belakang, paling sering sekali per 5 menit per halaman.
+  - Biayanya satu permintaan halaman tambahan, tanpa AI.
+  - Penanda akun (`data-akun-baca`) diperiksa sebelum halaman disimpan.
+- **Berkas:**
+  - `public/sw.js`;
+  - `src/components/app/offline-reader.tsx` (pendaftaran, laporan halaman, bilah offline, dan klik offline menjadi
+    navigasi penuh);
+  - `src/lib/pwa/offline.ts` (kunci akun, dan pembersihan saat Keluar).
+- **Tes:**
+  - `src/lib/pwa/sw.test.ts`: aturan halaman, respons, dan penanda akun;
+  - `e2e/offline.spec.ts`: halaman offline tanpa login.
+- **Diperiksa di browser:**
+  - Beranda dan halaman rekaman masuk cache akun, baik dibuka langsung maupun lewat klik;
+  - salinannya lengkap: summary, transkrip, dan penanda akun;
+  - bilah offline tampil.
+- **Belum diuji:** mode pesawat di HP, oleh pemilik.
 
 ## 26. Rekaman panjang, jeda, dan pilih brain saat merekam
 

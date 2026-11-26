@@ -1355,4 +1355,7 @@ export const EN: Record<string, string> = {
     "This recording is no longer in Main Brain, but the summary below was still built with your personal context and summary preferences.",
   "Susun ulang summary":
     "Rebuild summary",
+  // Fase 5 bagian 4: membaca tanpa internet.
+  "Kamu sedang offline. Summary dan transkrip yang pernah dibuka tetap bisa dibaca; merekam dan fitur AI butuh internet.":
+    "You are offline. Summaries and transcripts you have opened can still be read; recording and AI features need internet.",
 };

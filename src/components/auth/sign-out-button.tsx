@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { getAuthClient } from "@/lib/auth/client";import { useT } from "@/lib/i18n/client";
+import { getAuthClient } from "@/lib/auth/client";
+import { useT } from "@/lib/i18n/client";
+import { forgetOfflinePages } from "@/lib/pwa/offline";
 
 
 export function SignOutButton() {
@@ -15,6 +17,8 @@ export function SignOutButton() {
     setPending(true);
     setFailed(false);
     try {
+      // Simpanan halaman untuk dibaca offline berisi data pribadi, jadi dihapus sebelum keluar (bagian 25).
+      await forgetOfflinePages();
       const result = await (await getAuthClient()).signOut();
       if (result.error) throw new Error(result.error.message);
       // Hanya beralih setelah sesi benar-benar berakhir; kalau tidak, /masuk akan
