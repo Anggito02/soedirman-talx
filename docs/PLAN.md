@@ -14,7 +14,7 @@ berubah di tengah jalan, ubah dokumen ini dulu, baru kodenya.
 
 Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menutup pekerjaan.
 
-**Sudah di produksi** (`main` = commit `84fa838`):
+**Sudah di produksi** (`main` = commit `3b261e4`, deploy 26 November 2026):
 - Fase 0–4 selesai.
 - Fase 5 bagian 1–3: aplikasi bisa dipasang di HP, tampilan layar kecil, dan perekam tahan gangguan.
 - Bagian 26:
@@ -23,17 +23,18 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
   - jeda saat merekam;
   - pilih brain di Rekam dan Upload.
 - Bagian 27: link berbagi publik berbatas waktu.
-- Perbaikan 6 temuan MEDIUM release-gate (release-gate 24 November 2026: GO dengan catatan, `docs/RELEASE_REPORT.md`).
+- Perbaikan 6 temuan MEDIUM release-gate (release-gate 24 November 2026: GO dengan catatan).
+- Bagian 28, 31, dan 32:
+  - modal Bagikan, halaman Kelola Link dengan link yang bisa disalin lagi;
+  - tombol kembali, Zona berbahaya, cari judul, nomor halaman, lazy-load, dan loading saat ganti bahasa.
+
+  Release-gate 26 November 2026: GO dengan catatan, dan dua temuan MEDIUM-nya sudah diperbaiki
+  (`docs/RELEASE_REPORT.md`). Migrasi `0028` mencabut 2 link lama yang tidak bisa disalin lagi.
 
 **Belum selesai, urut prioritas:**
-1. **Bagian 28, 31, dan 32** (modal Bagikan, halaman Kelola Link, navigasi, Zona berbahaya, cari judul, nomor halaman,
-   lazy-load) sudah dikerjakan di `fase-1`, belum di produksi. Release-gate 26 November 2026: GO dengan catatan.
-   Dua temuan MEDIUM-nya sudah diperbaiki, dan 7 temuan LOW menunggu keputusan pemilik (`docs/RELEASE_REPORT.md`).
-   Sisa pekerjaannya:
-   - pemilik mengisi `SHARE_TOKEN_KEY` di Cloudflare (di `.env.local` sudah, dan uji di browser sudah lulus);
-   - merge ke `main` setelah pemilik mengizinkan;
-   - salin otomatis dan lembar bagikan dicoba di HP;
-   - migrasi pencabutan link lama dijalankan setelah deploy (lihat status bagian 31).
+1. **Sisa rilis bagian 28, 31, dan 32:**
+   - 7 temuan LOW release-gate menunggu keputusan pemilik;
+   - salin otomatis dan lembar bagikan dicoba di HP.
 2. **Fitur baru yang sudah disepakati, belum dikerjakan:**
    - bagian 29: summary dibuat lewat tombol, dengan pengaturan "Buat summary otomatis";
    - bagian 30: rekaman bisa lepas dari Main Brain. Bagian ini memakai tombol susun ulang dari bagian 29.
@@ -45,7 +46,8 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
    - Android sudah lulus: layar terkunci, pindah aplikasi, dan jaringan mati.
 6. **Keputusan terbuka:** kutipan pendek di "Tema dan kutipan" rekaman wawancara ikut di link berbagi. Pemilik belum
    memutuskan apakah dikeluarkan (bagian 27, Status).
-7. **Belum dimulai:** Fase 5 bagian 4 (membaca summary dan transkrip tanpa internet, bagian 25), lalu usulan Fase 6 di bagian 14.
+7. **Belum dimulai:** Fase 5 bagian 4 (membaca summary dan transkrip tanpa internet, bagian 25). Usulan Fase 6 di
+   bagian 14 (link berbagi publik) sudah selesai lewat bagian 27, jadi belum ada fase baru sesudah ini.
 
 **Tidak dikerjakan dulu, atas keputusan pemilik:** uji bahasa daerah, ganti ke model frontier, dan Workers Paid.
 Ketiganya menunggu setelah fase testing.
@@ -1457,9 +1459,10 @@ berbagi untuk satu rekaman. Modal Bagikan (bagian 28) menjadi ringkas, hanya unt
   - tes database bahwa `GET /api/shares/[id]` hanya mengembalikan token bagi yang boleh melihat link itu;
   - uji di browser: buat link dari halaman, salin ulang, cabut, dan tampilan HP.
 
-**Status 25 November 2026 (bagian 28 dan 31):** dikerjakan di branch `fase-1`, belum di produksi.
+**Status 26 November 2026 (bagian 28 dan 31):** di produksi sejak commit `3b261e4`.
 - **Database:** migrasi `0026_share_token_ciphertext` (kolom `token_ciphertext` dan CHECK bentuknya) sudah diterapkan
-  ke Neon. Migrasi kedua (mencabut link tanpa `token_ciphertext`) belum dibuat; dibuat dan dijalankan setelah deploy.
+  ke Neon. Migrasi kedua `0028_revoke_legacy_share_links` (mencabut link aktif tanpa `token_ciphertext`) dijalankan
+  26 November 2026 setelah deploy, dan mencabut 2 link lama.
 - **Kode:**
   - enkripsi di `src/lib/share/token-crypto.ts`, kunci dari `src/lib/share/key.ts` (`SHARE_TOKEN_KEY`, terdaftar di
     `cloudflare.config.ts` dan `.env.example`);
@@ -1485,10 +1488,10 @@ berbagi untuk satu rekaman. Modal Bagikan (bagian 28) menjadi ringkas, hanya unt
       mentah dari browser.
   - Belum diuji: salin otomatis ke clipboard (panel browser bawaan menolak izin clipboard) dan lembar bagikan HP. Perlu
     dicoba di HP sungguhan.
-- **Sebelum merge ke `main`:**
-  1. pemilik mengisi `SHARE_TOKEN_KEY` di Cloudflare (`npx wrangler secret put SHARE_TOKEN_KEY`) dengan nilai yang sama
-     dengan `.env.local`. Tanpa kunci, membuat link gagal dengan pesan "kunci server belum diatur";
-  2. setelah deploy, jalankan migrasi pencabutan link lama.
+- **Rilis (26 November 2026):**
+  1. pemilik mengisi `SHARE_TOKEN_KEY` di Cloudflare dengan nilai yang sama dengan `.env.local`. Tanpa kunci,
+     membuat link gagal dengan pesan "kunci server belum diatur";
+  2. setelah deploy, migrasi `0028` mencabut link lama.
 
 ## 32. Navigasi, tombol halaman rekaman, pencarian, dan halaman daftar
 
@@ -1508,7 +1511,7 @@ Disepakati dengan pemilik proyek lewat tanya jawab, 25 November 2026.
 Pengaturan dan tombol ID/EN. Pilihan tujuan langsung tersorot dengan spinner dan teks "Mengganti bahasa ke …" sampai
 halaman tampil dalam bahasa baru. Diuji di browser.
 
-**Status 26 November 2026:** selesai di branch `fase-1`, belum di produksi.
+**Status 26 November 2026:** di produksi sejak commit `3b261e4` (release-gate GO dengan catatan).
 - **Database:** migrasi `0027_recording_title_search` (ekstensi `pg_trgm` dan indeks GIN trigram pada judul rekaman)
   sudah diterapkan ke Neon.
 - **Kode:**
