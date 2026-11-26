@@ -34,7 +34,7 @@ export default async function BagikanPage({ params }: { params: Promise<{ token:
     );
   }
 
-  const { snapshot, expiresAt } = opened;
+  const { snapshot, expiresAt, edits } = opened;
   const speakerOf = (sumber: number[]) => snapshot.quoteSpeakers[sumber.join(",")] ?? null;
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-5 py-8 sm:px-8 lg:py-12">
@@ -51,10 +51,21 @@ export default async function BagikanPage({ params }: { params: Promise<{ token:
         </div>
       </header>
 
-      <Summary layers={snapshot.layers} title={snapshot.title} timeOf={() => null} speakerOf={speakerOf} map={snapshot.map ?? null} />
+      <Summary
+        layers={snapshot.layers}
+        title={snapshot.title}
+        timeOf={() => null}
+        speakerOf={speakerOf}
+        map={snapshot.map ?? null}
+        // Suntingan peta selalu yang terbaru, tanpa nama penyunting (docs/PLAN.md bagian 35).
+        mindMapEdit={edits.mindMap ? { doc: edits.mindMap.doc, by: null, at: edits.mindMap.at } : null}
+        conceptEdit={edits.concept ? { doc: edits.concept.doc, by: null, at: edits.concept.at } : null}
+      />
 
       <footer className="border-t border-border pt-6 text-sm text-muted-foreground">
-        {t("Salinan ini dibuat saat link dibagikan dan tidak ikut berubah. Dibuat dengan Soedirman-Talx.")}</footer>
+        {edits.mindMap || edits.concept
+          ? t("Summary ini salinan saat link dibagikan; mind map dan peta konsep yang disunting selalu menampilkan suntingan terbaru. Dibuat dengan Soedirman-Talx.")
+          : t("Salinan ini dibuat saat link dibagikan dan tidak ikut berubah. Dibuat dengan Soedirman-Talx.")}</footer>
     </main>
   );
 }

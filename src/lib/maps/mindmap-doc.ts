@@ -192,3 +192,15 @@ export function flatten(doc: MindMapDoc): Array<{ node: MindMapEditNode; depth: 
   visit(doc.branches, 0, null);
   return out;
 }
+
+/** Mengganti teks yang bisa dibaca (pusat, teks, catatan, pengusul) lewat `fn`, mis. untuk menyamarkan nama. */
+export function mapMindMapDocText(doc: MindMapDoc, fn: (text: string) => string): MindMapDoc {
+  const convert = (node: MindMapEditNode): MindMapEditNode => ({
+    ...node,
+    text: fn(node.text),
+    ...(node.note ? { note: fn(node.note) } : {}),
+    ...(node.by ? { by: fn(node.by) } : {}),
+    children: node.children.map(convert),
+  });
+  return { ...doc, center: fn(doc.center), branches: doc.branches.map(convert) };
+}

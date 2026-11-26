@@ -158,3 +158,12 @@ export function clearPositions(doc: ConceptDoc): ConceptDoc {
 
 /** Awan "Lain-lain" bawaan AI tetap boleh dipakai; id-nya dipertahankan. */
 export const isOtherCloud = (id: string) => id === OTHER_CLOUD;
+
+/** Mengganti teks yang bisa dibaca (judul awan, nama dan definisi konsep, label hubungan) lewat `fn`. */
+export function mapConceptDocText(doc: ConceptDoc, fn: (text: string) => string): ConceptDoc {
+  return {
+    clouds: doc.clouds.map((c) => ({ ...c, judul: fn(c.judul) })),
+    concepts: doc.concepts.map((c) => ({ ...c, nama: fn(c.nama), definisi: fn(c.definisi) })),
+    relations: doc.relations.map((r) => ({ ...r, label: fn(r.label) })),
+  };
+}

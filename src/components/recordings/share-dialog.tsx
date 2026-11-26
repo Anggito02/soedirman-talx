@@ -221,6 +221,12 @@ export function ShareDialogProvider({
               className="size-4 accent-[var(--nila)]"
             />
             {t("Samarkan nama pembicara (diganti Pembicara 1, 2, …)")}</label>
+          {/* Suntingan peta selalu tampil versi terbarunya (docs/PLAN.md bagian 35). */}
+          <p className="-mt-3 text-sm text-muted-foreground">
+            {anonymize
+              ? t("Mind map dan peta konsep yang kamu sunting ikut tampil versi terbarunya. Nama pembicara di suntingan disamarkan, tetapi nama lain yang kamu ketik sendiri tidak.")
+              : t("Mind map dan peta konsep yang kamu sunting ikut tampil versi terbarunya, juga setelah link dibuat.")}
+          </p>
 
           <Button className="h-11 w-fit gap-2 px-5" onClick={create} disabled={busy}>
             {busy ? <Spinner /> : <Link2 aria-hidden="true" className="size-4" />}

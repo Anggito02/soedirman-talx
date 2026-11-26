@@ -2121,3 +2121,24 @@ untuk orang yang menerima link berbagi.
 - **Tes:** `src/lib/maps/concept-doc.test.ts` (konversi, operasi, dan posisi di tata letak).
 - **Diperiksa di browser** dengan rekaman uji sementara, yang sudah dihapus lagi: kanvas, geser, mode daftar, simpan,
   keterangan disunting, dan kunci lepas.
+
+**Status 27 November 2026, potongan 4 (link berbagi dan unduh):** selesai di `fase-1`, belum di produksi.
+- **Migrasi `0032`** (sudah dijalankan) memperbarui `open_share_link`. Fungsi itu kini juga mengembalikan:
+  - suntingan terbaru untuk versi summary link itu, dengan waktu suntingan tanpa nama penyunting;
+  - nama pembicara saat ini, hanya untuk link yang menyamarkan nama. Nama itu hanya dipakai server.
+- **Penyamaran:**
+  - diterapkan ke kolom teks suntingan saja (`mapMindMapDocText`, `mapConceptDocText`), bukan id atau penanda;
+  - modal Bagikan memberi tahu bahwa suntingan ikut tampil versi terbarunya, dan bahwa nama yang diketik sendiri
+    tidak ikut disamarkan.
+- **Penanda:**
+  - di halaman link: "Disunting manusia, {waktu}";
+  - di halaman rekaman: "Disunting {nama}, {waktu}";
+  - catatan kaki link menjelaskan bahwa summary adalah salinan, sedangkan peta yang disunting selalu terbaru.
+- **Unduh PNG/PDF** di mind map dan peta konsep (`map-download.tsx`), juga di peta brain:
+  - peta konsep: SVG disalin tanpa geser dan zoom, warna token diganti nilai nyata, lalu digambar ke kanvas;
+  - mind map: digambar sebagai kerangka bertingkat, dengan warna, penanda, dan catatan;
+  - PDF: gambar yang sama dicetak lewat dialog cetak browser.
+- **Tes:**
+  - tes database di `share-links.test.ts`: link lama ikut menampilkan suntingan baru, nama tersamar di link anonim,
+    dan versi tim tidak menampilkan suntingan versi dasar;
+  - PNG diperiksa di browser.

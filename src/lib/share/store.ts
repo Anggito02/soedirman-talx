@@ -8,7 +8,10 @@ import { getBrainVersion, getRecordingDetail, listExtractions } from "@/lib/reco
 import { recordingMapFor } from "@/lib/recordings/recording-map";
 import type { CreatedShareLink, ShareLinkItem } from "./api";
 import { MAX_ACTIVE_LINKS, SHARE_DURATIONS, SHARE_TOKEN_PATTERN, type ShareDuration } from "./durations";
-import { buildShareSnapshot, MAX_SNAPSHOT_CHARS, shareSnapshotSchema, type ShareSnapshot } from "./snapshot";
+import { anonymizer, buildShareSnapshot, MAX_SNAPSHOT_CHARS, shareSnapshotSchema, type ShareSnapshot } from "./snapshot";
+import { MAP_KINDS, parseMapDoc, type ConceptDoc, type MindMapDoc } from "@/lib/maps/edit-doc";
+import { mapMindMapDocText } from "@/lib/maps/mindmap-doc";
+import { mapConceptDocText } from "@/lib/maps/concept-doc";
 import { decryptShareToken, encryptShareToken } from "./token-crypto";
 
 /**
@@ -236,21 +239,49 @@ export async function revokeShareLink(db: string, userId: string, linkId: string
 }
 
 const openedRow = z.object({
-  opened: z.object({ snapshot: z.unknown(), expiresAt: z.coerce.date() }).nullable(),
+  opened: z
+    .object({
+      snapshot: z.unknown(),
+      expiresAt: z.coerce.date(),
+      // Suntingan peta terbaru dan, untuk link yang menyamarkan nama, nama pembicara saat ini (bagian 35).
+      edits: z.array(z.object({ kind: z.enum(MAP_KINDS), doc: z.unknown(), editedAt: z.coerce.date() })).default([]),
+      speakers: z.array(z.object({ speaker: z.number().int(), name: z.string() })).default([]),
+    })
+    .nullable(),
 });
+
+export interface SharedMapEdits {
+  mindMap: { doc: MindMapDoc; at: string } | null;
+  concept: { doc: ConceptDoc; at: string } | null;
+}
 
 /**
  * Membuka link untuk penerima tanpa login. `null` bila token salah bentuk, tidak ada, kedaluwarsa, atau dicabut:
  * semuanya tampil sama supaya link yang pernah ada tidak bisa ditebak.
  */
-export async function openShareLink(db: string, token: string): Promise<{ snapshot: ShareSnapshot; expiresAt: string } | null> {
+export async function openShareLink(
+  db: string,
+  token: string,
+): Promise<{ snapshot: ShareSnapshot; expiresAt: string; edits: SharedMapEdits } | null> {
   if (!SHARE_TOKEN_PATTERN.test(token)) return null;
   const hash = await hashInviteToken(token);
   const rows = await callAsAnonymous(db, (sql) => sql`select open_share_link(${hash}) as opened`);
   const opened = openedRow.parse(rows[0]).opened;
   if (!opened) return null;
   const snapshot = shareSnapshotSchema.safeParse(opened.snapshot);
-  return snapshot.success ? { snapshot: snapshot.data, expiresAt: opened.expiresAt.toISOString() } : null;
+  if (!snapshot.success) return null;
+  // Penerima selalu melihat suntingan terbaru (bagian 35). Nama pembicara disamarkan dengan aturan yang sama seperti
+  // salinan summary; nama yang diketik sendiri dan bukan nama pembicara tidak dikenali.
+  const hide = snapshot.data.anonymized ? anonymizer(opened.speakers) : (text: string) => text;
+  const edits: SharedMapEdits = { mindMap: null, concept: null };
+  for (const edit of opened.edits) {
+    const parsed = parseMapDoc(edit.kind, edit.doc);
+    if (!parsed.ok) continue;
+    const at = edit.editedAt.toISOString();
+    if (edit.kind === "mindmap") edits.mindMap = { doc: mapMindMapDocText(parsed.doc as MindMapDoc, hide), at };
+    else edits.concept = { doc: mapConceptDocText(parsed.doc as ConceptDoc, hide), at };
+  }
+  return { snapshot: snapshot.data, expiresAt: opened.expiresAt.toISOString(), edits };
 }
 
 /** Pembersihan harian: menghapus link yang kedaluwarsa atau dicabut lebih dari sehari lalu. */

@@ -225,6 +225,13 @@
       "when": 1795715201201,
       "tag": "0031_map_edits",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1795716872101,
+      "tag": "0032_share_link_edits",
+      "breakpoints": true
     }
   ]
 }

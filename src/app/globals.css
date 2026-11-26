@@ -253,6 +253,25 @@
   }
 }
 
+/* Unduh PDF peta (docs/PLAN.md bagian 35): saat mencetak, hanya gambar peta yang tampil. */
+@media print {
+  html[data-cetak] body > *:not([data-cetak-ini]) {
+    display: none !important;
+  }
+  html[data-cetak] [data-cetak-ini] img {
+    width: 100%;
+    height: auto;
+  }
+}
+[data-cetak-ini] {
+  display: none;
+}
+@media print {
+  html[data-cetak] [data-cetak-ini] {
+    display: block;
+  }
+}
+
 /* Satu-satunya gerak saat halaman dimuat: batang gelombang suara tumbuh dari kiri ke kanan. */
 @keyframes tumbuh {
   from {

@@ -96,7 +96,11 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
   const shownConcepts = rich && conceptEdit ? docToRecordingMap(conceptEdit.doc, rich) : rich;
   const conceptAiDoc = rich && editTarget ? recordingMapToDoc(rich) : null;
   const editedNote = (edit: { by: string | null; at: string | null }) =>
-    edit.at ? t("Disunting {nama}, {waktu}.", { nama: edit.by ?? t("seseorang"), waktu: formatDateTime(edit.at, t) }) : t("Disunting manusia.");
+    !edit.at
+      ? t("Disunting manusia.")
+      : edit.by
+        ? t("Disunting {nama}, {waktu}.", { nama: edit.by, waktu: formatDateTime(edit.at, t) })
+        : t("Disunting manusia, {waktu}.", { waktu: formatDateTime(edit.at, t) });
   const conceptHeader =
     conceptEdit || (editTarget && conceptAiDoc && rich) ? (
       <div className="flex flex-wrap items-center justify-between gap-2">

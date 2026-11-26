@@ -19,6 +19,7 @@ import { cloudNodeKey, initialOpenClouds, layoutRecordingMap, type MapEdge, type
 import { OTHER_CLOUD, type MapRelation, type RecordingMap } from "@/lib/recordings/recording-map";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
+import { MapDownload } from "./map-download";
 
 /**
  * Peta konsep berawan sebuah rekaman (docs/PLAN.md bagian 33). Konsep dikelompokkan per topik dalam awan yang bisa
@@ -554,6 +555,7 @@ export function KnowledgeMap({
   const [view, setViewState] = useState<View>(START);
   const [jump, setJump] = useState<{ key: string; n: number } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const figureId = useId();
 
   const shown = useMemo(() => (hideWeak ? { ...map, relations: map.relations.filter((r) => !r.weak) } : map), [map, hideWeak]);
   // Tata letak dihitung di browser saja, bukan di server saat render pertama: biayanya tumbuh dengan ukuran peta, dan
@@ -641,9 +643,12 @@ export function KnowledgeMap({
     );
 
   return (
-    <figure className="flex flex-col gap-6">
+    <figure id={figureId} className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
         {header}
+        <div className="-mb-1 flex justify-end">
+          <MapDownload source={{ kind: "svg", containerId: figureId }} filename={kind === "brain" ? "peta-brain" : "peta-konsep"} />
+        </div>
         <p className="text-sm text-muted-foreground">
           <span className="hidden sm:inline">{t("Seret latar untuk menggeser, Ctrl + gulir untuk memperbesar.")} </span>
           <span className="sm:hidden">{t("Ketuk Layar penuh untuk menggeser dan mencubit peta.")} </span>

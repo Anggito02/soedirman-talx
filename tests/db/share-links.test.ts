@@ -17,6 +17,7 @@ import {
   ShareError,
 } from "@/lib/share/store";
 import { importShareTokenKey, newShareTokenKey } from "@/lib/share/token-crypto";
+import { acquireMapLock, releaseMapLock, saveMapEdit } from "@/lib/maps/edit-store";
 
 /**
  * Link berbagi publik (docs/PLAN.md bagian 27, aturan 9 bagian 6) terhadap Neon sungguhan. Ayu pemilik rekaman dan
@@ -119,6 +120,29 @@ describe.skipIf(!url)("link berbagi", { timeout: 120_000 }, () => {
     expect(text).not.toContain("Ayu Lestari");
     expect(opened?.snapshot.title).toBe("Rapat Pembicara 1");
     expect(opened?.snapshot.layers.topik[0].isi).toBe("Pembicara 1 setuju. Rapat berikutnya Senin.");
+  });
+
+  it("link berbagi menampilkan suntingan mind map terbaru, dengan nama tersamar bila dipilih (bagian 35)", async () => {
+    const plain = await createShareLink(url, ayu.id, { recordingId: rec, brainId: null, duration: "1h", anonymize: false }, key);
+    const masked = await createShareLink(url, ayu.id, { recordingId: rec, brainId: null, duration: "1h", anonymize: true }, key);
+    expect((await openShareLink(url, plain.token))?.edits).toEqual({ mindMap: null, concept: null });
+    // Suntingan dibuat setelah link dibuat: link lama tetap menampilkannya.
+    const ayuMain = (await ensureAccount(url, ayu)).mainBrain.id;
+    const target = { recordingId: rec, brainId: ayuMain, kind: "mindmap" as const };
+    const doc = (text: string) => ({ center: "Rapat", form: "dasar" as const, branches: [{ id: "a", text, ms: null, origin: "user" as const, children: [] }] });
+    const lock = await acquireMapLock(url, ayu.id, target, { doc: doc("awal"), sourceHash: null });
+    if (!lock.ok) throw new Error("kunci gagal");
+    await saveMapEdit(url, ayu.id, target, { doc: doc("Ayu Lestari memimpin rapat"), baseVersion: lock.edit.version });
+    await releaseMapLock(url, ayu.id, target);
+    const shown = await openShareLink(url, plain.token);
+    expect(shown?.edits.mindMap?.doc.branches[0].text).toBe("Ayu Lestari memimpin rapat");
+    expect(shown?.edits.mindMap?.at).toBeTruthy();
+    const hidden = await openShareLink(url, masked.token);
+    expect(hidden?.edits.mindMap?.doc.branches[0].text).toBe("Pembicara 1 memimpin rapat");
+    expect(JSON.stringify(hidden)).not.toContain("Ayu Lestari");
+    // Link versi tim tidak menampilkan suntingan versi dasar.
+    const team = await createShareLink(url, ayu.id, { recordingId: rec, brainId: collective, duration: "1h", anonymize: false }, key);
+    expect((await openShareLink(url, team.token))?.edits.mindMap).toBeNull();
   });
 
   it("hanya pemilik rekaman untuk summary dasar; versi brain oleh editor Collective Brain", async () => {

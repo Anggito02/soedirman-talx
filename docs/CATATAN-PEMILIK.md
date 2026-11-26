@@ -102,6 +102,13 @@ Sudah di `fase-1`. Migrasi `0031` (tabel baru) sudah dijalankan.
     klik ⇄ untuk membalik arah panah.
   - Klik **Selesai menyunting**: peta harus menampilkan posisi dan isi baru, dengan keterangan "Disunting …".
   - Di HP hanya mode Daftar yang tersedia.
+- **Link berbagi (potongan 4):**
+  - buat link sebelum menyunting, lalu sunting mind map. Buka link-nya: suntingan terbaru harus tampil, dengan "Disunting
+    manusia, …";
+  - buat link dengan "Samarkan nama pembicara". Nama pembicara di suntingan harus berganti "Pembicara N".
+- **Unduh:** di mind map dan peta konsep ada tombol **PNG** dan **PDF**.
+  - PNG mengunduh gambar seluruh peta.
+  - PDF membuka dialog cetak; pilih "Simpan sebagai PDF". Coba juga di HP.
 
 ## Catatan umum
 

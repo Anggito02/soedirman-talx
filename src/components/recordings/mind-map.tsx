@@ -6,6 +6,7 @@ import type { MindMap, MindMapKind, MindMapNode } from "@/lib/recordings/mindmap
 import { formatDateTime } from "@/lib/recordings/format";
 import { cn } from "@/lib/utils";
 import { MindMapControls } from "./mind-map-controls";
+import { MapDownload } from "./map-download";
 import { TimeButton } from "./player";
 
 /**
@@ -132,13 +133,16 @@ export async function MindMapTree({
         <div className="flex flex-wrap items-center gap-1">
           {action}
           <MindMapControls />
+          <MapDownload source={{ kind: "mindmap", map }} filename={`mind-map-${map.center.slice(0, 40)}`} />
         </div>
       </div>
       {edited && (
         <p className="mt-2 text-sm text-muted-foreground">
-          {edited.at
-            ? t("Disunting {nama}, {waktu}.", { nama: edited.by ?? t("seseorang"), waktu: formatDateTime(edited.at, t) })
-            : t("Disunting manusia.")}
+          {!edited.at
+            ? t("Disunting manusia.")
+            : edited.by
+              ? t("Disunting {nama}, {waktu}.", { nama: edited.by, waktu: formatDateTime(edited.at, t) })
+              : t("Disunting manusia, {waktu}.", { waktu: formatDateTime(edited.at, t) })}
         </p>
       )}
       <ul aria-label={t("Cabang mind map")} className="mt-1 ml-5 flex flex-col border-l-2 border-nila/30">

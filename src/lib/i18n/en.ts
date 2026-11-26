@@ -1471,8 +1471,6 @@ export const EN: Record<string, string> = {
     "or drag a node here to make it a branch",
   "orang lain":
     "someone else",
-  "seseorang":
-    "someone",
   // Bagian 35: tombol tutup penyunting.
   "Selesai menyunting":
     "Done editing",
@@ -1533,4 +1531,19 @@ export const EN: Record<string, string> = {
     "Automatic layout",
   "mis. membiayai":
     "e.g. funds",
+  // Bagian 35: link berbagi dan unduh peta.
+  "Cetak atau simpan sebagai PDF":
+    "Print or save as PDF",
+  "Disunting manusia, {waktu}.":
+    "Edited by a person, {waktu}.",
+  "Gagal membuat gambar.":
+    "The image could not be created.",
+  "Mind map dan peta konsep yang kamu sunting ikut tampil versi terbarunya, juga setelah link dibuat.":
+    "Mind maps and concept maps you edit always show their latest version, even after the link is created.",
+  "Mind map dan peta konsep yang kamu sunting ikut tampil versi terbarunya. Nama pembicara di suntingan disamarkan, tetapi nama lain yang kamu ketik sendiri tidak.":
+    "Mind maps and concept maps you edit always show their latest version. Speaker names in your edits are hidden, but other names you typed yourself are not.",
+  "Summary ini salinan saat link dibagikan; mind map dan peta konsep yang disunting selalu menampilkan suntingan terbaru. Dibuat dengan Soedirman-Talx.":
+    "This summary is a copy from when the link was shared; edited mind maps and concept maps always show the latest edits. Made with Soedirman-Talx.",
+  "Unduh gambar PNG":
+    "Download PNG image",
 };
