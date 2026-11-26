@@ -43,6 +43,8 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
    - bagian 30: rekaman bisa lepas dari Main Brain. Bagian ini memakai tombol susun ulang dari bagian 29;
    - bagian 33: peta konsep dan mind map baru (awan per topik, mind map per jenis sesi, peta di HP). Riset dasarnya di
      `docs/riset-peta-pengetahuan.md`. Urutannya terhadap bagian 29 dan 30 menunggu keputusan pemilik.
+   - bagian 34: warna mode gelap yang lebih nyaman, dipilih dari 3 palet pratinjau;
+   - bagian 35: mind map dan peta konsep yang bisa disunting. **Paling akhir**, sesudah bagian 33.
 3. **Uji di HP oleh pemilik:**
    - jeda, link berbagi, dan perekaman di iPhone;
    - Android sudah lulus: layar terkunci, pindah aplikasi, dan jaringan mati.
@@ -1624,3 +1626,114 @@ Disepakati dengan pemilik proyek 26 November 2026 lewat tanya-jawab, berdasarkan
 
 **Status 26 November 2026:** disepakati, belum dikerjakan. Urutannya terhadap bagian 29 dan 30 menunggu keputusan
 pemilik.
+
+## 34. Warna mode gelap yang lebih nyaman
+
+Disepakati dengan pemilik proyek 26 November 2026 lewat tanya-jawab.
+
+**Keluhan pemilik:** kartu dan panel menyatu dengan latar, dan nuansa biru tua di semua tempat terasa terlalu suram.
+
+### Keputusan
+
+| Hal | Keputusan |
+|---|---|
+| Arah | **Tetap nila, lebih halus.** Identitas biru nila dipertahankan, tetapi latar dibuat lebih netral (abu kebiruan, kejenuhan biru diturunkan), lapisan latar → kartu → panel terangkat dibuat jelas berbeda, dan aksen diredam. |
+| Cakupan | Semua halaman aplikasi (Beranda, rekaman, brain, Pengaturan, modal, Kelola Link), peta konsep dan mind map, halaman link berbagi publik, serta halaman masuk dan halaman depan. |
+| Cara memilih | Dibuat **halaman pratinjau berisi 3 pilihan palet**, dengan contoh halaman rekaman, kartu, tombol, lencana, dan peta. Pemilik memilih satu sebelum kode aplikasi diubah. |
+| Mode terang | Tidak berubah. |
+
+### Rancangan teknis
+
+- **Warna hanya diubah lewat token** di `src/app/globals.css`. Kedua blok mode gelap (kelas `.dark` dan
+  `prefers-color-scheme: dark` untuk "ikuti perangkat") saat ini berisi nilai yang sama dua kali. Keduanya disatukan
+  supaya tidak bisa berbeda.
+- **Tiga tingkat permukaan:** latar halaman, kartu, dan permukaan terangkat (modal, menu, panel aktif), masing-masing
+  dengan selisih kecerahan yang jelas. Garis tepi kartu dibuat sedikit lebih terang daripada sekarang.
+- **Kontras:** teks utama dan teks keterangan memenuhi WCAG AA (minimal 4,5:1 terhadap latar dan kartu); garis tepi
+  dan ikon minimal 3:1. Tes unit baru menghitung rasio kontras pasangan token dari `globals.css`, supaya perubahan
+  warna kelak tidak menurunkan keterbacaan.
+- **Sisa warna yang ditulis langsung** di komponen (sekitar 20 tempat, mis. di `share-dialog.tsx`,
+  `auth-shell.tsx`, `recorder.tsx`) diganti token supaya ikut berubah.
+- **Peta konsep dan mind map:** warna simpul, garis, awan (bagian 33), sorotan, dan garis putus-putus memakai token
+  khusus peta, supaya tetap terbaca di kedua mode.
+- **Halaman pratinjau** adalah berkas HTML terpisah yang tidak ikut ke aplikasi. Setelah pemilik memilih, nilai
+  palet terpilih dipindah ke token.
+- **Uji di browser:** semua halaman di cakupan, dalam mode gelap manual dan "ikuti perangkat", di lebar laptop dan HP.
+  Tidak boleh ada kedipan tema saat halaman dimuat.
+
+**Status 26 November 2026:** disepakati, belum dikerjakan.
+
+## 35. Mind map dan peta konsep yang bisa disunting (bagian akhir pengembangan)
+
+Disepakati dengan pemilik proyek 26 November 2026 lewat tanya-jawab. **Dikerjakan paling akhir** karena fiturnya
+besar, dan sesudah bagian 33, karena yang disunting adalah struktur peta baru (awan per topik dan mind map per jenis
+sesi).
+
+**Tujuan:** pengguna bisa merapikan mind map dan peta konsep hasil AI supaya lebih jelas, untuk dirinya sendiri dan
+untuk orang yang menerima link berbagi.
+
+### Keputusan
+
+| Hal | Keputusan |
+|---|---|
+| Suntingan mind map | Ubah teks cabang dan ranting; tambah dan hapus cabang atau ranting; pindah ranting ke cabang lain, ubah urutan, atau jadikan ranting sebagai cabang; catatan, warna cabang, dan penanda (penting, selesai). |
+| Suntingan peta konsep | Ubah nama dan definisi konsep; tambah dan hapus konsep serta hubungan (termasuk label dan arah panah); pindah konsep antar-awan atau membuat awan sendiri; posisi simpul hasil digeser tersimpan. |
+| Cakupan | **Per rekaman saja.** Peta brain tetap disusun otomatis, tetapi memakai peta rekaman yang sudah disunting sebagai bahan. |
+| Siapa yang menyunting | Satu versi suntingan per versi summary: pemilik rekaman menyunting versi Main Brain dan Private Brain miliknya; di Collective Brain, editor dan pemilik brain menyunting versi tim bersama. Viewer hanya membaca. |
+| Cara menyunting | **Kanvas** di laptop (simpul digeser langsung) dan **mode daftar bertingkat** (outline) di HP. Keduanya mengubah data yang sama. |
+| Menyimpan | Tersimpan otomatis; urungkan dan ulangi; tombol "Kembalikan ke versi AI"; riwayat **10 versi terakhir** yang bisa dibuka dan dipulihkan. |
+| Menyunting bersamaan | **Dikunci:** hanya satu orang yang menyunting dalam satu waktu; yang lain membaca dan melihat siapa yang sedang menyunting. Kunci diperpanjang otomatis selama halaman terbuka, dan lepas setelah **2 menit tanpa aktivitas** atau saat tab ditutup. Pemilik brain bisa mengambil alih kunci. Tidak boleh ada *race condition*. |
+| Summary disusun ulang | Suntingan **dipertahankan**. Muncul tanda "Ada versi AI baru" dengan pilihan melihat, membandingkan, atau mengganti. |
+| Link berbagi | Penerima **selalu melihat versi suntingan**, dan link lama ikut menampilkan suntingan terbaru. Summary di link tetap salinan saat link dibuat. |
+| Ranting buatan sendiri | Bisa dikaitkan ke menit rekaman, supaya bisa diputar. |
+| Unduh | Mind map dan peta konsep bisa diunduh sebagai gambar PNG atau PDF. |
+| Penanda | Pembaca dan penerima link melihat bahwa peta sudah disunting manusia, beserta waktu suntingan terakhir. |
+
+### Rancangan teknis
+
+- **Tabel `map_edits`**: satu baris per rekaman, versi summary (brain), dan jenis peta (`mindmap` atau `concept`).
+  - Kolom: dokumen suntingan (JSON yang divalidasi Zod, dengan batas ukuran), `version` (bilangan yang naik tiap
+    simpan), sidik bahan AI yang dipakai, penyunting dan waktu terakhir, serta kolom kunci (`locked_by`,
+    `lock_expires_at`).
+  - Row Level Security dan `GRANT` ke `app_user`: baca sama dengan summary versi itu; tulis hanya pemilik rekaman
+    (versi Main/Private Brain) atau editor dan pemilik Collective Brain (versi tim). Tesnya mencakup viewer dan orang
+    luar.
+- **Tabel `map_edit_versions`**: salinan dokumen per sesi menyunting (bukan per ketukan). Saat versi ke-11 dicatat,
+  yang paling lama dihapus dalam transaksi yang sama.
+- **Kunci tanpa race condition:**
+  - mengambil kunci dengan satu `UPDATE … WHERE locked_by IS NULL OR lock_expires_at < now() OR locked_by = saya
+    RETURNING`, jadi hanya satu orang yang berhasil;
+  - kunci diperpanjang tiap 30 detik selama halaman terbuka, dan berlaku 2 menit;
+  - setiap simpan mensyaratkan kunci masih dipegang **dan** `version` sama dengan yang dibaca penyunting (*optimistic
+    concurrency*). Bila tidak cocok, simpan ditolak dan penyunting diminta memuat versi terbaru, jadi suntingan tidak
+    pernah menimpa diam-diam;
+  - pengambilalihan oleh pemilik brain memindahkan kunci dan menaikkan `version`, sehingga simpan dari penyunting lama
+    otomatis ditolak.
+- **Model dokumen:**
+  - mind map berupa pohon simpul: teks, catatan, warna, penanda, cap waktu (boleh kosong), asal (`ai` atau `user`),
+    dan rujukan ke butir AI aslinya;
+  - peta konsep berupa daftar awan, konsep (nama, definisi, awan, posisi), dan hubungan (dari, ke, label).
+- **Simpan otomatis:** dikirim setelah jeda sekitar 1,5 detik; urungkan dan ulangi disimpan di browser selama
+  menyunting.
+- **Versi AI baru:** sidik bahan AI disimpan. Bila summary disusun ulang dan sidiknya berbeda, tanda "Ada versi AI
+  baru" muncul, dengan tampilan berdampingan untuk membandingkan.
+- **Link berbagi:** fungsi pembuka link (`open_share_link`) membaca suntingan terbaru dari `map_edits` selain salinan
+  summary. Penyamaran nama, bila dipilih, juga diterapkan ke teks suntingan dengan aturan yang sama. Batasannya: nama
+  yang diketik sendiri oleh penyunting dan tidak dikenal sebagai nama pembicara tidak bisa disamarkan otomatis, jadi
+  modal Bagikan menampilkan peringatan.
+- **Unduh:** PNG digambar di browser dari SVG peta; PDF lewat tampilan cetak browser. Tanpa pustaka berat dan tanpa
+  biaya server.
+- **Peta brain:** saat "Susun ringkasan brain", peta konsep rekaman yang disunting dipakai sebagai bahan penyatuan
+  konsep, menggantikan peta otomatisnya.
+- **Biaya AI:** tidak ada. Menyunting, menyimpan, dan mengunduh tidak memanggil AI.
+
+### Urutan potongan
+
+1. Tabel, RLS, kunci, dan simpan dengan pemeriksaan `version`, beserta tes database (termasuk dua penyunting
+   berebut kunci dan simpan dengan versi kedaluwarsa).
+2. Editor mind map: mode daftar (HP) dan kanvas (laptop), urungkan, simpan otomatis, kembalikan ke versi AI, riwayat.
+3. Editor peta konsep: konsep, hubungan, awan, dan posisi tersimpan.
+4. Link berbagi menampilkan suntingan terbaru, penanda "disunting", dan unduh PNG/PDF.
+5. Tanda "Ada versi AI baru" dengan perbandingan, dan peta brain memakai suntingan rekaman.
+
+**Status 26 November 2026:** disepakati, belum dikerjakan. Dijadwalkan paling akhir, sesudah bagian 33.
