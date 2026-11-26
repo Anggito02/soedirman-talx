@@ -326,9 +326,14 @@ describe.skipIf(!url)("Collective Brain", { timeout: 120_000 }, () => {
     expect(left).toEqual({ summaries: "0", concepts: "0", brain_summaries: "0", pribadi: "1" });
     // Rekaman itu tidak lagi terlihat anggota.
     expect(await withUser(url, bima.id, (tx) => tx.select().from(recordings).where(eq(recordings.id, ayuRec)))).toEqual([]);
-    // Main Brain tidak bisa dikeluarkan.
+    // Sejak bagian 30, pemilik rekaman boleh mengeluarkannya dari Main Brain, tetapi anggota lain tidak; summary
+    // dasarnya tetap ada.
+    const byMember = await withUser(url, bima.id, async (tx) => (await tx.execute(sql`select remove_recording_from_brain(${ayuRec}, ${ayuMain}) as ok`)).rows[0]);
+    expect(byMember).toEqual({ ok: false });
     const main = await withUser(url, ayu.id, async (tx) => (await tx.execute(sql`select remove_recording_from_brain(${ayuRec}, ${ayuMain}) as ok`)).rows[0]);
-    expect(main).toEqual({ ok: false });
+    expect(main).toEqual({ ok: true });
+    const [base] = await db`select count(*) as n from summaries where brain_id = ${ayuMain} and recording_id = ${ayuRec}`;
+    expect(base).toEqual({ n: "1" });
   });
 
   it("anggota bisa keluar sendiri, dan tidak lagi melihat brain itu", async () => {

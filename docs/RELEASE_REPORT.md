@@ -1,43 +1,34 @@
 # Release Report — Soedirman-Talx
 
-- **Tanggal:** 26 November 2026 (release-gate ulang bagian 33)
-- **Commit yang direview:** `3dbb89e` (branch `fase-1`)
-- **Cakupan:**
-  - semua perubahan sejak `main` (`3b261e4..3dbb89e`), dengan fokus pada perbaikan temuan release-gate sebelumnya
-    (`77dd229..3dbb89e`);
-  - PLAN bagian 33: peta konsep berawan (rekaman dan brain), mind map per jenis sesi, skor Novak di set uji;
-  - migrasi `0028` dan dokumen.
+- **Tanggal:** 27 November 2026
+- **Commit yang direview:** `af8ee86` (branch `fase-1`), ditambah perbaikan tes lama di commit laporan ini
+- **Cakupan:** semua perubahan sejak `main` (`fea298b..af8ee86`):
+  - bagian 34 persiapan: token warna mode gelap, tes kontras, dan halaman pratinjau palet;
+  - bagian 29: summary lewat tombol, status `transcribed`, pengaturan "Buat summary otomatis", migrasi `0029`;
+  - bagian 30: rekaman lepas dari Main Brain, summary netral, "Susun ulang summary", migrasi `0030`;
+  - Fase 5 bagian 4: membaca summary dan transkrip tanpa internet (service worker `public/sw.js`).
 
 ## Vonis: GO dengan catatan
 
-- Tahap 1 lulus.
-- Tidak ada temuan CRITICAL atau HIGH. Dua HIGH dari release-gate sebelumnya sudah tertutup atau turun menjadi
-  MEDIUM. Keempat MEDIUM sebelumnya tertutup.
-- Ada **2 MEDIUM**. Satu di antaranya regresi dari perbaikan sendiri (jalur 422).
-- Ada 8 LOW.
-- Belum ada yang diperbaiki dari laporan ini. Perbaikan menunggu persetujuan pemilik.
+- Tidak ada temuan CRITICAL atau HIGH.
+- Ada 4 MEDIUM dan 11 LOW.
+- Tahap 1 sempat gagal di satu tes database lama: `tests/db/collective.test.ts` masih mengharapkan Main Brain tidak
+  bisa dikeluarkan.
+  - Perilaku itu sengaja diubah bagian 30, jadi yang salah harapan tesnya, bukan kodenya.
+  - Tes diperbarui: anggota lain tetap ditolak, pemilik rekaman boleh mengeluarkan, dan summary dasar tetap ada.
+  - Setelah itu tahap 1 lulus.
+- Temuan di bawah belum ada yang diperbaiki. Perbaikan menunggu persetujuan pemilik.
 
 ## Tahap 1 — Kesehatan build
 
 | Pemeriksaan | Hasil |
 |---|---|
-| `npm run check` (tipe, lint, unit) | Lulus: 189 tes, 113 dilewati (tes DB) |
+| `npm run check` (tipe, lint, unit) | Lulus: 288 tes, 125 dilewati (tes DB) |
 | `npm run build` | Lulus |
-| `npm run test:db` (Neon) | Lulus: 13 berkas, 113 tes |
-| `npx playwright test` | Lulus: 13 tes |
+| `npm run test:db` (Neon) | Lulus setelah tes lama diperbarui: 15 berkas, 124 tes |
+| `npx playwright test` | Lulus: 14 tes (termasuk `e2e/offline.spec.ts` yang baru) |
 | `npm audit --omit=dev` | 13 moderate, tidak ada high/critical (sama dengan sebelumnya) |
 | File rahasia ter-track git | Tidak ada; yang ter-track hanya `.env.example` |
-
-## Status temuan release-gate sebelumnya
-
-| Temuan | Status |
-|---|---|
-| HIGH: penyatuan konsep brain melampaui batas 50 permintaan | **Tertutup.** `brainMaterial` membatasi 10 konsep ekstraksi per rekaman. Kasus khas sekitar 40–50 permintaan; kasus terburuk masih mungkin, tetapi tidak realistis. |
-| HIGH: biaya CPU peta rekaman | **Turun menjadi MEDIUM** (lihat MEDIUM 2). Dari 295 ms menjadi 23 ms (rekaman 3 jam buatan, hangat); tata letak tidak lagi dihitung di server. |
-| MEDIUM: penyusunan ulang menimpa isi lama dengan hasil kosong | **Tertutup.** Ditangani `hasMindMapMaterial` dan `keepOldContent`. |
-| MEDIUM: lompat ke konsep di awan tertutup | **Tertutup.** Diuji di browser. |
-| MEDIUM: render ulang per frame saat geser dan zoom | **Tertutup.** `MapContent` dan `ConceptCards` ber-memo, dengan props stabil. |
-| MEDIUM: `relax` untuk awan besar | **Tertutup.** 160 putaran untuk kelompok di atas 60 konsep, dan tata letak per awan disimpan sementara. |
 
 ## Tahap 2 — Temuan
 
@@ -47,64 +38,98 @@ Tidak ada.
 
 ### MEDIUM
 
-1. **Panggilan AI berulang tanpa batas lewat jalur 422** (security-reviewer; regresi dari perbaikan)
-   - Lokasi: `src/app/api/recordings/[id]/format/route.ts:72-75`.
-   - Penyebab: penyusunan ulang tanpa bahan mind map melepas klaim dan mengembalikan 422. Pemilik, atau skrip dengan
-     sesinya, bisa mengulangnya terus.
-   - Dampak: setiap percobaan memakai jatah Workers AI 10.000 neuron per hari yang dipakai bersama produksi. Bila jatah
-     habis, pemrosesan rekaman semua pengguna ikut gagal.
-   - Saran: catat waktu percobaan terakhir di summary, lalu tolak percobaan ulang dalam jeda tertentu (mis. 10 menit)
-     atau batasi beberapa kali per hari per rekaman.
-   - **Sudah diperbaiki setelah laporan ini, atas izin pemilik:**
-     - penanda waktu `khususCoba` dan jeda 10 menit;
-     - jeda diperiksa di rute (galat 429) dan di klaim atomik, jadi permintaan serentak juga ditolak;
-     - penanda dihapus saat penyusunan berhasil;
-     - diuji dengan tes unit dan tes database. `npm run check` lulus 190 tes, test:db lulus 114 tes.
-2. **Biaya CPU peta rekaman masih di atas 10 ms untuk rekaman panjang** (performance-optimizer)
-   - Lokasi: `src/lib/recordings/recording-map.ts`, dipanggil di setiap render halaman rekaman.
+1. **"Susun ulang summary" bisa diulang tanpa batas lewat bolak-balik keanggotaan Main Brain** (security-reviewer)
+   - Lokasi: `src/lib/recordings/summary-request.ts` (`requestResummary`), `src/app/api/recordings/[id]/summary/route.ts`.
+   - Dampak: pemilik rekaman (atau skrip dengan sesinya) bisa melepas dan mencentang Main Brain berulang kali, lalu
+     menyusun ulang. Setiap putaran memakai 1–2 panggilan AI dari jatah 10.000 neuron per hari yang dipakai bersama
+     produksi.
+   - Saran: jeda per rekaman (mis. 10 menit, pola yang sama dengan `khususCoba` di bagian 33), atau batas harian per
+     pengguna.
+2. **Rekaman berstatus `transcribed` atau tanpa Main Brain merusak kode produksi lama sebelum deploy**
+   (database-reviewer)
+   - Lokasi: migrasi `0029` sudah berjalan di database bersama.
    - Dampak:
-     - rekaman nyata 53 menit memakan 28 ms pada panggilan pertama (diukur di Node lokal, belum di Workers);
-     - bila Cloudflare menegakkan batas CPU 10 ms dengan ketat, halaman rekaman panjang bisa gagal dengan galat 1102.
-   - Catatan: halaman hanya menghitung peta untuk versi summary yang sedang ditampilkan, jadi biayanya tidak berlipat.
-   - Saran: simpan hasil peta per versi summary (dihitung sekali), atau pantau galat 1102 setelah rilis sebelum
-     memutuskan.
+     - skema Zod di produksi (`fea298b`) belum mengenal `transcribed`, jadi daftar atau halaman rekaman pengguna itu
+       bisa gagal;
+     - rekaman tanpa baris Main Brain juga belum pernah ditangani kode lama.
+     Keduanya hanya terjadi bila server lokal (kode baru) membuat rekaman sebelum deploy.
+   - Status: rekaman uji `transcribed` dan rekaman uji tanpa Main Brain dari pemeriksaan browser sudah dihapus. Saat
+     laporan ini ditulis, tidak ada rekaman dengan status itu.
+   - Saran: jangan membuat rekaman dari server lokal sampai deploy, atau segera deploy setelah disetujui.
+3. **Respons JSON dicast tanpa validasi** (typescript-reviewer)
+   - Lokasi: `src/components/app/summary-settings.tsx:28`.
+   - Dampak: bila server membalas dengan bentuk lain, sakelar bisa menampilkan keadaan yang salah tanpa galat.
+   - Saran: `safeParse` dengan Zod, lalu pakai nilai yang dikirim bila gagal.
+4. **Pengambilan HTML di latar belakang oleh service worker** (performance-optimizer, MEDIUM-LOW)
+   - Lokasi: `public/sw.js` (`commitPage`).
+   - Dampak: halaman rekaman yang dibuka lewat klik dirender sekali lagi di server, paling sering sekali per 5 menit
+     per halaman. Biayanya sekitar 28 ms CPU untuk rekaman panjang, plus unduhan HTML di jaringan seluler.
+   - Saran: lewati saat `navigator.connection.saveData` aktif, dan tunda beberapa detik supaya tidak bersaing dengan
+     halaman yang sedang dibuka.
 
 ### LOW
 
-1. **Jalur anggota Collective Brain untuk `listExtractions` belum dites** (database-reviewer, laporan sebelumnya).
-2. **Bacaan relasi tersimpan di `mergeBrainConcepts` tanpa batas** (database-reviewer, laporan sebelumnya).
-3. **State peta tidak disetel ulang saat prop `map` berganti** (react-reviewer, laporan sebelumnya).
-4. **Judul awan "Lain-lain" ditulis literal di salinan link** (typescript-reviewer, laporan sebelumnya).
-5. **Rujukan nomor dari AI memakai `z.coerce.number()`** (typescript-reviewer, laporan sebelumnya).
-6. **PageRank bisa menghasilkan NaN untuk sisi berbobot 0** (typescript-reviewer;
-   `src/lib/recordings/concept-graph.ts:51`). Belum terjadi, karena semua pemanggil memakai bobot minimal 1.
-7. **Kunci cache tata letak awan tidak memuat urutan rank** (typescript-reviewer dan performance-optimizer;
-   `src/lib/recordings/cloud-layout.ts:100-118`). Dampaknya hanya kosmetik, dan cache hanya dipakai di browser.
-8. **Sumber hubungan peta ringkas lebih ketat** (code-reviewer; `src/lib/recordings/recording-map.ts:224-242`).
-   - Kata utama nama konsep yang terpisah di dua segmen berurutan tidak lagi dihitung.
-   - Ini perubahan perilaku yang dapat diterima; komentarnya perlu disesuaikan.
-   - Termasuk juga catatan kecil react-reviewer: `relationsOf` menyalin array per penambahan.
+1. **Susun ulang yang gagal di tengah tidak dilanjutkan "Proses ulang"** (code-reviewer)
+   - Rantai `/retry` tidak membawa `resummarize`, jadi selesai dengan summary lama.
+   - Tombol "Susun ulang summary" tetap muncul lagi, jadi tidak ada data hilang.
+2. **Pipeline gagal dimulai setelah status `queued`** (typescript-reviewer; `summary/route.ts`)
+   - Rekaman menunggu 45 menit sampai dianggap macet.
+   - Polanya sama dengan rute `finish` dan `retry` yang sudah ada.
+3. **Cache offline tetap terbaca setelah sesi habis tanpa Keluar** (security-reviewer; `public/sw.js`)
+   - Ini risiko di perangkat bersama.
+   - Saran: dokumentasikan sebagai risiko yang diterima, atau batasi umur salinan.
+4. **Salinan bisa tertulis ulang setelah Keluar** (security-reviewer; `public/sw.js` `commitPage`)
+   - Terjadi bila pengambilan latar belakang selesai sesudah cache dihapus.
+   - Saran: nomor generasi di service worker.
+5. **Kamus Main Brain tetap dipakai transkripsi rekaman netral** (security-reviewer; `src/lib/glossary/store.ts`)
+   - Ini sesuai keputusan bagian 30, tetapi menjadi pengecualian dari "netral" dan belum ditulis eksplisit.
+6. **Cache offline dihapus sebelum keluar terbukti berhasil** (react-reviewer; `sign-out-button.tsx`)
+   - Kompromi privasi yang wajar.
+7. **Pilihan jenis sesi di panel tidak ikut berubah bila prop berubah** (react-reviewer; `summary-request.tsx`)
+   - Saat ini jenis sesi hanya bisa diubah di panel itu sendiri, jadi belum berdampak.
+8. **Clone respons navigasi ditahan tanpa batas waktu bila halaman tidak melapor** (performance-optimizer;
+   `public/sw.js`)
+9. **`prune` cache statis dipanggil pada tiap cache miss** (performance-optimizer; `public/sw.js`)
+10. **Enum status tersalin di tiga tempat, dan cast `as` pada `quality`** (typescript-reviewer)
+11. **Celah tes database** (database-reviewer). Belum dites:
+    - menghapus rekaman tanpa baris `brain_recordings`;
+    - link berbagi summary dasar tetap hidup setelah keluar dari Main Brain;
+    - `context_summary` Main Brain tidak terhapus;
+    - urutan pencabutan bawaan `summary_requested_at` setelah deploy.
 
 ### Diverifikasi aman
 
-- **Keamanan:**
-  - `keepOldContent` tidak membawa data lintas rekaman;
-  - rute tetap hanya untuk pemilik, lewat RLS;
-  - penyamaran link berbagi tidak berubah.
-- **Database:**
-  - tidak ada migrasi atau kueri baru;
-  - klaim dilepas di semua jalur yang tidak menyimpan;
-  - simpan tetap atomik.
-- **Kode:** pencarian sebutan dengan indeks kata setara dengan pencocokan lama (kecuali LOW 8), dan `brainMaterial`
-  benar.
+- **Hak akses:**
+  - rute baru hanya untuk pemilik;
+  - fungsi `remove_recording_from_brain` (`SECURITY DEFINER`, `search_path` terkunci) menolak pengguna lain untuk
+    Main Brain;
+  - summary netral benar-benar tanpa profil pengetahuan dan preferensi pribadi;
+  - isi Main Brain tidak bocor ke Collective Brain.
+- **Rantai pemrosesan:**
+  - titik henti tidak memanggil AI;
+  - klik ganda tidak memulai dua rantai (`UPDATE` bersyarat dan `FOR UPDATE`);
+  - `resummarize` tidak berputar tanpa akhir;
+  - ringkasan pembicara dan saran koneksi dilewati saat susun ulang.
+- **Service worker:**
+  - hanya `/beranda` dan `/rekaman/<uuid>` yang disimpan;
+  - halaman masuk cache akun hanya bila penanda akunnya cocok;
+  - respons yang dialihkan tidak disimpan;
+  - satu akun per perangkat;
+  - Keluar menghapus semuanya.
+- **Database:** migrasi hanya menambah, `CREATE OR REPLACE` mempertahankan `GRANT`, dan hapus rekaman tetap
+  berantai ke semua turunannya.
 - **React:**
-  - tidak ada hydration mismatch, karena tata letak hanya dihitung setelah komponen berjalan di browser;
-  - memo efektif;
-  - lompat ke awan tertutup sudah benar.
-- **TypeScript:** cast di `keepOldContent` aman karena dijaga pemeriksaan jenis; non-null `!` baru aman.
+  - tidak ada rahasia di client (kunci akun berupa hash);
+  - listener dibersihkan;
+  - tombol berada di luar tautan kartu;
+  - perekam tidak tersentuh.
 
 ## Langkah berikutnya
 
-1. Pemilik memutuskan perbaikan 2 MEDIUM (disarankan sebelum merge: jeda percobaan ulang di jalur 422).
-2. Merge `fase-1` ke `main` hanya dengan izin pemilik.
-3. Setelah deploy, pantau galat CPU (1102) di halaman rekaman panjang.
+1. Pemilik memutuskan perbaikan 4 MEDIUM. Disarankan sebelum merge: jeda "Susun ulang summary" (MEDIUM 1) dan
+   validasi Zod sakelar (MEDIUM 3).
+2. Pemilik memilih palet mode gelap (bagian 34). Pemasangan palet adalah perubahan kecil yang bisa ikut merge yang
+   sama.
+3. Merge `fase-1` ke `main` hanya dengan izin pemilik. Sampai saat itu, jangan membuat rekaman dari server lokal
+   (MEDIUM 2).
+4. Setelah deploy: jalankan migrasi yang menghapus bawaan `now()` di `recordings.summary_requested_at` (bagian 29).
