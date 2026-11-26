@@ -22,7 +22,10 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
     AI habis;
   - jeda saat merekam;
   - pilih brain di Rekam dan Upload.
-- Bagian 27: link berbagi publik berbatas waktu.
+- Bagian 27: link berbagi publik berbatas waktu. Cron Trigger `17 3 * * *` sudah terdaftar di dasbor Cloudflare
+  (dicek pemilik 26 November 2026).
+- Rekaman 53 menit yang sempat gagal karena jatah AI habis sudah selesai diproses lewat "Proses ulang" (dicek pemilik
+  26 November 2026).
 - Perbaikan 6 temuan MEDIUM release-gate (release-gate 24 November 2026: GO dengan catatan).
 - Bagian 28, 31, dan 32:
   - modal Bagikan, halaman Kelola Link dengan link yang bisa disalin lagi;
@@ -38,15 +41,12 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
 2. **Fitur baru yang sudah disepakati, belum dikerjakan:**
    - bagian 29: summary dibuat lewat tombol, dengan pengaturan "Buat summary otomatis";
    - bagian 30: rekaman bisa lepas dari Main Brain. Bagian ini memakai tombol susun ulang dari bagian 29.
-3. **Cek setelah deploy:** Cron Trigger `17 3 * * *` terdaftar di dasbor Cloudflare (Worker `soedirman-talx`).
-4. **Rekaman 53 menit:** "Pengarahan Komandan Martin" berstatus gagal karena jatah AI harian habis. Pemilik akan
-   menekan "Proses ulang" setelah jatahnya pulih. Pemrosesan akan langsung lanjut ke tahap summary.
-5. **Uji di HP oleh pemilik:**
+3. **Uji di HP oleh pemilik:**
    - jeda, link berbagi, dan perekaman di iPhone;
    - Android sudah lulus: layar terkunci, pindah aplikasi, dan jaringan mati.
-6. **Keputusan terbuka:** kutipan pendek di "Tema dan kutipan" rekaman wawancara ikut di link berbagi. Pemilik belum
+4. **Keputusan terbuka:** kutipan pendek di "Tema dan kutipan" rekaman wawancara ikut di link berbagi. Pemilik belum
    memutuskan apakah dikeluarkan (bagian 27, Status).
-7. **Belum dimulai:** Fase 5 bagian 4 (membaca summary dan transkrip tanpa internet, bagian 25). Usulan Fase 6 di
+5. **Belum dimulai:** Fase 5 bagian 4 (membaca summary dan transkrip tanpa internet, bagian 25). Usulan Fase 6 di
    bagian 14 (link berbagi publik) sudah selesai lewat bagian 27, jadi belum ada fase baru sesudah ini.
 
 **Tidak dikerjakan dulu, atas keputusan pemilik:** uji bahasa daerah, ganti ke model frontier, dan Workers Paid.
