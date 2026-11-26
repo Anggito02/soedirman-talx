@@ -40,7 +40,9 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
    - salin otomatis dan lembar bagikan dicoba di HP.
 2. **Fitur baru yang sudah disepakati, belum dikerjakan:**
    - bagian 29: summary dibuat lewat tombol, dengan pengaturan "Buat summary otomatis";
-   - bagian 30: rekaman bisa lepas dari Main Brain. Bagian ini memakai tombol susun ulang dari bagian 29.
+   - bagian 30: rekaman bisa lepas dari Main Brain. Bagian ini memakai tombol susun ulang dari bagian 29;
+   - bagian 33: peta konsep dan mind map baru (awan per topik, mind map per jenis sesi, peta di HP). Riset dasarnya di
+     `docs/riset-peta-pengetahuan.md`. Urutannya terhadap bagian 29 dan 30 menunggu keputusan pemilik.
 3. **Uji di HP oleh pemilik:**
    - jeda, link berbagi, dan perekaman di iPhone;
    - Android sudah lulus: layar terkunci, pindah aplikasi, dan jaringan mati.
@@ -1528,5 +1530,97 @@ halaman tampil dalam bahasa baru. Diuji di browser.
 - **Diuji di browser:** breadcrumb di PC dan chevron di HP, susunan tombol, Zona berbahaya (tombol hanya aktif bila nama
   cocok; tidak ada yang dihapus), cari judul di Beranda, dan semua bagian halaman rekaman serta brain tampil. Nomor
   halaman belum terlihat di browser karena akun pemilik baru punya 8 rekaman; perilakunya dibuktikan tes database.
-- **Catatan:** `getBrain` masih memuat semua rekaman brain untuk judul sumber dan jumlah rekaman siap di summary
-  brain. Untuk brain dengan ratusan rekaman, ini bisa diganti kueri yang lebih sempit kelak.
+- **Perbaikan release-gate 26 November 2026:**
+  - `getBrain` tidak lagi memuat semua rekaman brain; judul sumber dan jumlah rekaman siap diambil
+    `getBrainSummarySources` dalam satu kueri;
+  - daftar berhalaman memakai `id` sebagai urutan kedua, supaya rekaman yang dibuat bersamaan tidak muncul dua kali
+    atau terlewat.
+
+## 33. Peta konsep dan mind map baru
+
+Disepakati dengan pemilik proyek 26 November 2026 lewat tanya-jawab, berdasarkan riset di
+`docs/riset-peta-pengetahuan.md`.
+
+**Keluhan pemilik:**
+- ketiga peta terasa kurang: mind map, peta konsep rekaman, dan peta konsep brain;
+- gambar peta konsep tidak tampil di HP (di layar sempit hanya daftar kartu; mind map tampil);
+- konsep pusat kurang tepat, dan konsep terlalu sedikit atau terlalu umum;
+- hubungan kadang kurang nyambung dengan topik yang benar-benar dibahas di sesi.
+
+### Keputusan
+
+| Hal | Keputusan |
+|---|---|
+| Peta konsep rekaman: pengelompokan | Konsep dikelompokkan dalam **awan per topik** dari "Rincian per topik". Hubungan antartopik tetap boleh dan tetap digambar. |
+| Peta konsep rekaman: jumlah konsep | **Tanpa batas tetap.** Jumlahnya mengikuti isi dan durasi rekaman; awan yang bisa dibuka-tutup menjaga peta tetap terbaca. |
+| Keadaan awal | Awan yang berisi konsep pusat terbuka; awan lain tertutup dan menampilkan nama topik serta jumlah konsepnya. |
+| Konsep pusat | Dipilih dengan **PageRank** atas graf hubungan, bukan jumlah hubungan saja. |
+| Hubungan yang melenceng | Kode memeriksa bahwa kedua konsep benar-benar disebut di segmen sumber hubungan itu. Yang tidak lolos digambar **putus-putus** sebagai hubungan lemah dan bisa disembunyikan, bukan dibuang. |
+| Ketebalan garis | Menunjukkan bobot hubungan: berapa segmen (di peta rekaman) atau rekaman (di peta brain) yang mendukungnya. |
+| Peta di HP | Gambar peta yang sama seperti di laptop, bisa **digeser dan di-zoom** (cubit). Daftar kartu konsep tetap ada di bawahnya. |
+| Peta konsep brain | Konsep dikelompokkan otomatis lewat **deteksi komunitas** (analisis graf, tanpa AI). Tiap kelompok diberi **warna dan bisa dilipat**, dan konsep penghubung antarkelompok ditandai. |
+| Penyatuan konsep di brain | Embedding memakai **nama + definisi**, ditambah **sinyal tetangga**: dua konsep yang tersambung ke konsep-konsep yang sama lebih mungkin konsep yang sama. Aturan "bila ragu, anggap berbeda" tetap berlaku. |
+| Mind map per jenis sesi | Diterapkan untuk ketiga jenis: **Rapat** = isu → usulan → alasan pro/kontra → keputusan (IBIS); **Interview** = tema → kode → kutipan; **Pembelajaran** = topik → konsep → contoh. Jenis Lainnya tetap seperti sekarang. |
+| Ranting mind map | Tetap **kalimat utuh**. |
+| Data IBIS, kode, dan contoh | Digabung ke panggilan AI bagian khusus yang sudah ada (bagian 23), jadi tidak ada panggilan AI baru per rekaman. Rekaman lama mendapat tombol untuk menyusun ulang bagian khususnya sekali. |
+| Set uji | Ditambah **skor struktur Novak** otomatis: proposisi sah, tingkat hierarki, cabang, dan garis silang. |
+| Contoh di instruksi AI (few-shot) | Diuji dengan set uji, dan dipakai hanya bila skornya naik. |
+
+### Rancangan teknis
+
+- **Bahan peta rekaman: hasil ekstraksi, bukan peta ringkas buatan AI.**
+  - Ekstraksi per topik (tabel `extractions`) sudah memuat konsep, definisi, dan hubungan, masing-masing dengan nomor
+    segmen sumber. Peta disusun kode dari semua ekstraksi rekaman itu, tanpa panggilan AI baru. Rekaman lama
+    langsung mendapat peta baru.
+  - Konsep dengan nama sama (tanpa beda huruf besar) di beberapa ekstraksi disatukan. Sumbernya digabung.
+  - Tiap konsep masuk ke awan topik "Rincian per topik" yang nomor segmen sumbernya paling banyak beririsan dengan
+    sumber konsep itu. Konsep yang tidak beririsan dengan topik mana pun masuk awan "Lain-lain".
+  - Batas per ekstraksi (12 konsep dan 15 hubungan per bagian) tetap berlaku sebagai batas ukuran keluaran AI. Karena
+    ekstraksi dibuat per bagian rekaman, jumlah total konsep bertambah mengikuti durasi.
+  - `layers.peta` buatan AI (paling banyak 10 konsep) tetap disimpan untuk link berbagi lama dan sebagai cadangan
+    bila ekstraksi tidak ada.
+- **Pemeriksaan sumber hubungan (tanpa AI):** nama konsep, atau setidaknya kata utamanya, dicari di teks segmen
+  sumber hubungan (teks koreksi bila ada). Bila salah satu konsep tidak ditemukan, hubungan ditandai lemah.
+- **Analisis graf** (`src/lib/recordings/concept-graph.ts`, kode biasa yang dites unit):
+  - PageRank untuk konsep pusat;
+  - deteksi komunitas Louvain untuk peta brain;
+  - *betweenness* untuk konsep penghubung;
+  - bobot hubungan dari jumlah segmen atau rekaman.
+- **Tampilan:**
+  - satu komponen peta dengan awan yang bisa dibuka-tutup, dipakai di halaman rekaman, halaman brain, dan link
+    berbagi;
+  - geser dan zoom memakai gestur pointer (tanpa pustaka berat), dengan tombol "Atur ulang";
+  - di HP, gambar tampil di atas daftar kartu konsep.
+- **Peta brain:** penyatuan konsep (`mergeBrainConcepts`) memakai peta rekaman baru, yang konsepnya lebih banyak
+  daripada `layers.peta`. Embedding dihitung untuk konsep yang belum dikenal saja, jadi biayanya bertambah sedikit
+  saat pertama kali brain disusun ulang. Embedding konsep lama dihitung ulang dengan teks nama + definisi pada
+  penyusunan ulang berikutnya.
+- **Bagian khusus:** skema `khususSchema` mendapat kolom opsional baru:
+  - Rapat: `isu` (pertanyaan, usulan beserta pengusul, alasan pro dan kontra, keputusan);
+  - Interview: `kode` di tiap tema, dan kutipan dikelompokkan per kode;
+  - Pembelajaran: `contoh` per konsep.
+
+  Semua butir wajib bersumber nomor segmen. Bagian khusus lama tanpa kolom baru tetap terbaca, dan mind map memakai
+  bentuk lama sampai bagian khususnya disusun ulang.
+- **Link berbagi:** peta di link berbagi memakai peta baru. Aturan yang sudah ada tetap berlaku: tanpa transkrip,
+  dan nama disamarkan bila dipilih.
+- **Biaya AI:**
+  - peta rekaman, analisis graf, dan pemeriksaan sumber: 0 neuron;
+  - bagian khusus: keluaran sedikit lebih panjang di panggilan yang sudah ada;
+  - set uji untuk few-shot: sekitar 2.300 neuron per jalan, satu atau dua kali jalan.
+- **Tes:**
+  - tes unit penyusunan peta dari ekstraksi, pembagian awan, PageRank, Louvain, pemeriksaan sumber, dan mind map
+    per jenis sesi;
+  - tes database bahwa peta rekaman hanya terbaca oleh yang boleh membaca rekaman itu (aturan yang sudah ada);
+  - uji di browser di laptop dan di lebar HP (geser, zoom, buka-tutup awan).
+
+### Urutan potongan
+
+1. Peta konsep rekaman baru: awan per topik, tanpa batas tetap, PageRank, pemeriksaan sumber, ketebalan garis, dan
+   geser/zoom di HP. Tanpa biaya AI.
+2. Peta konsep brain: warna dan lipat per kelompok, konsep penghubung, dan penyatuan konsep yang lebih pintar.
+3. Mind map per jenis sesi: kolom baru di bagian khusus dan tombol susun ulang untuk rekaman lama.
+4. Set uji: skor struktur Novak, lalu uji contoh (few-shot) di instruksi AI.
+
+**Status 26 November 2026:** disepakati, belum dikerjakan. Urutannya terhadap bagian 29 dan 30 menunggu keputusan
+pemilik.
