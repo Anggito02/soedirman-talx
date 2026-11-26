@@ -4,7 +4,18 @@ import { z } from "zod";
 import { AiProviderError, WorkersAiJsonGenerator, type AiRunner } from "@/lib/ai/workers-ai";
 import { readAsUser, withUser } from "@/lib/db/client";
 import { recordings } from "@/lib/db/schema";
-import { buildKhusus, claimKhusus, hasFormat, hasMindMapMaterial, keepOldContent, needsKhususUpgrade, releaseKhusus, saveKhusus } from "@/lib/pipeline/format";
+import {
+  buildKhusus,
+  claimKhusus,
+  hasFormat,
+  hasMindMapMaterial,
+  inRetryCooldown,
+  keepOldContent,
+  needsKhususUpgrade,
+  releaseKhusus,
+  releaseKhususWithCooldown,
+  saveKhusus,
+} from "@/lib/pipeline/format";
 import { summarySchema } from "@/lib/pipeline/schemas";
 import { loadExtractions, loadJob, loadSegmentSeqs, logUsage } from "@/lib/pipeline/store";
 import { databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
@@ -47,6 +58,10 @@ export async function POST(_request: Request, { params }: Context) {
     const parsed = row ? summarySchema.safeParse(row.layers) : null;
     if (!parsed?.success) return jsonError(409, "Summary rekaman ini belum ada.");
     if (parsed.data.khusus && !needsKhususUpgrade(parsed.data.khusus)) return jsonError(409, "Bagian khusus rekaman ini sudah ada.");
+    // Jeda setelah percobaan tanpa hasil (docs/PLAN.md bagian 33); klaim atomik di bawah juga memeriksanya.
+    if (inRetryCooldown(row?.layers)) {
+      return jsonError(429, "Percobaan sebelumnya belum menemukan bahan mind map. Coba lagi sekitar 10 menit lagi.");
+    }
 
     if (!(await claimKhusus(db, user.id, target))) {
       return jsonError(409, "Bagian khusus sedang disusun. Muat ulang halaman sebentar lagi.");
@@ -66,11 +81,11 @@ export async function POST(_request: Request, { params }: Context) {
       });
       await logUsage(db, user.id, { recordingId: id, stage: "format-jenis", model: built.model, usage: built.usage });
       // Penyusunan ulang bagian khusus lama (release-gate 26 November 2026): tanpa bahan mind map yang bersumber, tidak
-      // ada yang disimpan dan klaim dilepas, jadi pemilik bisa mencoba lagi. Bila ada, isi lama yang kosong di hasil
-      // baru (mis. tabel tugas) dipertahankan.
+      // ada yang disimpan dan klaim dilepas dengan jeda, jadi pemilik bisa mencoba lagi setelah jedanya lewat. Bila ada,
+      // isi lama yang kosong di hasil baru (mis. tabel tugas) dipertahankan.
       const old = parsed.data.khusus;
       if (old && !hasMindMapMaterial(built.khusus)) {
-        await releaseKhusus(db, user.id, target);
+        await releaseKhususWithCooldown(db, user.id, target);
         return jsonError(422, "Model tidak menemukan bahan mind map yang bersumber. Bagian lama tetap dipakai; coba lagi nanti.");
       }
       const toSave = old ? keepOldContent(old, built.khusus) : built.khusus;

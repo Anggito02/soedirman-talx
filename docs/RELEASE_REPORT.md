@@ -55,6 +55,11 @@ Tidak ada.
      habis, pemrosesan rekaman semua pengguna ikut gagal.
    - Saran: catat waktu percobaan terakhir di summary, lalu tolak percobaan ulang dalam jeda tertentu (mis. 10 menit)
      atau batasi beberapa kali per hari per rekaman.
+   - **Sudah diperbaiki setelah laporan ini, atas izin pemilik:**
+     - penanda waktu `khususCoba` dan jeda 10 menit;
+     - jeda diperiksa di rute (galat 429) dan di klaim atomik, jadi permintaan serentak juga ditolak;
+     - penanda dihapus saat penyusunan berhasil;
+     - diuji dengan tes unit dan tes database. `npm run check` lulus 190 tes, test:db lulus 114 tes.
 2. **Biaya CPU peta rekaman masih di atas 10 ms untuk rekaman panjang** (performance-optimizer)
    - Lokasi: `src/lib/recordings/recording-map.ts`, dipanggil di setiap render halaman rekaman.
    - Dampak:

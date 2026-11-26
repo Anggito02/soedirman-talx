@@ -209,6 +209,23 @@ interface Target {
  */
 const CLAIM_KEY = "khususKlaim";
 const CLAIM_TTL = sql.raw("interval '5 minutes'");
+/**
+ * Penanda waktu percobaan penyusunan ulang yang tidak menghasilkan bahan mind map (docs/PLAN.md bagian 33). Percobaan
+ * berikutnya baru boleh setelah `RETRY_COOLDOWN`, supaya pengulangan tidak menghabiskan jatah AI harian bersama.
+ */
+const TRIED_KEY = "khususCoba";
+export const RETRY_COOLDOWN_MINUTES = 10;
+const RETRY_COOLDOWN = sql.raw(`interval '${RETRY_COOLDOWN_MINUTES} minutes'`);
+const notCoolingDown = sql`(not (${summaries.layers} ? ${TRIED_KEY}::text)
+  or (${summaries.layers} ->> ${TRIED_KEY}::text)::timestamptz < now() - ${RETRY_COOLDOWN})`;
+
+/** Waktu percobaan tanpa hasil terakhir masih dalam jeda (dibaca dari `layers` summary). */
+export function inRetryCooldown(layers: unknown, now = Date.now()): boolean {
+  if (!layers || typeof layers !== "object" || !(TRIED_KEY in layers)) return false;
+  const value = (layers as Record<string, unknown>)[TRIED_KEY];
+  const at = typeof value === "string" ? Date.parse(value) : NaN;
+  return Number.isFinite(at) && now - at < RETRY_COOLDOWN_MINUTES * 60_000;
+}
 
 const sameSummary = (target: Target) =>
   and(eq(summaries.recordingId, target.recordingId), eq(summaries.brainId, target.brainId));
@@ -229,6 +246,7 @@ export async function claimKhusus(databaseUrl: string, userId: string, target: T
         and(
           sameSummary(target),
           missingOrOutdated,
+          notCoolingDown,
           sql`(not (${summaries.layers} ? ${CLAIM_KEY}::text)
                or (${summaries.layers} ->> ${CLAIM_KEY}::text)::timestamptz < now() - ${CLAIM_TTL})`,
         ),
@@ -261,6 +279,19 @@ export async function releaseKhusus(databaseUrl: string, userId: string, target:
 }
 
 /**
+ * Melepas klaim setelah penyusunan ulang yang tidak menghasilkan bahan mind map, sekaligus mencatat waktunya: percobaan
+ * berikutnya ditolak sampai jedanya lewat.
+ */
+export async function releaseKhususWithCooldown(databaseUrl: string, userId: string, target: Target): Promise<void> {
+  await withUser(databaseUrl, userId, (tx) =>
+    tx
+      .update(summaries)
+      .set({ layers: sql`(${summaries.layers} - ${CLAIM_KEY}::text) || jsonb_build_object(${TRIED_KEY}::text, now())` })
+      .where(sameSummary(target)),
+  );
+}
+
+/**
  * Menyimpan bagian khusus ke summary rekaman versi brain tersebut, tanpa menyentuh lapis lain, dan melepas klaim.
  * `onlyIfMissing`: hanya bila belum ada atau masih versi lama (rute untuk rekaman lama). `false` bila tidak ada baris
  * yang berubah.
@@ -276,7 +307,7 @@ export async function saveKhusus(
     tx
       .update(summaries)
       .set({
-        layers: sql`(${summaries.layers} - ${CLAIM_KEY}::text) || jsonb_build_object('khusus', ${JSON.stringify(khusus)}::jsonb)`,
+        layers: sql`(${summaries.layers} - ${CLAIM_KEY}::text - ${TRIED_KEY}::text) || jsonb_build_object('khusus', ${JSON.stringify(khusus)}::jsonb)`,
       })
       .where(onlyIfMissing ? and(sameSummary(target), missingOrOutdated) : sameSummary(target))
       .returning({ id: summaries.id }),

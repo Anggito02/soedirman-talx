@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanKhusus, hasMindMapMaterial, isEmptyKhusus, keepOldContent, needsKhususUpgrade, nestMeeting, nestThemes } from "./format";
+import { cleanKhusus, hasMindMapMaterial, inRetryCooldown, isEmptyKhusus, keepOldContent, needsKhususUpgrade, nestMeeting, nestThemes } from "./format";
 import { khususSchema, selfTestSchema, summarySchema, tasksOutputSchema, tasksSchema, themesOutputSchema, themesSchema } from "./schemas";
 
 const valid = new Set([1, 2, 3]);
@@ -162,6 +162,15 @@ describe("bagian khusus per jenis sesi", () => {
     const keptLearning = keepOldContent(oldLearning, freshLearning);
     expect(keptLearning.jenis === "learning" && keptLearning.ujiDiri).toHaveLength(1);
     expect(hasMindMapMaterial(cleanKhusus({ jenis: "interview", tema: [{ judul: "T", ringkas: "", kutipan: [{ teks: "a", sumber: [1] }] }], perbedaan: [] }, valid))).toBe(false);
+  });
+
+  it("jeda percobaan ulang: 10 menit sejak percobaan tanpa hasil; penanda rusak atau tidak ada berarti tanpa jeda", () => {
+    const now = Date.parse("2026-11-26T10:00:00Z");
+    expect(inRetryCooldown({ khususCoba: "2026-11-26T09:55:00+00:00" }, now)).toBe(true);
+    expect(inRetryCooldown({ khususCoba: "2026-11-26T09:49:00+00:00" }, now)).toBe(false);
+    expect(inRetryCooldown({ khususCoba: "bukan waktu" }, now)).toBe(false);
+    expect(inRetryCooldown({}, now)).toBe(false);
+    expect(inRetryCooldown(null, now)).toBe(false);
   });
 
   it("bagian khusus lama (tanpa versi) perlu disusun ulang untuk mind map baru", () => {

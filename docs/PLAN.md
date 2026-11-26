@@ -1795,6 +1795,11 @@ mind map interview dan pembelajaran belum diuji dengan AI sungguhan, dan release
 - **MEDIUM — penyusunan ulang bagian khusus:** tanpa bahan mind map yang bersumber, tidak ada yang disimpan dan klaim
   dilepas (galat 422, tombol tetap ada). Isi lama yang kosong di hasil baru, mis. tabel tugas, dipertahankan
   (`hasMindMapMaterial`, `keepOldContent`).
+  - **Jeda percobaan ulang** (temuan MEDIUM release-gate ulang, atas izin pemilik): setelah jalur 422, summary diberi
+    penanda waktu `khususCoba`. Percobaan berikutnya untuk rekaman yang sama baru boleh 10 menit kemudian (galat 429
+    dengan pesan jelas). Penanda dihapus saat penyusunan berhasil. Pemeriksaan jeda ada di klaim atomik yang sama,
+    jadi permintaan serentak juga tidak bisa melewatinya. Tujuannya supaya penyusunan ulang yang berulang tidak
+    menghabiskan jatah AI harian yang dipakai bersama produksi.
 - **MEDIUM — lompat ke konsep di awan tertutup:** gulir dan fokus berjalan setelah awan terbuka.
 - **MEDIUM — render per frame saat geser dan zoom:** isi peta (`MapContent`) dan daftar kartu (`ConceptCards`)
   ber-memo; hubungan per konsep dikelompokkan sekali.

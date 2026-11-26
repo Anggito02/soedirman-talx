@@ -21,7 +21,7 @@ import {
   transcriptSegments,
 } from "@/lib/db/schema";
 import { loadBrainSource } from "@/lib/pipeline/brain-store";
-import { claimKhusus, releaseKhusus, saveKhusus } from "@/lib/pipeline/format";
+import { claimKhusus, inRetryCooldown, releaseKhusus, releaseKhususWithCooldown, saveKhusus } from "@/lib/pipeline/format";
 
 /**
  * Hak akses Collective Brain (docs/PLAN.md bagian 6, aturan 1 sampai 5 dan 7; Fase 3 potongan pertama) terhadap
@@ -145,6 +145,33 @@ describe.skipIf(!url)("Collective Brain", { timeout: 120_000 }, () => {
     expect(await saveKhusus(url, ayu.id, target, { ...khusus, tugas: [] }, { onlyIfMissing: true })).toBe(false);
     expect(await claimKhusus(url, ayu.id, target)).toBe(false);
     expect((await readLayers()).khusus).toEqual(khusus);
+  });
+
+  it("penyusunan ulang tanpa bahan mind map: jeda 10 menit di klaim atomik, penanda dihapus saat berhasil (bagian 33)", async () => {
+    const target = { recordingId: ayuRec, brainId: ayuMain };
+    const layersOf = async () =>
+      (await withUser(url, ayu.id, (tx) => tx.select({ layers: summaries.layers }).from(summaries).where(and(eq(summaries.recordingId, ayuRec), eq(summaries.brainId, ayuMain)))))[0]
+        .layers as Record<string, unknown>;
+    // Kembalikan ke bagian khusus versi lama supaya penyusunan ulang diizinkan.
+    await neon(url)`update summaries set layers = layers || '{"khusus": {"jenis": "meeting", "tugas": []}}'::jsonb
+      where recording_id = ${ayuRec} and brain_id = ${ayuMain}`;
+    expect(await claimKhusus(url, ayu.id, target)).toBe(true);
+    await releaseKhususWithCooldown(url, ayu.id, target);
+    const cooling = await layersOf();
+    expect(cooling).not.toHaveProperty("khususKlaim");
+    expect(inRetryCooldown(cooling)).toBe(true);
+    // Masih dalam jeda: klaim ditolak, juga bila dua permintaan datang bersamaan.
+    expect(await Promise.all([claimKhusus(url, ayu.id, target), claimKhusus(url, ayu.id, target)])).toEqual([false, false]);
+    // Jeda lewat: klaim boleh lagi, dan simpan yang berhasil menghapus penanda jeda.
+    await neon(url)`update summaries set layers = jsonb_set(layers, '{khususCoba}', to_jsonb(now() - interval '11 minutes'))
+      where recording_id = ${ayuRec} and brain_id = ${ayuMain}`;
+    expect(inRetryCooldown(await layersOf())).toBe(false);
+    expect(await claimKhusus(url, ayu.id, target)).toBe(true);
+    const khusus = { jenis: "meeting" as const, versi: 2, tugas: [], isu: [{ pertanyaan: "Di mana?", sumber: [0], usulan: [], keputusan: [] }] };
+    expect(await saveKhusus(url, ayu.id, target, khusus, { onlyIfMissing: true })).toBe(true);
+    const saved = await layersOf();
+    expect(saved).not.toHaveProperty("khususCoba");
+    expect(saved).not.toHaveProperty("khususKlaim");
   });
 
   it("undangan memberi peran yang benar; anggota yang sudah ada tidak berubah peran; pembuat tetap pemilik", async () => {
