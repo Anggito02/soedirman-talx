@@ -7,11 +7,12 @@ Anda, setelah release-gate.
 
 ## Perlu diputuskan
 
-1. **Palet mode gelap (bagian 34).**
-   - Buka `docs/pratinjau/palet-gelap.html` di browser (klik dua kali berkasnya).
-   - Pilih A "Batu nila", B "Malam lembut", atau C "Nila redup". Tombol "Bandingkan berdampingan" menampilkan
-     keempatnya sekaligus.
-   - Setelah dipilih, nilainya saya pasang ke aplikasi.
+1. **Palet mode gelap (bagian 34): sudah dipasang palet A "Batu nila".** Uji di server lokal dalam mode gelap
+   (Pengaturan → Tampilan → Gelap):
+   - Beranda, halaman rekaman, halaman brain, Pengaturan, modal Bagikan, dan Kelola Link;
+   - kartu harus jelas terpisah dari latar, dan modal/menu sedikit lebih terang dari kartu;
+   - peta konsep, mind map, dan editornya;
+   - coba juga "ikuti perangkat" dengan HP dalam mode gelap.
 2. **Release-gate baru (27 November): GO dengan catatan**, laporannya di `docs/RELEASE_REPORT.md`. Tidak ada
    CRITICAL/HIGH. Ada 4 MEDIUM yang menunggu keputusan Anda; belum ada yang saya perbaiki.
    - Saran saya, perbaiki sebelum merge:

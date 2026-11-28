@@ -43,8 +43,8 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
   jeda penyusunan ulang sudah diperbaiki; MEDIUM biaya CPU halaman rekaman panjang dipantau setelah rilis.
 
 **Di `fase-1`, belum di produksi** (dikerjakan mandiri 27 November 2026; catatan uji di `docs/CATATAN-PEMILIK.md`):
-- **Bagian 34, persiapan:** pratinjau 3 palet di `docs/pratinjau/palet-gelap.html`, token warna, dan tes kontras.
-  **Menunggu pemilik memilih palet.**
+- **Bagian 34:** mode gelap memakai palet A "Batu nila" (dipilih pemilik 28 November 2026), dengan token warna dan tes
+  kontras.
 - **Bagian 29:** summary lewat tombol, dengan status "Transkrip siap" (migrasi `0029`).
 - **Bagian 30:** rekaman bisa lepas dari Main Brain, summary netral, dan "Susun ulang summary" (migrasi `0030`).
 - **Fase 5 bagian 4:** membaca summary dan transkrip tanpa internet (service worker per akun).
@@ -62,7 +62,6 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
 1. **Sisa rilis:**
    - keputusan pemilik:
      - temuan release-gate 34/29/30/F5.4 (4 MEDIUM);
-     - palet mode gelap;
      - merge ke `main`;
    - temuan LOW release-gate lama menunggu keputusan pemilik: 7 dari bagian 28/31/32, dan 8 dari bagian 33 (git:
      `2727349`);
@@ -73,7 +72,7 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
      oleh pemiliknya; Main Brain perlu "Susun ringkasan brain" agar bahan penyatuan baru berlaku.
 2. **Fitur baru yang sudah disepakati, dikerjakan berurutan** (urutan disetujui pemilik 26 November 2026):
    1. ~~bagian 33~~: selesai dan di produksi (lihat di atas);
-   2. bagian 34: warna mode gelap. Persiapan selesai; tinggal memasang palet pilihan pemilik;
+   2. ~~bagian 34~~: palet A "Batu nila" terpasang di `fase-1`;
    3. ~~bagian 29~~: selesai di `fase-1`;
    4. ~~bagian 30~~: selesai di `fase-1`;
    5. ~~Fase 5 bagian 4~~: selesai di `fase-1`; uji mode pesawat di HP oleh pemilik;
@@ -1972,7 +1971,7 @@ Disepakati dengan pemilik proyek 26 November 2026 lewat tanya-jawab.
 - **Uji di browser:** semua halaman di cakupan, dalam mode gelap manual dan "ikuti perangkat", di lebar laptop dan HP.
   Tidak boleh ada kedipan tema saat halaman dimuat.
 
-**Status 27 November 2026:** persiapan selesai, menunggu pilihan palet dari pemilik.
+**Status 28 November 2026:** selesai di `fase-1`. Pemilik memilih palet A "Batu nila" lewat gambar pratinjau.
 - **Halaman pratinjau:** `docs/pratinjau/palet-gelap.html` (dibuka langsung di browser). Ada empat pilihan:
   "Sekarang" sebagai pembanding, A "Batu nila" (abu batu netral), B "Malam lembut" (paling hangat), dan C "Nila
   redup" (masih terasa biru). Rasio kontras dihitung langsung di halaman itu.
@@ -1991,11 +1990,13 @@ Disepakati dengan pemilik proyek 26 November 2026 lewat tanya-jawab.
   - di mode terang, warna Pembicara 2 dan 3 digelapkan sedikit supaya mencapai 4,5:1;
   - modal Bagikan memakai permukaan terangkat (`popover`);
   - contoh peta di halaman depan memakai token, bukan putih tetap.
-- **Setelah pemilik memilih:**
-  - nilai palet pilihan dipindah ke blok `@variant dark`, termasuk `popover` yang lebih terang dari kartu;
-  - tes tingkat permukaan diaktifkan;
-  - warna `theme-color` di `layout.tsx` disesuaikan dengan latar baru;
-  - semua halaman di cakupan diperiksa di browser.
+- **Palet A dipasang** (28 November 2026):
+  - nilai palet dipindah ke blok `@variant dark`, termasuk `popover` yang lebih terang dari kartu;
+  - tes tingkat permukaan aktif, dan semua 86 tes kontras lulus;
+  - `theme-color` mode gelap kini `#111318`, dan halaman offline service worker ikut memakai warna baru.
+- **Diperiksa di browser** dalam mode gelap: halaman masuk dan halaman depan, termasuk contoh peta.
+- **Belum diperiksa di browser:** halaman yang butuh login, karena sesi di panel browser sudah keluar. Pemeriksaannya
+  dilakukan pemilik, lihat `docs/CATATAN-PEMILIK.md`.
 
 ## 35. Mind map dan peta konsep yang bisa disunting (bagian akhir pengembangan)
 

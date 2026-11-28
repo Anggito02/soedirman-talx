@@ -66,7 +66,7 @@ const OFFLINE_PAGE = `<!doctype html>
   h1 { font-size: 1.6rem; margin: 0 0 .75rem; }
   p { line-height: 1.6; color: #556080; }
   a { color: #1e2a5e; font-weight: 700; }
-  @media (prefers-color-scheme: dark) { body { background: #0d1222; color: #e3e7f6; } p { color: #9aa3c7; } a { color: #aab7ff; } }
+  @media (prefers-color-scheme: dark) { body { background: #111318; color: #e7e9ee; } p { color: #a4aab8; } a { color: #a9b6f2; } }
 </style></head>
 <body><main>
   <h1>Kamu sedang offline</h1>

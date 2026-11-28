@@ -52,9 +52,7 @@ describe.each([
 });
 
 describe("permukaan mode gelap", () => {
-  // Diaktifkan saat palet pilihan pemilik dipasang (docs/PLAN.md bagian 34); palet lama memakai warna yang sama untuk
-  // kartu dan permukaan terangkat.
-  it.skip("kartu lebih terang daripada latar halaman, dan permukaan terangkat lebih terang daripada kartu", () => {
+  it("kartu lebih terang daripada latar halaman, dan permukaan terangkat lebih terang daripada kartu", () => {
     expect(contrastRatio(dark.get("card")!, dark.get("background")!)).toBeGreaterThanOrEqual(1.12);
     expect(contrastRatio(dark.get("popover")!, dark.get("card")!)).toBeGreaterThanOrEqual(1.12);
   });
