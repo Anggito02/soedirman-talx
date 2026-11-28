@@ -10,11 +10,11 @@ berubah di tengah jalan, ubah dokumen ini dulu, baru kodenya.
 
 ---
 
-## 0. Status terkini (26 November 2026)
+## 0. Status terkini (28 November 2026)
 
 Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menutup pekerjaan.
 
-**Sudah di produksi** (`main` = commit `fea298b`, deploy 26 November 2026):
+**Sudah di produksi** (`main` = commit `7f9d15e`, di-merge atas izin pemilik dan deploy 28 November 2026):
 - Fase 0–4 selesai.
 - Fase 5 bagian 1–3: aplikasi bisa dipasang di HP, tampilan layar kecil, dan perekam tahan gangguan.
 - Bagian 26:
@@ -42,7 +42,7 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
   Release-gate 26 November 2026: NO-GO pertama (2 HIGH performa), lalu setelah diperbaiki GO dengan catatan. MEDIUM
   jeda penyusunan ulang sudah diperbaiki; MEDIUM biaya CPU halaman rekaman panjang dipantau setelah rilis.
 
-**Di `fase-1`, belum di produksi** (dikerjakan mandiri 27 November 2026; catatan uji di `docs/CATATAN-PEMILIK.md`):
+**Masuk produksi 28 November 2026** (dikerjakan mandiri 27 November 2026; catatan uji di `docs/CATATAN-PEMILIK.md`):
 - **Bagian 34:** mode gelap memakai palet A "Batu nila" (dipilih pemilik 28 November 2026), dengan token warna dan tes
   kontras.
 - **Bagian 29:** summary lewat tombol, dengan status "Transkrip siap" (migrasi `0029`).
@@ -55,14 +55,15 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
     diperbaiki (`2736619`).
   - Release-gate ulang: **GO dengan catatan**, sisanya 10 LOW (`docs/RELEASE_REPORT.md`).
 - **Semua migrasi di atas sudah berjalan di database bersama.** Isinya hanya menambah.
-- **Sampai deploy, jangan membuat rekaman dari server lokal:** status "Transkrip siap" belum dikenal kode produksi.
-- **Setelah deploy:** jalankan migrasi yang menghapus bawaan `now()` di `recordings.summary_requested_at`.
+- **Migrasi `0034`** (setelah deploy) menghapus bawaan `now()` di `recordings.summary_requested_at`. Rekaman baru kini
+  hanya disusun summary-nya bila "Buat summary otomatis" menyala atau tombol "Buat summary" diklik.
+- Palet A dan 4 MEDIUM release-gate 34/29/30/F5.4 ikut masuk produksi atas keputusan pemilik; MEDIUM itu belum
+  diperbaiki.
 
 **Belum selesai, urut prioritas:**
 1. **Sisa rilis:**
-   - keputusan pemilik:
-     - temuan release-gate 34/29/30/F5.4 (4 MEDIUM);
-     - merge ke `main`;
+   - keputusan pemilik: temuan release-gate 34/29/30/F5.4 (4 MEDIUM, `git show c296be9:docs/RELEASE_REPORT.md`) dan
+     10 LOW bagian 35;
    - temuan LOW release-gate lama menunggu keputusan pemilik: 7 dari bagian 28/31/32, dan 8 dari bagian 33 (git:
      `2727349`);
    - salin otomatis dan lembar bagikan dicoba di HP;
@@ -1457,10 +1458,10 @@ kesempatan mengoreksi transkrip, nama pembicara, jenis sesi, dan brain sebelum s
   - panel pembicara, rekap suara, saran koneksi, dan tombol Bagikan baru tampil setelah summary ada, seperti sekarang;
   - halaman Pengaturan mendapat bagian "Summary" berisi sakelar "Buat summary otomatis".
 
-**Status 27 November 2026:** selesai di `fase-1`, belum di produksi.
+**Status 27 November 2026:** selesai di `fase-1`; masuk produksi 28 November 2026.
 - **Migrasi `0029` sudah dijalankan.** Isinya: status `transcribed`, `profiles.auto_summary`, dan
-  `recordings.summary_requested_at` dengan bawaan `now()`. Migrasi yang menghapus bawaan `now()` dijalankan setelah
-  deploy.
+  `recordings.summary_requested_at` dengan bawaan `now()`. Bawaan `now()` dihapus dengan migrasi `0034`, yang dijalankan
+  setelah deploy 28 November 2026.
 - **Titik henti di alur pemrosesan** (`waitsForSummaryRequest` di `chain.ts`):
   - setelah transkripsi, rantai berhenti di "Transkrip siap";
   - rantai yang dimulai ulang ("Proses ulang") juga berhenti di sana bila summary belum diminta;
@@ -1516,7 +1517,7 @@ Disepakati dengan pemilik proyek lewat tanya jawab, 25 November 2026. Sebelumnya
     Main Brain;
   - tes unit bahwa prompt summary netral tidak memuat konteks dan preferensi pribadi.
 
-**Status 27 November 2026:** selesai di `fase-1`, belum di produksi.
+**Status 27 November 2026:** selesai di `fase-1`; masuk produksi 28 November 2026.
 - **Migrasi `0030`** (sudah dijalankan) mengganti fungsi `remove_recording_from_brain`. Untuk Main Brain:
   - hanya pemilik rekaman yang boleh mengeluarkan;
   - yang dihapus hanya keanggotaan dan keterkaitan konsep;

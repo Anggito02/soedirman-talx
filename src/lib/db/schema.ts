@@ -302,7 +302,7 @@ export const recordings = pgTable(
      * tombol "Buat summary" diklik. Kosong berarti rantai berhenti di "Transkrip siap". Bawaan `now()` hanya untuk
      * rekaman lama dan rekaman dari kode lama; kode baru selalu mengisinya sendiri, dan bawaannya dihapus setelah deploy.
      */
-    summaryRequestedAt: timestamp("summary_requested_at", { withTimezone: true }).defaultNow(),
+    summaryRequestedAt: timestamp("summary_requested_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [

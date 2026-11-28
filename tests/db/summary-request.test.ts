@@ -49,13 +49,13 @@ describe.skipIf(!url)("summary lewat tombol", () => {
     await saveAutoSummary(url, sari.id, false);
   });
 
-  it("rekaman baru dari kode lama (tanpa mengisi kolom) tetap dianggap meminta summary", async () => {
+  it("rekaman baru tanpa mengisi kolom tidak meminta summary (bawaan now() dihapus di migrasi 0034)", async () => {
     const id = await withUser(url, sari.id, async (tx) => {
       const [rec] = await tx
         .insert(recordings)
-        .values({ ownerId: sari.id, title: "Kode lama", source: "uploaded" })
+        .values({ ownerId: sari.id, title: "Tanpa permintaan", source: "uploaded" })
         .returning({ id: recordings.id, requested: recordings.summaryRequestedAt });
-      expect(rec.requested).not.toBeNull();
+      expect(rec.requested).toBeNull();
       return rec.id;
     });
     expect(id).toBeTruthy();

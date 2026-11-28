@@ -2,8 +2,10 @@
 
 Ditulis selama kerja mandiri mulai 27 November 2026. Isinya hal yang perlu Anda putuskan atau coba sendiri.
 
-Semua pekerjaan ada di branch `fase-1` dan **belum di-merge ke `main`**, jadi belum ada di produksi. Merge menunggu izin
-Anda, setelah release-gate.
+**28 November 2026: semua pekerjaan di bawah sudah di-merge ke `main` atas izin Anda dan live di produksi** (commit
+`7f9d15e`). Migrasi `0034` menghapus bawaan `now()`, jadi rekaman baru berhenti di "Transkrip siap" bila "Buat summary
+otomatis" mati. Uji manual di bawah kini bisa dilakukan langsung di produksi. Tulisan "belum di produksi" di bawah
+ditulis sebelum merge.
 
 ## Perlu diputuskan
 
@@ -18,8 +20,7 @@ Anda, setelah release-gate.
    - Saran saya, perbaiki sebelum merge:
      - jeda untuk "Susun ulang summary", supaya jatah AI tidak bisa dihabiskan lewat bolak-balik centang Main Brain;
      - validasi Zod di sakelar "Buat summary otomatis".
-   - **Merge ke `main` menunggu izin Anda.** Sampai deploy, jangan membuat rekaman lewat server lokal di laptop. Kode
-     baru bisa membuat rekaman "Transkrip siap" yang belum dikenali kode produksi.
+   - Anda memilih merge tanpa memperbaikinya dulu (28 November). Keempatnya masih terbuka.
 3. **Release-gate bagian 35: GO dengan catatan**, setelah HIGH dan semua MEDIUM diperbaiki atas izin Anda (laporan di
    `docs/RELEASE_REPORT.md`). Sisanya 10 LOW yang menunggu keputusan Anda.
    - Yang berubah di editor:
