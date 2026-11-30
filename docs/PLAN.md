@@ -10,11 +10,11 @@ berubah di tengah jalan, ubah dokumen ini dulu, baru kodenya.
 
 ---
 
-## 0. Status terkini (28 November 2026)
+## 0. Status terkini (30 November 2026)
 
 Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menutup pekerjaan.
 
-**Sudah di produksi** (`main` = commit `7f9d15e`, di-merge atas izin pemilik dan deploy 28 November 2026):
+**Sudah di produksi** (`main` = commit `427c25c`, deploy 30 November 2026):
 - Fase 0–4 selesai.
 - Fase 5 bagian 1–3: aplikasi bisa dipasang di HP, tampilan layar kecil, dan perekam tahan gangguan.
 - Bagian 26:
@@ -59,12 +59,11 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
   hanya disusun summary-nya bila "Buat summary otomatis" menyala atau tombol "Buat summary" diklik.
 - Palet A dan 4 MEDIUM release-gate 34/29/30/F5.4 ikut masuk produksi atas keputusan pemilik.
 
-**Di `fase-1`, belum di produksi (30 November 2026):** perbaikan keempat MEDIUM itu (bagian 30, "Perbaikan MEDIUM
-release-gate"), commit `49852ef`. Release-gate: **GO** (`docs/RELEASE_REPORT.md`). Merge menunggu izin pemilik.
+**Masuk produksi 30 November 2026** (`main` = `427c25c`, di-merge atas izin pemilik): perbaikan keempat MEDIUM itu
+(bagian 30, "Perbaikan MEDIUM release-gate"). Release-gate: **GO** (`docs/RELEASE_REPORT.md`).
 
 **Belum selesai, urut prioritas:**
 1. **Sisa rilis:**
-   - merge perbaikan MEDIUM di atas, dengan izin pemilik;
    - keputusan pemilik: LOW release-gate (10 bagian 35, 11 bagian 34/29/30/F5.4);
    - temuan LOW release-gate lama menunggu keputusan pemilik: 7 dari bagian 28/31/32, dan 8 dari bagian 33 (git:
      `2727349`);

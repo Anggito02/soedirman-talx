@@ -22,7 +22,8 @@ ditulis sebelum merge.
      - validasi Zod di sakelar "Buat summary otomatis".
    - Anda memilih merge tanpa memperbaikinya dulu (28 November).
    - **30 November:** Anda meminta lanjut tanpa ditanya, jadi keempatnya saya perbaiki di `fase-1` mengikuti saran
-     laporan (`49852ef`), dan release-gate ringkasnya **GO**. Merge ke `main` menunggu izin Anda.
+     laporan (`49852ef`), dan release-gate ringkasnya **GO**. Sudah di-merge atas izin Anda dan live di produksi
+     (`427c25c`).
      - Uji: lepas centang Main Brain pada rekaman yang summary-nya baru disusun, lalu klik "Susun ulang summary".
        Harus muncul pesan "baru saja disusun… sekitar 10 menit lagi", dan tidak ada panggilan AI.
 3. **Release-gate bagian 35: GO dengan catatan**, setelah HIGH dan semua MEDIUM diperbaiki atas izin Anda (laporan di
