@@ -57,13 +57,15 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
 - **Semua migrasi di atas sudah berjalan di database bersama.** Isinya hanya menambah.
 - **Migrasi `0034`** (setelah deploy) menghapus bawaan `now()` di `recordings.summary_requested_at`. Rekaman baru kini
   hanya disusun summary-nya bila "Buat summary otomatis" menyala atau tombol "Buat summary" diklik.
-- Palet A dan 4 MEDIUM release-gate 34/29/30/F5.4 ikut masuk produksi atas keputusan pemilik; MEDIUM itu belum
-  diperbaiki.
+- Palet A dan 4 MEDIUM release-gate 34/29/30/F5.4 ikut masuk produksi atas keputusan pemilik.
+
+**Di `fase-1`, belum di produksi (30 November 2026):** perbaikan keempat MEDIUM itu (bagian 30, "Perbaikan MEDIUM
+release-gate"), commit `49852ef`. Release-gate: **GO** (`docs/RELEASE_REPORT.md`). Merge menunggu izin pemilik.
 
 **Belum selesai, urut prioritas:**
 1. **Sisa rilis:**
-   - keputusan pemilik: temuan release-gate 34/29/30/F5.4 (4 MEDIUM, `git show c296be9:docs/RELEASE_REPORT.md`) dan
-     10 LOW bagian 35;
+   - merge perbaikan MEDIUM di atas, dengan izin pemilik;
+   - keputusan pemilik: LOW release-gate (10 bagian 35, 11 bagian 34/29/30/F5.4);
    - temuan LOW release-gate lama menunggu keputusan pemilik: 7 dari bagian 28/31/32, dan 8 dari bagian 33 (git:
      `2727349`);
    - salin otomatis dan lembar bagikan dicoba di HP;

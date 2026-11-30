@@ -20,7 +20,11 @@ ditulis sebelum merge.
    - Saran saya, perbaiki sebelum merge:
      - jeda untuk "Susun ulang summary", supaya jatah AI tidak bisa dihabiskan lewat bolak-balik centang Main Brain;
      - validasi Zod di sakelar "Buat summary otomatis".
-   - Anda memilih merge tanpa memperbaikinya dulu (28 November). Keempatnya masih terbuka.
+   - Anda memilih merge tanpa memperbaikinya dulu (28 November).
+   - **30 November:** Anda meminta lanjut tanpa ditanya, jadi keempatnya saya perbaiki di `fase-1` mengikuti saran
+     laporan (`49852ef`), dan release-gate ringkasnya **GO**. Merge ke `main` menunggu izin Anda.
+     - Uji: lepas centang Main Brain pada rekaman yang summary-nya baru disusun, lalu klik "Susun ulang summary".
+       Harus muncul pesan "baru saja disusun… sekitar 10 menit lagi", dan tidak ada panggilan AI.
 3. **Release-gate bagian 35: GO dengan catatan**, setelah HIGH dan semua MEDIUM diperbaiki atas izin Anda (laporan di
    `docs/RELEASE_REPORT.md`). Sisanya 10 LOW yang menunggu keputusan Anda.
    - Yang berubah di editor:
