@@ -3,6 +3,9 @@
 import { useState } from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n/client";
+import { z } from "zod";
+
+const savedBody = z.object({ autoSummary: z.boolean() });
 
 /**
  * Sakelar "Buat summary otomatis" di halaman Pengaturan (docs/PLAN.md bagian 29). Disimpan di akun, jadi berlaku di
@@ -25,8 +28,9 @@ export function SummarySettings({ initial }: { initial: boolean }) {
         body: JSON.stringify({ autoSummary: next }),
       });
       if (!response.ok) throw new Error();
-      const body = (await response.json()) as { autoSummary: boolean };
-      setOn(body.autoSummary);
+      // Bila balasannya berbentuk lain, nilai yang dikirim tetap dipakai (penyimpanan sudah berhasil).
+      const body = savedBody.safeParse(await response.json().catch(() => null));
+      setOn(body.success ? body.data.autoSummary : next);
     } catch {
       setOn(!next);
       setError(t("Pengaturan gagal disimpan. Coba lagi."));

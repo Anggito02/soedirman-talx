@@ -39,7 +39,7 @@ describe.skipIf(!url)("rekaman lepas dari Main Brain", () => {
         .returning({ id: recordings.id });
       await tx.insert(brainRecordings).values({ brainId: dewiMain, recordingId: rec.id, addedBy: dewi.id });
       // Summary dasar lama: tanpa catatan konteks, jadi dianggap pribadi.
-      await tx.insert(summaries).values({ recordingId: rec.id, brainId: dewiMain, layers: { inti: "uji" }, quality: null, model: "uji" });
+      await tx.insert(summaries).values({ recordingId: rec.id, brainId: dewiMain, layers: { inti: "uji" }, quality: null, model: "uji", createdAt: new Date(Date.now() - 60 * 60_000) });
       const [concept] = await tx.insert(concepts).values({ brainId: dewiMain, name: "Dana desa" }).returning({ id: concepts.id });
       await tx.insert(conceptRecordings).values({ conceptId: concept.id, recordingId: rec.id });
       await tx.insert(glossaryTerms).values({ brainId: dewiMain, term: "Krajan" });
@@ -53,7 +53,7 @@ describe.skipIf(!url)("rekaman lepas dari Main Brain", () => {
   });
 
   it("susun ulang summary ditolak selama konteksnya masih cocok", async () => {
-    expect(await requestResummary(url, dewi.id, recordingId)).toBe(false);
+    expect(await requestResummary(url, dewi.id, recordingId)).toBe("tidak");
   });
 
   it("orang lain tidak bisa mengeluarkan rekaman dari Main Brain pemiliknya", async () => {
@@ -87,11 +87,26 @@ describe.skipIf(!url)("rekaman lepas dari Main Brain", () => {
   });
 
   it("susun ulang summary berlaku sekali setelah konteksnya berubah", async () => {
-    expect(await requestResummary(url, eko.id, recordingId)).toBe(false);
-    expect(await requestResummary(url, dewi.id, recordingId)).toBe(true);
-    expect(await requestResummary(url, dewi.id, recordingId)).toBe(false);
+    expect(await requestResummary(url, eko.id, recordingId)).toBe("tidak");
+    expect(await requestResummary(url, dewi.id, recordingId)).toBe("antre");
+    expect(await requestResummary(url, dewi.id, recordingId)).toBe("tidak");
     const [row] = await withUser(url, dewi.id, (tx) => tx.select({ status: recordings.status }).from(recordings).where(eq(recordings.id, recordingId)));
     expect(row.status).toBe("queued");
+  });
+
+  it("summary yang baru disimpan tidak bisa langsung disusun ulang (jeda 10 menit)", async () => {
+    // Seolah rantai tadi selesai: summary baru saja disimpan, lalu konteksnya berubah lagi.
+    await withUser(url, dewi.id, async (tx) => {
+      await tx.update(recordings).set({ status: "done" }).where(eq(recordings.id, recordingId));
+      await tx.update(summaries).set({ createdAt: new Date() }).where(eq(summaries.recordingId, recordingId));
+    });
+    expect(await requestResummary(url, dewi.id, recordingId)).toBe("jeda");
+    const [row] = await withUser(url, dewi.id, (tx) => tx.select({ status: recordings.status }).from(recordings).where(eq(recordings.id, recordingId)));
+    expect(row.status).toBe("done");
+    await withUser(url, dewi.id, (tx) =>
+      tx.update(summaries).set({ createdAt: new Date(Date.now() - 11 * 60_000) }).where(eq(summaries.recordingId, recordingId)),
+    );
+    expect(await requestResummary(url, dewi.id, recordingId)).toBe("antre");
   });
 
   it("pemilik bisa memasukkan rekaman ke Main Brain lagi", async () => {

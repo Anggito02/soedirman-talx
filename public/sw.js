@@ -23,6 +23,8 @@ const MAX_STATIC = 200;
 const PENDING_MS = 2 * 60 * 1000;
 /** Salinan yang lebih muda dari ini tidak diambil ulang di latar belakang. */
 const FRESH_MS = 5 * 60 * 1000;
+/** Jeda sebelum pengambilan di latar belakang. */
+const BACKGROUND_DELAY_MS = 3000;
 const SAVED_AT = "x-disimpan";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -119,7 +121,7 @@ if (typeof self !== "undefined" && typeof self.registration !== "undefined") {
    * Halaman melapor bahwa ia milik akun ini. Respons yang ditahan untuknya dipakai; bila tidak ada (navigasi di dalam
    * aplikasi), HTML-nya diambil sekali di latar belakang, kecuali salinannya masih baru.
    */
-  const commitPage = async (account, url) => {
+  const commitPage = async (account, url, saveData) => {
     const key = pageKey(url);
     if (!key) return;
     const held = pending.get(key);
@@ -128,9 +130,13 @@ if (typeof self !== "undefined" && typeof self.registration !== "undefined") {
     const cache = await caches.open(ACCOUNT_PREFIX + account);
     let response = held && Date.now() - held.at <= PENDING_MS ? held.response : null;
     if (!response) {
+      // Pengambilan di latar belakang merender halaman sekali lagi di server dan mengunduh HTML-nya: dilewati dalam
+      // mode hemat data, dan ditunda sebentar supaya tidak bersaing dengan halaman yang sedang dibuka.
+      if (saveData || self.navigator?.connection?.saveData) return;
       const existing = await cache.match(key);
       const savedAt = Number(existing?.headers.get(SAVED_AT) ?? 0);
       if (existing && Date.now() - savedAt < FRESH_MS) return;
+      await new Promise((resolve) => setTimeout(resolve, BACKGROUND_DELAY_MS));
       const fetched = await fetch(key, { credentials: "same-origin", headers: { accept: "text/html" } }).catch(() => null);
       if (!fetched || !cacheableResponse(fetched, new URL(key, self.location.origin).href)) return;
       response = fetched;
@@ -167,7 +173,7 @@ if (typeof self !== "undefined" && typeof self.registration !== "undefined") {
         })(),
       );
     } else if (data.type === "halaman" && validAccount(data.akun) && typeof data.url === "string") {
-      event.waitUntil(commitPage(data.akun, data.url));
+      event.waitUntil(commitPage(data.akun, data.url, data.hemat === true));
     }
   });
 

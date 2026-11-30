@@ -1343,6 +1343,8 @@ export const EN: Record<string, string> = {
     "This recording cannot be removed from this brain (you own neither the recording nor the brain).",
   "Summary rekaman ini tidak perlu disusun ulang, atau sedang diproses.":
     "This recording's summary does not need rebuilding, or it is being processed.",
+  "Summary rekaman ini baru saja disusun. Coba susun ulang lagi sekitar 10 menit lagi.":
+    "This recording's summary was just built. Try rebuilding it again in about 10 minutes.",
   "Brain bisa diubah nanti dari halaman rekaman.":
     "Brains can be changed later from the recording page.",
   "Tanpa Main Brain, summary disusun netral: tanpa konteks dan preferensi summary pribadimu. Rekaman tetap ada di Semua rekaman.":

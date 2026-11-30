@@ -30,7 +30,9 @@ export function OfflineReader({ accountKey }: { accountKey: string }) {
     // Dilaporkan sesudah halaman tampil; service worker memeriksa sendiri halaman mana yang boleh disimpan.
     void navigator.serviceWorker.ready.then((registration) => {
       if (cancelled) return;
-      registration.active?.postMessage({ type: "halaman", akun: accountKey, url: window.location.href });
+      // `hemat`: mode hemat data, supaya service worker tidak mengambil ulang halaman di latar belakang.
+      const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+      registration.active?.postMessage({ type: "halaman", akun: accountKey, url: window.location.href, hemat: connection?.saveData === true });
     });
     return () => {
       cancelled = true;

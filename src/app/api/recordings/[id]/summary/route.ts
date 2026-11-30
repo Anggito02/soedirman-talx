@@ -27,7 +27,11 @@ export async function POST(request: Request, { params }: Context) {
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return jsonError(400, "Jenis sesi tidak dikenal.");
   if (parsed.data.ulang) {
-    if (!(await requestResummary(databaseUrl(), user.id, id))) {
+    const outcome = await requestResummary(databaseUrl(), user.id, id);
+    if (outcome === "jeda") {
+      return jsonError(429, "Summary rekaman ini baru saja disusun. Coba susun ulang lagi sekitar 10 menit lagi.");
+    }
+    if (outcome !== "antre") {
       return jsonError(409, "Summary rekaman ini tidak perlu disusun ulang, atau sedang diproses.");
     }
     await startPipeline(id, user.id, { resummarize: true });

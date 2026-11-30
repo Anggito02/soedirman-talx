@@ -8,6 +8,10 @@ import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n/client";
 import { SESSION_TYPES, type SessionTypeValue } from "@/lib/recordings/limits";
 import { cn } from "@/lib/utils";
+import { z } from "zod";
+
+/** Balasan galat rute API (`jsonError`): teks bahasa Indonesia yang diterjemahkan di browser. */
+const errorBody = z.object({ error: z.string() });
 
 /** Memanggil tombol "Buat summary" (docs/PLAN.md bagian 29), lalu menyegarkan halaman. */
 function useRequestSummary(recordingId: string) {
@@ -25,8 +29,8 @@ function useRequestSummary(recordingId: string) {
         body: JSON.stringify(body),
       });
       if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(t(body?.error ?? "Permintaan gagal."));
+        const body = errorBody.safeParse(await response.json().catch(() => null));
+        throw new Error(t(body.success ? body.data.error : "Permintaan gagal."));
       }
       router.refresh();
     } catch (cause) {

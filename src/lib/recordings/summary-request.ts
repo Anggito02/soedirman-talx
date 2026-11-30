@@ -41,25 +41,40 @@ export async function requestSummary(
  * "Susun ulang summary" (docs/PLAN.md bagian 30): hanya untuk rekaman selesai milik pengguna yang summary dasarnya
  * disusun dengan konteks lain dari keanggotaan Main Brain sekarang. Summary lama tetap tampil sampai yang baru
  * tersimpan. Pemeriksaan dan perpindahan status ada dalam satu transaksi, jadi klik ganda tidak memulai dua rantai.
- * @returns `true` bila rekaman berpindah ke antrean dan rantai susun ulang perlu dimulai.
+ *
+ * Jeda: summary yang disimpan kurang dari `RESUMMARY_COOLDOWN_MINUTES` lalu tidak disusun ulang, supaya bolak-balik
+ * keanggotaan Main Brain tidak menghabiskan jatah AI harian bersama. `summaries.created_at` diperbarui setiap summary
+ * disimpan (`saveSummary`).
+ * @returns `"antre"` bila rekaman berpindah ke antrean dan rantai susun ulang perlu dimulai, `"jeda"` bila summary baru
+ * saja disusun, atau `"tidak"` bila tidak perlu atau sedang diproses.
  */
-export async function requestResummary(databaseUrl: string, userId: string, recordingId: string): Promise<boolean> {
+export const RESUMMARY_COOLDOWN_MINUTES = 10;
+const RESUMMARY_COOLDOWN = sql.raw(`interval '${RESUMMARY_COOLDOWN_MINUTES} minutes'`);
+
+export async function requestResummary(
+  databaseUrl: string,
+  userId: string,
+  recordingId: string,
+): Promise<"antre" | "jeda" | "tidak"> {
   return withUser(databaseUrl, userId, async (tx) => {
     const result = await tx.execute(sql`
-      select s.quality, exists (select 1 from brain_recordings br where br.brain_id = m.id and br.recording_id = r.id) as in_main
+      select s.quality,
+        exists (select 1 from brain_recordings br where br.brain_id = m.id and br.recording_id = r.id) as in_main,
+        s.created_at > now() - ${RESUMMARY_COOLDOWN} as cooling
       from recordings r
       join brains m on m.owner_id = r.owner_id and m.type = 'main'
       join summaries s on s.recording_id = r.id and s.brain_id = m.id
       where r.id = ${recordingId} and r.owner_id = ${userId} and r.status = 'done'
       for update of r`);
-    const row = z.object({ quality: z.unknown(), in_main: z.boolean() }).safeParse(result.rows[0]);
-    if (!row.success || !contextChanged(row.data.quality, row.data.in_main)) return false;
+    const row = z.object({ quality: z.unknown(), in_main: z.boolean(), cooling: z.boolean() }).safeParse(result.rows[0]);
+    if (!row.success || !contextChanged(row.data.quality, row.data.in_main)) return "tidak";
+    if (row.data.cooling) return "jeda";
     const updated = await tx
       .update(recordings)
       .set({ status: "queued", progress: "Menunggu giliran", error: null })
       .where(and(eq(recordings.id, recordingId), eq(recordings.status, "done")))
       .returning({ id: recordings.id });
-    return updated.length === 1;
+    return updated.length === 1 ? "antre" : "tidak";
   });
 }
 

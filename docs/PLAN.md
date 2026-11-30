@@ -1542,6 +1542,16 @@ Disepakati dengan pemilik proyek lewat tanya jawab, 25 November 2026. Sebelumnya
 - **Tes:** unit (`summary-context.test.ts`, `chain.test.ts`) dan database (`tests/db/main-brain-optional.test.ts`).
   Juga diperiksa di browser dengan rekaman uji sementara, yang sudah dihapus lagi.
 
+**Perbaikan MEDIUM release-gate 29/30/F5.4 (30 November 2026, di `fase-1`).** Pemilik meminta lanjut tanpa ditanya;
+perbaikan ini mengikuti saran laporan release-gate (`git show c296be9:docs/RELEASE_REPORT.md`):
+- **Jeda "Susun ulang summary":** ditolak bila summary dasar disimpan kurang dari **10 menit** lalu (dibaca dari
+  `summaries.created_at`, yang diperbarui setiap summary disimpan). Bolak-balik keanggotaan Main Brain jadi paling
+  banyak satu susun ulang per 10 menit per rekaman. Tanpa kolom atau migrasi baru. API membalas 429 dengan pesan jeda.
+- **Validasi Zod respons** sakelar "Buat summary otomatis" dan pesan galat tombol summary.
+- **Service worker** (bagian 25, bagian 4): pengambilan HTML di latar belakang dilewati bila perangkat dalam mode hemat
+  data (`saveData`), dan ditunda 3 detik supaya tidak bersaing dengan halaman yang sedang dibuka.
+- MEDIUM 2 (rekaman `transcribed` sebelum deploy) selesai dengan sendirinya karena kode sudah di produksi.
+
 ## 31. Halaman link berbagi per rekaman
 
 Disepakati dengan pemilik proyek lewat tanya jawab, 25 November 2026. Halaman ini memudahkan melihat dan membuat link
