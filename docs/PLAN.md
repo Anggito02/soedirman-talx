@@ -62,9 +62,9 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
 **Masuk produksi 30 November 2026** (`main` = `427c25c`, di-merge atas izin pemilik): perbaikan keempat MEDIUM itu
 (bagian 30, "Perbaikan MEDIUM release-gate"). Release-gate: **GO** (`git show 427c25c:docs/RELEASE_REPORT.md`).
 
-**Di `fase-1`, belum di produksi (1 Desember 2026):** bagian 36, perbaikan temuan LOW release-gate yang aman, dengan
-migrasi `0035` (indeks, sudah dijalankan). Release-gate: **GO** (`docs/RELEASE_REPORT.md`). Merge menunggu izin
-pemilik.
+**Masuk produksi 1 Desember 2026** (di-merge atas izin pemilik): bagian 36, perbaikan temuan LOW release-gate yang
+aman, migrasi `0035` (indeks), dan keputusan pemilik "peta yang dikembalikan ke versi AI memakai versi AI".
+Release-gate: **GO dengan catatan**, 1 MEDIUM menunggu keputusan pemilik (`docs/RELEASE_REPORT.md`).
 
 **Belum selesai, urut prioritas:**
 1. **Sisa rilis:**
@@ -2236,8 +2236,26 @@ LOW yang aman dan jelas perbaikannya; yang butuh keputusan produk tetap menunggu
 - **Salinan offline setelah sesi habis tanpa Keluar** (29/30 LOW 3) dan **cache dihapus sebelum Keluar terbukti
   berhasil** (29/30 LOW 6): risiko yang diterima. Di perangkat bersama, pengguna perlu menekan Keluar.
 
+### Keputusan pemilik 1 Desember 2026: peta yang dikembalikan ke versi AI memakai versi AI
+
+35 LOW 1: setelah "Kembalikan ke versi AI" (atau "Ganti dengan versi AI") lalu tersimpan, peta brain memakai peta
+konsep yang tersimpan sebagai suntingan, bukan konsep ekstraksi rekaman itu. Keputusan: **dokumen yang sama dengan
+versi AI tidak dianggap suntingan.**
+- Penyunting mengirim tanda `asli` bila dokumen yang disimpan sama dengan versi AI saat ini. Server lalu mengosongkan
+  `edited_at` dan `edited_by`, jadi:
+  - pembaca dan link berbagi melihat versi AI, tanpa keterangan "Disunting";
+  - "Susun ringkasan brain" kembali memakai peta otomatis dan konsep ekstraksi rekaman itu.
+- Suntingan sebelumnya tetap bisa dipulihkan lewat Riwayat.
+- Saat penyunting dibuka dan baris suntingan tidak berisi suntingan (`edited_at` kosong), dokumennya diganti versi AI
+  terbaru beserta sidiknya. Sebelumnya, versi AI lama yang tersimpan saat penyunting pertama dibuka ikut dipakai lagi
+  walau summary sudah disusun ulang.
+- Tanda `asli` hanya memengaruhi rekaman yang boleh disunting pemanggilnya. Release-gate mencatat MEDIUM: server
+  memercayai tanda itu, jadi editor versi tim bisa menyembunyikan suntingan tim (tetap ada di Riwayat). Menunggu
+  keputusan pemilik; saran perbaikannya server membandingkan dokumen dengan versi AI yang disusun sendiri.
+- LOW: mengembalikan ke versi AI dalam sesi yang sama tidak menyalin suntingan sesi itu ke Riwayat.
+- **Tes:** `tests/db/map-edits.test.ts` ("dikembalikan ke versi AI").
+
 ### Menunggu keputusan pemilik
 
 - 29/30 LOW 1 (susun ulang yang gagal tidak dilanjutkan "Proses ulang"), 7, 10.
-- 35 LOW 1 ("Kembalikan ke versi AI" lalu simpan membuat peta brain memakai versi AI, bukan konsep ekstraksi), 5, 6
-  (`window.confirm`), 7–9 (pantau CPU, kanvas di HP, peringatan koneksi), 10 (sesuai rancangan).
+- 35 LOW 5, 6 (`window.confirm`), 7–9 (pantau CPU, kanvas di HP, peringatan koneksi), 10 (sesuai rancangan).

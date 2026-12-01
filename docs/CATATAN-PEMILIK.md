@@ -41,8 +41,14 @@ ditulis sebelum merge.
 
 5. **Bagian 36 (1 Desember): perbaikan LOW release-gate di `fase-1`, belum di produksi.** Anda meminta lanjut tanpa
    ditanya, jadi saya hanya mengerjakan temuan LOW yang aman dan jelas; release-gate ringkasnya **GO**. Rinciannya,
-   termasuk LOW yang menunggu keputusan Anda, ada di `docs/PLAN.md` bagian 36. Merge ke `main` menunggu izin Anda.
+   termasuk LOW yang menunggu keputusan Anda, ada di `docs/PLAN.md` bagian 36. Sudah di-merge atas izin Anda.
    Migrasi `0035` (indeks saja) sudah dijalankan.
+   - **Keputusan Anda "pakai versi AI" sudah dipasang:** peta yang dikembalikan ke versi AI tidak lagi bertanda
+     "Disunting", dan "Susun ringkasan brain" kembali memakai konsep ekstraksi rekaman itu. Uji: sunting peta konsep,
+     klik "Kembalikan ke versi AI", tunggu "Tersimpan", lalu Selesai. Keterangan "Disunting" harus hilang. Riwayat
+     tetap berisi suntingan lama.
+   - **Perlu keputusan:** 1 MEDIUM, yaitu server memercayai tanda "sama dengan versi AI" dari browser
+     (`docs/RELEASE_REPORT.md`).
    - Hampir semuanya tidak terlihat di layar. Yang bisa dicoba: di HP dengan **Penghemat data** menyala, buka beberapa
      rekaman lewat klik. Setelah itu, mode pesawat hanya menampilkan rekaman yang dibuka langsung (muat ulang), bukan
      yang dibuka lewat klik. Ini memang disengaja, untuk menghemat kuota.

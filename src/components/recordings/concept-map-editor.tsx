@@ -108,6 +108,7 @@ function EditorBody({
     onClosed,
     blocker: (doc: ConceptDoc) => conceptProblem(doc, t),
     parseDoc: parseConcepts,
+    aiDoc,
   });
   const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
   const [chosen, setChosen] = useState<"kanvas" | "daftar" | null>(null);

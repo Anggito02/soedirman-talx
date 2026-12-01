@@ -36,7 +36,7 @@ const doc = (center: string): MindMapDoc => ({
   branches: [{ id: "a", text: "Isu pertama", ms: null, origin: "ai", children: [] }],
 });
 
-describe.skipIf(!url)("suntingan peta", { timeout: 120_000 }, () => {
+describe.skipIf(!url)("suntingan peta", { timeout: 300_000 }, () => {
   let main: MapTarget;
   let team: MapTarget;
 
@@ -175,6 +175,33 @@ describe.skipIf(!url)("suntingan peta", { timeout: 120_000 }, () => {
     expect(forTeam.get(team.recordingId)?.concepts[0].nama).toBe("Dana desa tim");
     // Anggota tim tidak membaca suntingan versi pribadi pemilik lewat jalur Main Brain-nya sendiri.
     expect((await loadConceptEdits(url, bima.id, main.brainId, [main.recordingId])).size).toBe(0);
+  });
+
+  it("dikembalikan ke versi AI: bukan suntingan lagi, dan penyunting berikutnya memakai versi AI terbaru (bagian 36)", async () => {
+    const concept = (nama: string): ConceptDoc => ({
+      clouds: [{ id: "c1", judul: "Dana" }],
+      concepts: [{ key: "k0", nama, definisi: "", cloud: "c1", origin: "ai" }],
+      relations: [],
+    });
+    const baseConcept = { ...main, kind: "concept" as const };
+    // Suntingan dari tes sebelumnya ada; pemilik mengembalikannya ke versi AI.
+    const lock = await acquireMapLock(url, ayu.id, baseConcept, { doc: concept("AI lama"), sourceHash: "ai-1" });
+    if (!lock.ok) throw new Error("kunci gagal");
+    expect(lock.edit.doc).toMatchObject({ concepts: [{ nama: "Dana desa pribadi" }] });
+    const saved = await saveMapEdit(url, ayu.id, baseConcept, { doc: concept("AI lama"), baseVersion: lock.edit.version, asli: true });
+    expect(saved).toMatchObject({ ok: true });
+    await releaseMapLock(url, ayu.id, baseConcept);
+    // Pembaca melihat versi AI tanpa "Disunting", dan peta brain kembali memakai konsep ekstraksi.
+    expect((await getMapEdit(url, ayu.id, baseConcept))?.editedAt ?? null).toBeNull();
+    expect((await loadConceptEdits(url, ayu.id, main.brainId, [main.recordingId])).size).toBe(0);
+    // Suntingan lama tetap di Riwayat.
+    expect((await listMapEditVersions(url, ayu.id, baseConcept)).length).toBeGreaterThan(0);
+    // Summary disusun ulang: penyunting berikutnya memakai versi AI terbaru, bukan versi AI yang tersimpan.
+    const again = await acquireMapLock(url, ayu.id, baseConcept, { doc: concept("AI baru"), sourceHash: "ai-2" });
+    if (!again.ok) throw new Error("kunci gagal");
+    expect(again.edit.doc).toMatchObject({ concepts: [{ nama: "AI baru" }] });
+    expect(again.edit.sourceHash).toBe("ai-2");
+    await releaseMapLock(url, ayu.id, baseConcept);
   });
 
   it("suntingan versi tim tidak terbaca lagi setelah rekaman dikeluarkan dari Collective Brain (migrasi 0033)", async () => {

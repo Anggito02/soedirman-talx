@@ -161,11 +161,16 @@ export async function acquireMapLock(
       }
       if (row.live && row.locked_by !== null && !row.locked_by_me) return { ok: false, reason: "locked", lockedBy: row.locked_by_name };
       const continuing = row.live && row.locked_by_me;
+      // Baris tanpa suntingan (dibuka tanpa perubahan, atau dikembalikan ke versi AI) mengikuti versi AI terbaru, bukan
+      // versi AI saat baris dibuat (docs/PLAN.md bagian 36). Sesi yang sedang berjalan tidak diganggu.
+      const refresh = !continuing && row.edited_at === null;
       await tx.execute(sql`
         update map_edits set locked_by = ${userId}, lock_expires_at = now() + make_interval(mins => ${LOCK_MINUTES})
+          ${refresh ? sql`, doc = ${JSON.stringify(parsed.doc)}::jsonb, source_hash = ${initial.sourceHash}` : sql``}
         where id = ${row.id}`);
-      if (!continuing) await snapshot(tx, row.id, row.doc, row.version);
-      const edit = toEdit(target.kind, { ...row, locked_by: userId, locked_by_me: true, live: true });
+      if (!continuing && row.edited_at !== null) await snapshot(tx, row.id, row.doc, row.version);
+      const current = refresh ? { ...row, doc: parsed.doc, source_hash: initial.sourceHash } : row;
+      const edit = toEdit(target.kind, { ...current, locked_by: userId, locked_by_me: true, live: true });
       return edit ? { ok: true, edit } : { ok: false, reason: "forbidden" };
     });
   } catch (cause) {
@@ -201,12 +206,16 @@ export async function releaseMapLock(databaseUrl: string, userId: string, target
 /**
  * Menyimpan dokumen. Berhasil hanya bila kunci masih dipegang pemanggil **dan** `baseVersion` sama dengan versi di
  * database; kalau tidak, tidak ada yang ditulis dan alasannya dikembalikan. Simpan juga memperpanjang kunci.
+ *
+ * `asli`: dokumen sama dengan versi AI saat ini (mis. "Kembalikan ke versi AI"), jadi tidak dianggap suntingan:
+ * `edited_at` dan `edited_by` dikosongkan, pembaca melihat versi AI, dan peta brain memakai konsep ekstraksi
+ * (docs/PLAN.md bagian 36).
  */
 export async function saveMapEdit(
   databaseUrl: string,
   userId: string,
   target: MapTarget,
-  input: { doc: unknown; baseVersion: number; sourceHash?: string },
+  input: { doc: unknown; baseVersion: number; sourceHash?: string; asli?: boolean },
 ): Promise<SaveResult> {
   const parsed = parseMapDoc(target.kind, input.doc);
   if (!parsed.ok) return { ok: false, reason: "invalid" };
@@ -214,7 +223,8 @@ export async function saveMapEdit(
     return await withUser(databaseUrl, userId, async (tx): Promise<SaveResult> => {
       const updated = await tx.execute(sql`
         update map_edits
-        set doc = ${JSON.stringify(parsed.doc)}::jsonb, version = version + 1, edited_by = ${userId}, edited_at = now(),
+        set doc = ${JSON.stringify(parsed.doc)}::jsonb, version = version + 1,
+            edited_by = ${input.asli ? null : userId}, edited_at = ${input.asli ? sql`null` : sql`now()`},
             source_hash = coalesce(${input.sourceHash ?? null}, source_hash),
             lock_expires_at = now() + make_interval(mins => ${LOCK_MINUTES})
         where recording_id = ${target.recordingId} and brain_id = ${target.brainId} and kind = ${target.kind}

@@ -55,6 +55,8 @@ export function AiVersionNotice({
         versi: edit.version,
         sidik: replace.sourceHash,
         lepas: true,
+        // Sama dengan versi AI: tidak dianggap suntingan (docs/PLAN.md bagian 36).
+        asli: true,
       });
       if (!saved.ok) throw new Error(t("Peta gagal diganti. Coba lagi."));
       router.refresh();

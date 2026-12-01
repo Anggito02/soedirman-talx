@@ -127,6 +127,7 @@ function EditorBody({
     onClosed,
     blocker: (doc: MindMapDoc) => mindMapProblem(doc, t),
     parseDoc: parseMindMap,
+    aiDoc,
   });
   const { doc, apply, update } = session;
   const [selected, setSelected] = useState<string | null>(initial.doc.branches[0]?.id ?? null);

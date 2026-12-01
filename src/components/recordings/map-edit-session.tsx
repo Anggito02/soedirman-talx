@@ -2,7 +2,7 @@
 
 import { Check, History, Pencil, Redo2, RotateCcw, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -248,12 +248,18 @@ export function useMapEditSession<D>({
   onClosed,
   blocker,
   parseDoc,
+  aiDoc,
 }: {
   recordingId: string;
   brainId: string;
   kind: MapKind;
   initial: { doc: D; version: number };
   onClosed: () => void;
+  /**
+   * Versi AI saat ini. Dokumen yang sama dengannya disimpan dengan tanda `asli`, jadi tidak dianggap suntingan
+   * (docs/PLAN.md bagian 36).
+   */
+  aiDoc: D;
   /** Alasan dokumen belum bisa disimpan (mis. teks kosong atau melewati batas), atau `null`. */
   blocker: (doc: D) => string | null;
   parseDoc: (value: unknown) => D | null;
@@ -279,9 +285,12 @@ export function useMapEditSession<D>({
   const ticking = useRef(false);
   const stopped = useRef(false);
   const blockerRef = useRef(blocker);
+  const aiJson = useMemo(() => JSON.stringify(aiDoc), [aiDoc]);
+  const aiJsonRef = useRef(aiJson);
   useEffect(() => {
     latest.current = doc;
     blockerRef.current = blocker;
+    aiJsonRef.current = aiJson;
   });
 
   const update = useCallback((change: (current: D) => D, merge?: string) => {
@@ -311,7 +320,8 @@ export function useMapEditSession<D>({
     const run = (async () => {
       setStatus("menyimpan");
       try {
-        const response = await callMap(recordingId, { aksi: "simpan", brainId, kind, doc: sending, versi: version.current });
+        const asli = JSON.stringify(sending) === aiJsonRef.current;
+        const response = await callMap(recordingId, { aksi: "simpan", brainId, kind, doc: sending, versi: version.current, asli });
         const body = response.ok ? await readJson(response, saveResponse) : null;
         if (!body) {
           if (response.status === 409 || response.status === 403) stopped.current = true;
@@ -387,7 +397,7 @@ export function useMapEditSession<D>({
       if (stopped.current) return;
       const pending = latest.current !== saved.current && !blockerRef.current(latest.current);
       const body = pending
-        ? { aksi: "simpan", ...where, doc: latest.current, versi: version.current, lepas: true }
+        ? { aksi: "simpan", ...where, doc: latest.current, versi: version.current, lepas: true, asli: JSON.stringify(latest.current) === aiJsonRef.current }
         : { aksi: "lepas", ...where };
       navigator.sendBeacon(`/api/recordings/${recordingId}/peta`, new Blob([JSON.stringify(body)], { type: "application/json" }));
     };

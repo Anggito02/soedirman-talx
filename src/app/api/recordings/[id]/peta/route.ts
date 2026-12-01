@@ -33,6 +33,8 @@ const bodySchema = z.discriminatedUnion("aksi", [
     versi: z.number().int().min(1),
     lepas: z.boolean().optional(),
     sidik: z.string().max(64).optional(),
+    // `asli`: dokumen sama dengan versi AI, jadi tidak dianggap suntingan (docs/PLAN.md bagian 36).
+    asli: z.boolean().optional(),
   }),
   z.object({ aksi: z.literal("ambil-alih"), ...target }),
   z.object({ aksi: z.literal("riwayat"), ...target }),
@@ -78,7 +80,7 @@ export async function POST(request: Request, { params }: Context) {
       await releaseMapLock(db, user.id, where);
       return new Response(null, { status: 204 });
     case "simpan": {
-      const result = await saveMapEdit(db, user.id, where, { doc: body.doc, baseVersion: body.versi, sourceHash: body.sidik });
+      const result = await saveMapEdit(db, user.id, where, { doc: body.doc, baseVersion: body.versi, sourceHash: body.sidik, asli: body.asli });
       if (body.lepas) await releaseMapLock(db, user.id, where);
       if (result.ok) return Response.json({ versi: result.version }, noStore);
       if (result.reason === "invalid") return jsonError(400, "Isi peta tidak sah.");
