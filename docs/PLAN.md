@@ -10,7 +10,7 @@ berubah di tengah jalan, ubah dokumen ini dulu, baru kodenya.
 
 ---
 
-## 0. Status terkini (30 November 2026)
+## 0. Status terkini (1 Desember 2026)
 
 Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menutup pekerjaan.
 
@@ -60,7 +60,11 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
 - Palet A dan 4 MEDIUM release-gate 34/29/30/F5.4 ikut masuk produksi atas keputusan pemilik.
 
 **Masuk produksi 30 November 2026** (`main` = `427c25c`, di-merge atas izin pemilik): perbaikan keempat MEDIUM itu
-(bagian 30, "Perbaikan MEDIUM release-gate"). Release-gate: **GO** (`docs/RELEASE_REPORT.md`).
+(bagian 30, "Perbaikan MEDIUM release-gate"). Release-gate: **GO** (`git show 427c25c:docs/RELEASE_REPORT.md`).
+
+**Di `fase-1`, belum di produksi (1 Desember 2026):** bagian 36, perbaikan temuan LOW release-gate yang aman, dengan
+migrasi `0035` (indeks, sudah dijalankan). Release-gate: **GO** (`docs/RELEASE_REPORT.md`). Merge menunggu izin
+pemilik.
 
 **Belum selesai, urut prioritas:**
 1. **Sisa rilis:**
@@ -2207,7 +2211,9 @@ LOW yang aman dan jelas perbaikannya; yang butuh keputusan produk tetap menunggu
 
 - **Rantai gagal dimulai setelah status `queued`** (29/30 LOW 2): rute "Buat summary" dan "Susun ulang summary"
   mengembalikan status rekaman ke keadaan semula bila Workflow gagal dibuat, lalu membalas 503. Rekaman tidak lagi
-  menunggu 45 menit sampai dianggap macet.
+  menunggu 45 menit sampai dianggap macet. Risiko yang diterima: bila Workflow sebenarnya sudah dibuat tetapi
+  pemanggilannya melempar galat (mis. timeout), status dikembalikan selagi rantai baru mulai, sehingga klik ulang bisa
+  memulai rantai kedua. Pemicunya langka dan hanya menyentuh rekaman pemilik sendiri.
 - **Service worker** (29/30 LOW 4, 8, 9):
   - nomor generasi: salinan yang pengambilannya selesai sesudah Keluar tidak ditulis lagi;
   - respons yang ditahan menunggu laporan halaman juga dibersihkan saat halaman melapor, bukan hanya saat navigasi

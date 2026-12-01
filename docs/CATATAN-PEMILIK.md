@@ -39,6 +39,14 @@ ditulis sebelum merge.
 4. **Temuan LOW release-gate lama:** 15 temuan (7 dari bagian 28/31/32, 8 dari bagian 33). Rinciannya ada di
    `docs/RELEASE_REPORT.md` versi sebelumnya (git: commit `2727349`).
 
+5. **Bagian 36 (1 Desember): perbaikan LOW release-gate di `fase-1`, belum di produksi.** Anda meminta lanjut tanpa
+   ditanya, jadi saya hanya mengerjakan temuan LOW yang aman dan jelas; release-gate ringkasnya **GO**. Rinciannya,
+   termasuk LOW yang menunggu keputusan Anda, ada di `docs/PLAN.md` bagian 36. Merge ke `main` menunggu izin Anda.
+   Migrasi `0035` (indeks saja) sudah dijalankan.
+   - Hampir semuanya tidak terlihat di layar. Yang bisa dicoba: di HP dengan **Penghemat data** menyala, buka beberapa
+     rekaman lewat klik. Setelah itu, mode pesawat hanya menampilkan rekaman yang dibuka langsung (muat ulang), bukan
+     yang dibuka lewat klik. Ini memang disengaja, untuk menghemat kuota.
+
 ## Uji manual
 
 ### Bagian 34: warna mode gelap

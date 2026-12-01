@@ -1,27 +1,31 @@
 # Release Report — Soedirman-Talx
 
-- **Tanggal:** 30 November 2026 (release-gate perbaikan MEDIUM 29/30/F5.4)
-- **Commit yang direview:** `49852ef`, branch `fase-1` (diff `e3bde3b..49852ef`)
-- **Cakupan:** perbaikan temuan MEDIUM release-gate bagian 34/29/30/F5.4 (laporan lama: `git show c296be9:docs/RELEASE_REPORT.md`):
-  - jeda 10 menit "Susun ulang summary" (`summary-request.ts`, rute `api/recordings/[id]/summary`);
-  - validasi Zod respons sakelar "Buat summary otomatis" dan pesan galat tombol summary;
-  - service worker: pengambilan latar belakang dilewati dalam mode hemat data dan ditunda 3 detik.
-- **Release-gate sebelumnya:** bagian 35 ulang (`2736619`): GO dengan catatan, 10 LOW. Isinya ada di git
-  (`git show b4a25dc:docs/RELEASE_REPORT.md`).
-- **Produksi saat ini:** `main` = `7f9d15e` (28 November 2026). Perbaikan ini belum di-merge.
+- **Tanggal:** 1 Desember 2026 (release-gate bagian 36, perbaikan temuan LOW)
+- **Commit yang direview:** `a2456f9`, branch `fase-1` (diff `676c091..a2456f9`), ditambah tes `undoQueued` dari temuan
+  review
+- **Cakupan** (`docs/PLAN.md` bagian 36):
+  - status rekaman dikembalikan bila rantai summary gagal dimulai (`undoQueued`, rute `api/recordings/[id]/summary`);
+  - service worker: nomor generasi setelah Keluar, pembersihan respons yang ditahan, cache statis dipangkas sekali per
+    20 berkas;
+  - batas ukuran peta dalam byte UTF-8, dan galat CHECK `23514` menjadi 400;
+  - migrasi `0035` (indeks FK `map_edits` dan `map_edit_versions`, sudah dijalankan);
+  - tes database untuk celah yang tercatat.
+- **Release-gate sebelumnya:** perbaikan MEDIUM 29/30/F5.4 (`49852ef`): GO, sudah di produksi (`427c25c`). Isinya
+  ada di git (`git show 427c25c:docs/RELEASE_REPORT.md`).
 
 ## Vonis: GO
 
-Tahap 1 lulus, dan kedua reviewer tidak menemukan masalah. Release-gate ini ringkas: hanya reviewer yang relevan
-dengan diff kecil ini (keamanan dan kode) yang dijalankan.
+Tahap 1 lulus. Kedua reviewer tidak menemukan CRITICAL, HIGH, atau MEDIUM. Satu LOW sudah ditutup dengan tes, satu
+dicatat sebagai risiko yang diterima di PLAN, dan satu tidak perlu diubah. Release-gate ini ringkas: hanya reviewer
+yang relevan dengan diff (kode, dan database/keamanan) yang dijalankan.
 
 ## Tahap 1 — Kesehatan build
 
 | Pemeriksaan | Hasil |
 |---|---|
-| `npm run check` (tipe, lint, unit) | Lulus: 303 tes |
+| `npm run check` (tipe, lint, unit) | Lulus: 304 tes |
 | `npm run build` | Lulus |
-| `npm run test:db` (Neon) | Lulus: 16 berkas, 136 tes. Percobaan pertama gagal di `bootstrap.test.ts` (tidak disentuh diff ini), lalu lulus saat diulang: gangguan koneksi sesaat |
+| `npm run test:db` (Neon) | Lulus: 137 tes. Tes "riwayat 10 versi" sempat melewati batas waktu 120 detik karena koneksi ke Neon lambat (±300 ms per kueri); lulus saat batasnya diperpanjang. Tes `undoQueued` baru juga lulus. |
 | `npx playwright test` | Lulus: 14 tes |
 | File rahasia ter-track git | Tidak ada |
 
@@ -29,19 +33,19 @@ dengan diff kecil ini (keamanan dan kode) yang dijalankan.
 
 | Reviewer | Vonis | Catatan |
 |---|---|---|
-| security-reviewer | AMAN | Jeda tidak bisa dilewati: hanya rute summary yang memulai rantai susun ulang, dan pemeriksaannya dalam satu transaksi `for update`. Pesan `hemat` hanya bisa mengurangi pengambilan. |
-| code-reviewer | AMAN | `summaries.created_at` hanya ditulis `saveSummary`; jalur lain hanya mengubah `layers`. `setTimeout` di service worker ikut ditunggu `waitUntil`. |
+| code-reviewer | AMAN, 1 LOW | Generasi service worker, pemangkasan statis, batas byte, dan `isCheckViolation` benar. |
+| database-reviewer (juga keamanan) | AMAN, 3 LOW | Migrasi `0035` hanya `CREATE INDEX`. `undoQueued` lewat RLS pemilik; anggota brain lain tidak bisa mengubah status. Tidak ada data uji yang tertinggal. |
 
-## Status 4 MEDIUM lama
+### LOW
 
-1. Susun ulang summary tanpa batas: **tertutup** (jeda 10 menit, ada tes DB).
-2. Rekaman `transcribed` sebelum deploy: **tertutup dengan sendirinya**; kode sudah di produksi sejak 28 November.
-3. Respons JSON tanpa validasi: **tertutup**.
-4. Pengambilan HTML latar belakang: **tertutup** (hemat data dan tunda 3 detik).
+1. **`undoQueued` belum dites:** **tertutup.** Tes DB baru membuktikan tiga hal: orang lain tidak mengubah apa pun,
+   pemilik mengembalikan rekaman ke "Transkrip siap" dengan `summary_requested_at` kosong, dan rekaman yang sudah
+   tidak di antrean tidak disentuh.
+2. **Undo bisa balapan bila Workflow sebenarnya sudah dibuat tetapi pemanggilannya melempar galat** (kedua reviewer):
+   **diterima**, dicatat di PLAN bagian 36. Pemicunya langka, dan hanya rekaman pemilik sendiri yang terkena.
+3. **Undo `done` tidak mengembalikan `error` lama:** kosmetik, tidak diubah.
 
 ## Langkah berikutnya
 
-1. Merge `fase-1` ke `main` hanya dengan izin pemilik. Isinya perbaikan ini dan migrasi `0034` di skema Drizzle (migrasi
-   itu sudah berjalan di database).
-2. LOW yang masih menunggu keputusan pemilik: 10 dari bagian 35 (`git show b4a25dc:docs/RELEASE_REPORT.md`), 11 dari
-   bagian 34/29/30/F5.4 (`c296be9`), dan 15 lama (`2727349`).
+1. Merge `fase-1` ke `main` hanya dengan izin pemilik. Migrasi `0035` sudah berjalan di database.
+2. LOW yang masih menunggu keputusan pemilik tercatat di PLAN bagian 36 ("Menunggu keputusan pemilik").

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ensureAccount } from "@/lib/account/bootstrap";
 import { withUser } from "@/lib/db/client";
 import { profiles, recordings } from "@/lib/db/schema";
-import { readAutoSummary, requestSummary, saveAutoSummary } from "@/lib/recordings/summary-request";
+import { readAutoSummary, requestSummary, saveAutoSummary, undoQueued } from "@/lib/recordings/summary-request";
 
 /**
  * Summary lewat tombol (docs/PLAN.md bagian 29) terhadap Neon sungguhan: pengaturan "Buat summary otomatis" di profil,
@@ -34,6 +34,22 @@ describe.skipIf(!url)("summary lewat tombol", () => {
   afterAll(async () => {
     const sql = neon(url);
     await sql`delete from profiles where id in (${sari.id}, ${tono.id})`;
+  });
+
+  it("rantai gagal dimulai: hanya pemilik mengembalikan rekaman yang masih di antrean (bagian 36)", async () => {
+    const read = async (id: string) =>
+      (await withUser(url, sari.id, (tx) => tx.select({ status: recordings.status, requested: recordings.summaryRequestedAt }).from(recordings).where(eq(recordings.id, id))))[0];
+    const id = await newRecording("transcribed");
+    expect(await requestSummary(url, sari.id, id)).toBe(true);
+    // Orang lain tidak mengubah apa pun.
+    await undoQueued(url, tono.id, id, "transcribed");
+    expect((await read(id)).status).toBe("queued");
+    await undoQueued(url, sari.id, id, "transcribed");
+    expect(await read(id)).toEqual({ status: "transcribed", requested: null });
+    // Rekaman yang sudah tidak di antrean (rantai sudah maju) tidak disentuh.
+    const done = await newRecording("done", new Date());
+    await undoQueued(url, sari.id, done, "transcribed");
+    expect((await read(done)).status).toBe("done");
   });
 
   it("pengaturan Buat summary otomatis bawaannya mati dan hanya diubah pemiliknya", async () => {
