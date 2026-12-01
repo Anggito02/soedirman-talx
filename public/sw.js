@@ -19,6 +19,7 @@ const META_CACHE = "baca-meta";
 const ACCOUNT_KEY_URL = "/__akun";
 const MAX_PAGES = 30;
 const MAX_STATIC = 200;
+const PRUNE_EVERY = 20;
 /** Respons yang ditahan menunggu laporan akun dari halamannya, paling lama sebentar saja. */
 const PENDING_MS = 2 * 60 * 1000;
 /** Salinan yang lebih muda dari ini tidak diambil ulang di latar belakang. */
@@ -86,6 +87,18 @@ if (typeof self !== "undefined" && self.__ujiAturanBaca) {
 if (typeof self !== "undefined" && typeof self.registration !== "undefined") {
   /** @type {Map<string, {response: Response, at: number}>} */
   const pending = new Map();
+  /**
+   * Naik setiap kali Keluar. Pengambilan yang dimulai sebelum Keluar tetapi selesai sesudahnya tidak menulis apa pun
+   * (docs/PLAN.md bagian 36).
+   */
+  let generation = 0;
+  /** Jumlah berkas statis yang disimpan sejak service worker ini menyala; cache dipangkas sekali per PRUNE_EVERY. */
+  let staticPuts = 0;
+
+  /** Respons yang ditahan terlalu lama (halamannya tidak pernah melapor) dibuang. */
+  const dropStalePending = () => {
+    for (const [k, v] of pending) if (Date.now() - v.at > PENDING_MS) pending.delete(k);
+  };
 
   const readAccount = async () => {
     const meta = await caches.open(META_CACHE);
@@ -95,6 +108,7 @@ if (typeof self !== "undefined" && typeof self.registration !== "undefined") {
   };
 
   const forgetAll = async () => {
+    generation += 1;
     pending.clear();
     for (const name of await caches.keys()) {
       if (name.startsWith(ACCOUNT_PREFIX)) await caches.delete(name);
@@ -124,9 +138,12 @@ if (typeof self !== "undefined" && typeof self.registration !== "undefined") {
   const commitPage = async (account, url, saveData) => {
     const key = pageKey(url);
     if (!key) return;
+    const started = generation;
     const held = pending.get(key);
     pending.delete(key);
+    dropStalePending();
     await setAccount(account);
+    if (started !== generation) return;
     const cache = await caches.open(ACCOUNT_PREFIX + account);
     let response = held && Date.now() - held.at <= PENDING_MS ? held.response : null;
     if (!response) {
@@ -142,7 +159,7 @@ if (typeof self !== "undefined" && typeof self.registration !== "undefined") {
       response = fetched;
     }
     const html = await response.text();
-    if (!belongsTo(html, account)) return;
+    if (!belongsTo(html, account) || started !== generation) return;
     const headers = new Headers(response.headers);
     headers.set(SAVED_AT, String(Date.now()));
     // Dihapus dulu supaya urutan kunci menjadi urutan terakhir dibuka (yang paling lama dibuang).
@@ -184,7 +201,7 @@ if (typeof self !== "undefined" && typeof self.registration !== "undefined") {
       const response = await fetch(request);
       if (key && cacheableResponse(response, request.url)) {
         pending.set(key, { response: response.clone(), at: Date.now() });
-        for (const [k, v] of pending) if (Date.now() - v.at > PENDING_MS) pending.delete(k);
+        dropStalePending();
       }
       return response;
     } catch {
@@ -205,7 +222,8 @@ if (typeof self !== "undefined" && typeof self.registration !== "undefined") {
     const response = await fetch(request);
     if (response.ok && response.type === "basic") {
       await cache.put(request, response.clone());
-      await prune(cache, MAX_STATIC);
+      // Dipangkas pada berkas pertama dan sekali tiap PRUNE_EVERY berkas, bukan pada setiap berkas.
+      if (staticPuts++ % PRUNE_EVERY === 0) await prune(cache, MAX_STATIC);
     }
     return response;
   };

@@ -103,6 +103,14 @@ const isRlsError = (cause: unknown) => {
   return false;
 };
 
+/** Pelanggaran CHECK (23514), mis. dokumen melewati batas ukuran di database (docs/PLAN.md bagian 36). */
+const isCheckViolation = (cause: unknown) => {
+  for (let e = cause; e instanceof Error; e = e.cause) {
+    if ((e as Error & { code?: unknown }).code === "23514" || /violates check constraint/i.test(e.message)) return true;
+  }
+  return false;
+};
+
 /**
  * Suntingan terbaru untuk dibaca (pemilik, anggota tim, atau link berbagi lewat jalurnya sendiri); `null` bila belum
  * pernah disimpan. Baris yang dibuat saat penyunting dibuka tanpa perubahan tidak membawa dokumennya ke sini.
@@ -221,6 +229,7 @@ export async function saveMapEdit(
     });
   } catch (cause) {
     if (isRlsError(cause)) return { ok: false, reason: "forbidden" };
+    if (isCheckViolation(cause)) return { ok: false, reason: "invalid" };
     throw cause;
   }
 }

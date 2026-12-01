@@ -3,7 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ensureAccount } from "@/lib/account/bootstrap";
 import { withUser } from "@/lib/db/client";
-import { brainRecordings, conceptRecordings, concepts, glossaryTerms, recordings, summaries } from "@/lib/db/schema";
+import { brainRecordings, brains, conceptRecordings, concepts, glossaryTerms, recordings, summaries } from "@/lib/db/schema";
 import { glossaryHints } from "@/lib/glossary/store";
 import { loadJob } from "@/lib/pipeline/store";
 import { requestResummary } from "@/lib/recordings/summary-request";
@@ -62,7 +62,11 @@ describe.skipIf(!url)("rekaman lepas dari Main Brain", () => {
   });
 
   it("pemilik mengeluarkan rekaman dari Main Brain: summary dasar tetap, konsep Main Brain dari rekaman itu hilang", async () => {
+    await withUser(url, dewi.id, (tx) => tx.update(brains).set({ contextSummary: "Profil uji" }).where(eq(brains.id, dewiMain)));
     expect(await removeFromBrain(dewi.id, recordingId, dewiMain)).toBe(true);
+    // Profil pengetahuan Main Brain tidak ikut terhapus (bagian 36).
+    const [main] = await withUser(url, dewi.id, (tx) => tx.select({ context: brains.contextSummary }).from(brains).where(eq(brains.id, dewiMain)));
+    expect(main.context).toBe("Profil uji");
     const state = await withUser(url, dewi.id, async (tx) => ({
       recording: await tx.select({ id: recordings.id }).from(recordings).where(eq(recordings.id, recordingId)),
       member: await tx
@@ -107,6 +111,20 @@ describe.skipIf(!url)("rekaman lepas dari Main Brain", () => {
       tx.update(summaries).set({ createdAt: new Date(Date.now() - 11 * 60_000) }).where(eq(summaries.recordingId, recordingId)),
     );
     expect(await requestResummary(url, dewi.id, recordingId)).toBe("antre");
+  });
+
+  it("rekaman tanpa brain apa pun bisa dihapus beserta summary-nya (bagian 36)", async () => {
+    const lone = await withUser(url, dewi.id, async (tx) => {
+      const [rec] = await tx.insert(recordings).values({ ownerId: dewi.id, title: "Tanpa brain", source: "uploaded", status: "done" }).returning({ id: recordings.id });
+      await tx.insert(summaries).values({ recordingId: rec.id, brainId: dewiMain, layers: { inti: "uji" }, quality: null, model: "uji" });
+      return rec.id;
+    });
+    const left = await withUser(url, dewi.id, async (tx) => {
+      const deleted = await tx.delete(recordings).where(eq(recordings.id, lone)).returning({ id: recordings.id });
+      const rest = await tx.select({ id: summaries.recordingId }).from(summaries).where(eq(summaries.recordingId, lone));
+      return { deleted: deleted.length, rest: rest.length };
+    });
+    expect(left).toEqual({ deleted: 1, rest: 0 });
   });
 
   it("pemilik bisa memasukkan rekaman ke Main Brain lagi", async () => {

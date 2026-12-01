@@ -246,6 +246,13 @@
       "when": 1795871719367,
       "tag": "0034_summary_requested_no_default",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796086492690,
+      "tag": "0035_map_edits_fk_indexes",
+      "breakpoints": true
     }
   ]
 }

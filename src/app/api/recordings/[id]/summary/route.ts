@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requestResummary, requestSummary } from "@/lib/recordings/summary-request";
+import { requestResummary, requestSummary, undoQueued } from "@/lib/recordings/summary-request";
 import { databaseUrl, isUuid, jsonError, requireUser, startPipeline } from "@/lib/recordings/server";
 
 type Context = { params: Promise<{ id: string }> };
@@ -18,6 +18,8 @@ const bodySchema = z.object({
  *
  * Dengan `ulang`: "Susun ulang summary" (bagian 30), hanya bila konteks summary dasar tidak lagi cocok dengan
  * keanggotaan Main Brain. Ekstraksi yang tersimpan dipakai lagi; hanya summary dan bagian khusus yang disusun.
+ *
+ * Bila rantai gagal dimulai, status rekaman dikembalikan (bagian 36), jadi tombolnya bisa diklik lagi.
  */
 export async function POST(request: Request, { params }: Context) {
   const user = await requireUser();
@@ -34,12 +36,21 @@ export async function POST(request: Request, { params }: Context) {
     if (outcome !== "antre") {
       return jsonError(409, "Summary rekaman ini tidak perlu disusun ulang, atau sedang diproses.");
     }
-    await startPipeline(id, user.id, { resummarize: true });
-    return Response.json({ status: "queued" }, { status: 202 });
+    return start(id, user.id, "done", { resummarize: true });
   }
   if (!(await requestSummary(databaseUrl(), user.id, id, parsed.data))) {
     return jsonError(409, "Summary rekaman ini sudah diminta atau transkripnya belum siap.");
   }
-  await startPipeline(id, user.id);
+  return start(id, user.id, "transcribed");
+}
+
+async function start(id: string, userId: string, previous: "transcribed" | "done", options: { resummarize?: boolean } = {}) {
+  try {
+    await startPipeline(id, userId, options);
+  } catch (cause) {
+    console.error("rantai summary gagal dimulai", { recordingId: id, error: cause instanceof Error ? cause.name : "unknown" });
+    await undoQueued(databaseUrl(), userId, id, previous);
+    return jsonError(503, "Pemrosesan belum bisa dimulai. Coba lagi sebentar lagi.");
+  }
   return Response.json({ status: "queued" }, { status: 202 });
 }

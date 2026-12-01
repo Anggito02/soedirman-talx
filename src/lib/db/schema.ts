@@ -957,6 +957,9 @@ export const mapEdits = pgTable(
   (t) => [
     uniqueIndex("map_edits_target_idx").on(t.recordingId, t.brainId, t.kind),
     index("map_edits_brain_id_idx").on(t.brainId),
+    // Indeks FK ke profiles, supaya menghapus akun (on delete set null) tidak memindai seluruh tabel (bagian 36).
+    index("map_edits_edited_by_idx").on(t.editedBy),
+    index("map_edits_locked_by_idx").on(t.lockedBy),
     check("map_edits_doc_size", sql`octet_length(${t.doc}::text) <= 300000`),
     pgPolicy("map_edits_read", { for: "select", using: readMapEdit(t.recordingId, t.brainId) }),
     pgPolicy("map_edits_insert", { for: "insert", withCheck: writeMapEdit(t.recordingId, t.brainId) }),
@@ -984,6 +987,7 @@ export const mapEditVersions = pgTable(
   },
   (t) => [
     index("map_edit_versions_edit_idx").on(t.editId, t.savedAt),
+    index("map_edit_versions_saved_by_idx").on(t.savedBy),
     pgPolicy("map_edit_versions_read", {
       for: "select",
       using: sql`exists (select 1 from map_edits e where e.id = ${t.editId})`,

@@ -39,4 +39,10 @@ describe("dokumen suntingan peta (bagian 35)", () => {
     const big = { center: "R", form: "dasar", branches: [{ ...leaf("a"), note: "x".repeat(MAX_DOC_BYTES) }] };
     expect(parseMapDoc("mindmap", big)).toEqual({ ok: false, error: "Peta terlalu besar untuk disimpan." });
   });
+
+  it("ukuran dihitung dalam byte UTF-8, jadi teks beraksara non-Latin tidak lolos lalu ditolak database (bagian 36)", () => {
+    // Setengah batas dalam jumlah karakter, tetapi tiga byte per karakter: di atas batas byte.
+    const wide = { center: "R", form: "dasar", branches: [{ ...leaf("a"), note: "ꦲ".repeat(MAX_DOC_BYTES / 2) }] };
+    expect(parseMapDoc("mindmap", wide)).toEqual({ ok: false, error: "Peta terlalu besar untuk disimpan." });
+  });
 });

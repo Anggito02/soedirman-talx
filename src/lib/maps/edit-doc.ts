@@ -121,9 +121,12 @@ export type ConceptDoc = z.infer<typeof conceptDocSchema>;
 
 export type MapDoc<K extends MapKind> = K extends "mindmap" ? MindMapDoc : ConceptDoc;
 
-/** Memvalidasi dokumen untuk jenis peta tertentu, termasuk batas ukuran JSON-nya. */
+/**
+ * Memvalidasi dokumen untuk jenis peta tertentu, termasuk batas ukuran JSON-nya. Ukuran dihitung dalam byte UTF-8,
+ * seperti batas CHECK di database, supaya teks beraksara non-Latin tidak lolos di sini lalu ditolak database.
+ */
 export function parseMapDoc(kind: MapKind, value: unknown): { ok: true; doc: MindMapDoc | ConceptDoc } | { ok: false; error: string } {
-  const size = JSON.stringify(value ?? null).length;
+  const size = new TextEncoder().encode(JSON.stringify(value ?? null)).length;
   if (size > MAX_DOC_BYTES) return { ok: false, error: "Peta terlalu besar untuk disimpan." };
   const parsed = (kind === "mindmap" ? mindMapDocSchema : conceptDocSchema).safeParse(value);
   return parsed.success ? { ok: true, doc: parsed.data } : { ok: false, error: "Isi peta tidak sah." };

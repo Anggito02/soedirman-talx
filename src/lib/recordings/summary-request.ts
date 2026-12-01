@@ -78,6 +78,29 @@ export async function requestResummary(
   });
 }
 
+/**
+ * Mengembalikan rekaman yang baru dipindah ke antrean ke keadaan semula bila rantai gagal dimulai (docs/PLAN.md
+ * bagian 36), supaya tombolnya bisa diklik lagi tanpa menunggu rekaman dianggap macet. Hanya rekaman yang masih
+ * `queued` yang berubah.
+ */
+export async function undoQueued(
+  databaseUrl: string,
+  userId: string,
+  recordingId: string,
+  previous: "transcribed" | "done",
+): Promise<void> {
+  await withUser(databaseUrl, userId, (tx) =>
+    tx
+      .update(recordings)
+      .set({
+        status: previous,
+        progress: null,
+        ...(previous === "transcribed" ? { summaryRequestedAt: null } : {}),
+      })
+      .where(and(eq(recordings.id, recordingId), eq(recordings.ownerId, userId), eq(recordings.status, "queued"))),
+  );
+}
+
 /** Pengaturan "Buat summary otomatis" milik pengguna; bawaannya mati. */
 export async function readAutoSummary(databaseUrl: string, userId: string): Promise<boolean> {
   const rows = await readAsUser(databaseUrl, userId, (sql) => sql`select auto_summary from profiles where id = ${userId}`);

@@ -2195,3 +2195,43 @@ ini kelima potongan bagian 35 selesai.
   - `concept-doc.test.ts` (`conceptDocToPeta`);
   - `map-edits.test.ts`: bahan brain per versi, dan sidik yang diperbarui.
 - **Diperiksa di browser:** tanda, Bandingkan, dan Ganti dengan versi AI.
+
+## 36. Perbaikan temuan LOW release-gate (1 Desember 2026)
+
+Pemilik meminta lanjut tanpa ditanya setelah semua bagian yang disepakati masuk produksi. Yang dikerjakan hanya temuan
+LOW yang aman dan jelas perbaikannya; yang butuh keputusan produk tetap menunggu pemilik. Sumber temuan:
+`git show c296be9:docs/RELEASE_REPORT.md` (bagian 34/29/30/F5.4) dan `git show b4a25dc:docs/RELEASE_REPORT.md`
+(bagian 35).
+
+### Diperbaiki
+
+- **Rantai gagal dimulai setelah status `queued`** (29/30 LOW 2): rute "Buat summary" dan "Susun ulang summary"
+  mengembalikan status rekaman ke keadaan semula bila Workflow gagal dibuat, lalu membalas 503. Rekaman tidak lagi
+  menunggu 45 menit sampai dianggap macet.
+- **Service worker** (29/30 LOW 4, 8, 9):
+  - nomor generasi: salinan yang pengambilannya selesai sesudah Keluar tidak ditulis lagi;
+  - respons yang ditahan menunggu laporan halaman juga dibersihkan saat halaman melapor, bukan hanya saat navigasi
+    berikutnya;
+  - cache statis dipangkas paling sering sekali per 20 berkas baru, bukan pada setiap berkas.
+- **Simpan peta melewati batas ukuran database** (35 LOW 2): batas aplikasi 200 KB kini dihitung dalam byte UTF-8
+  (sebelumnya jumlah karakter, jadi teks beraksara non-Latin bisa lolos lalu ditolak database), dan galat CHECK
+  `23514` yang tersisa menjadi "Isi peta tidak sah" (400), bukan galat server.
+- **Indeks FK** (35 LOW 3): migrasi `0035` menambah indeks `map_edits.edited_by`, `map_edits.locked_by`, dan
+  `map_edit_versions.saved_by`. Hanya menambah, jadi aman untuk produksi.
+- **Celah tes** (29/30 LOW 11, 35 LOW 4): tes database untuk menghapus rekaman tanpa baris `brain_recordings`, link
+  berbagi summary dasar yang tetap hidup setelah rekaman keluar dari Main Brain, `context_summary` Main Brain yang
+  tidak terhapus; tes unit untuk batas ukuran dalam byte.
+- **Migrasi `0035` sudah dijalankan** di database bersama (1 Desember 2026).
+
+### Dicatat sebagai keputusan (tanpa perubahan kode)
+
+- **Kamus Main Brain untuk rekaman netral** (29/30 LOW 5): pengecualian yang disengaja dari bagian 30. Kamus hanya
+  membantu ejaan istilah saat transkripsi dan tidak membawa preferensi atau profil pengetahuan pribadi.
+- **Salinan offline setelah sesi habis tanpa Keluar** (29/30 LOW 3) dan **cache dihapus sebelum Keluar terbukti
+  berhasil** (29/30 LOW 6): risiko yang diterima. Di perangkat bersama, pengguna perlu menekan Keluar.
+
+### Menunggu keputusan pemilik
+
+- 29/30 LOW 1 (susun ulang yang gagal tidak dilanjutkan "Proses ulang"), 7, 10.
+- 35 LOW 1 ("Kembalikan ke versi AI" lalu simpan membuat peta brain memakai versi AI, bukan konsep ekstraksi), 5, 6
+  (`window.confirm`), 7–9 (pantau CPU, kanvas di HP, peringatan koneksi), 10 (sesuai rancangan).

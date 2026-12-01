@@ -294,6 +294,10 @@ describe.skipIf(!url)("link berbagi", { timeout: 120_000 }, () => {
     expect(await openShareLink(url, link.token)).toBeNull();
     // Link summary dasar tidak terpengaruh, dan ikut mati saat rekamannya dihapus.
     expect(await openShareLink(url, base.token)).not.toBeNull();
+    // Keluar dari Main Brain (bagian 30) juga tidak mematikan link summary dasar (bagian 36).
+    const ayuMain = (await ensureAccount(url, ayu)).mainBrain.id;
+    await withUser(url, ayu.id, (tx) => tx.execute(sql`select remove_recording_from_brain(${rec}, ${ayuMain})`));
+    expect(await openShareLink(url, base.token)).not.toBeNull();
     await withUser(url, ayu.id, (tx) => tx.delete(recordings).where(eq(recordings.id, rec)));
     expect(await openShareLink(url, base.token)).toBeNull();
   });
