@@ -27,6 +27,9 @@ const AI_STEP: WorkflowStepConfig = {
   retries: { limit: 2, delay: "15 seconds", backoff: "exponential" },
   timeout: "10 minutes",
 };
+/** "sesuaikan" memanggil model teks dua kali (summary dan bagian khusus), masing-masing bisa sampai 120 detik DeepSeek
+ * ditambah cadangan Workers AI (docs/PLAN.md bagian 37). */
+const LONG_AI_STEP: WorkflowStepConfig = { ...AI_STEP, timeout: "30 minutes" };
 const DB_STEP: WorkflowStepConfig = { retries: { limit: 3, delay: "5 seconds", backoff: "exponential" } };
 
 class UserFacingError extends NonRetryableError {}
@@ -49,7 +52,6 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
       await step.do("gabung-konsep", AI_STEP, async () => {
         const source = await loadBrainSource(db, ownerId, brainId);
         if (!source || source.recordings.length === 0) return { concepts: 0 };
-        const generator = text;
         // Bahan: peta ringkas tiap rekaman ditambah konsep ekstraksi yang paling banyak disebut (bagian 33). Dibatasi
         // per rekaman supaya panggilan embedding dan konfirmasi tetap di bawah batas permintaan keluar Worker.
         const ids = source.recordings.map((r) => r.id);
@@ -66,7 +68,7 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
           {
             embed: (texts) => new WorkersAiEmbedder(ai).embed(texts),
             confirm: async (pairs) => {
-              const answer = await generator
+              const answer = await text
                 .generate({
                   ...conceptMatchPrompt({ brain: source.name, pairs }),
                   schema: conceptMatchSchema,
@@ -141,7 +143,7 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
    */
   private async adaptRecording(step: WorkflowStep, db: string, text: JsonGenerator, ownerId: string, brainId: string, recordingId: string) {
     try {
-      await step.do("sesuaikan", AI_STEP, async () => {
+      await step.do("sesuaikan", LONG_AI_STEP, async () => {
         const [target, job, extracted, segments] = await Promise.all([
           loadBrainFocus(db, ownerId, brainId, recordingId),
           loadJob(db, ownerId, recordingId),

@@ -8,8 +8,9 @@
 
 ## Vonis: GO dengan catatan
 
-Tahap 1 lulus. Tidak ada CRITICAL atau HIGH di kode. Ada 4 MEDIUM dan 4 LOW. Sesuai aturan proyek, temuannya belum
-diperbaiki dan menunggu keputusan pemilik. Audit dependency kini menemukan 1 critical dan 5 high di alat pengembangan
+Tahap 1 lulus. Tidak ada CRITICAL atau HIGH di kode. Release-gate pertama menemukan 4 MEDIUM dan 4 LOW. **Atas izin
+pemilik, keempat MEDIUM sudah diperbaiki** (lihat "Perbaikan MEDIUM"), dan review ulang menyatakan semuanya tertutup.
+Yang tersisa LOW. Audit dependency kini menemukan 1 critical dan 5 high di alat pengembangan
 (bukan dari perubahan ini, lihat di bawah).
 
 ## Tahap 1 — Kesehatan build
@@ -50,7 +51,26 @@ React dan database tidak direview karena tidak ada berkas `.tsx`, migrasi, atau 
 Temuan duplikat sudah disatukan di bawah. Klaim typescript-reviewer bahwa `DEEPSEEK_API_KEY` tidak ada di tipe `Env`
 keliru: tipe `Env` diturunkan dari `cloudflare.config.ts` dan sudah memuatnya (dicek dengan `tsc`).
 
-### MEDIUM (menunggu keputusan pemilik)
+## Perbaikan MEDIUM (10 Desember 2026, atas izin pemilik)
+
+| MEDIUM | Perbaikan | Status review ulang |
+|---|---|---|
+| 1. Batas waktu bertumpuk | DeepSeek 120 detik; langkah "summary" dan "sesuaikan" memakai batas 30 menit | Tertutup |
+| 2. Konfirmasi konsep dan batas 50 | `MAX_CONFIRM_GROUPS = 8` (160 pasangan); selebihnya dianggap berbeda | Tertutup |
+| 3. Galat baca balasan tidak diulang | Pembacaan isi balasan di blok jaringan (bisa diulang); log tanpa isi balasan | Tertutup |
+| 4. Cadangan saat kunci/saldo bermasalah | `DeepSeekAccountError` (401/402) mematikan DeepSeek untuk sisa instance; bila cadangan juga gagal, pengguna melihat "Layanan AI sedang tidak tersedia…" | Tertutup |
+
+Pemeriksaan setelah perbaikan: `npm run check` lulus (313 tes, termasuk tes baru untuk jaringan putus, isi balasan
+rusak, 401/402, dan penonaktifan DeepSeek), `npm run build` lulus, tes database `concepts.test.ts` lulus (7 tes), dan
+satu panggilan DeepSeek sungguhan lewat `textGenerator` (data buatan) lulus. Batas `MAX_CONFIRM_GROUPS` belum punya tes
+sendiri (butuh lebih dari 160 konsep di database).
+
+Review ulang (code-reviewer) mencatat 2 LOW: indentasi komentar di `brain.ts` (sudah dirapikan), dan bila DeepSeek
+401/402 lalu jatah Workers AI juga habis, pengguna melihat pesan "Layanan AI sedang tidak tersedia", bukan pesan
+jatah (sesuai rancangan). Pemetaan pesan itu hanya di alur rekaman; alur brain dan rekap memakai pesan umum seperti
+sebelumnya.
+
+### MEDIUM dari release-gate pertama (sudah diperbaiki)
 
 1. **Batas waktu bertumpuk melebihi batas langkah Workflow** (`src/lib/ai/deepseek.ts`, `fallback.ts`;
    `workflow.ts` `AI_STEP` 10 menit).
@@ -81,13 +101,13 @@ keliru: tipe `Env` diturunkan dari `cloudflare.config.ts` dan sudah memuatnya (d
 
 ### LOW
 
-1. **Log galat bisa memuat potongan isi balasan model** (`deepseek.ts`): pesan `JSON.parse` dan pesan Zod enum bisa
-   menyertakan potongan teks balasan; isi galat HTTP 400 dicatat 300 karakter. Saran: catat nama/kode galat saja.
+1. **Log galat bisa memuat potongan isi balasan model** (`deepseek.ts`). **Ikut diperbaiki bersama MEDIUM 3:** log kini
+   hanya nama galat, kode Zod, status, dan jenis galat.
 2. **Cast `env.AI`**: `TextAiEnv.AI` bertipe `unknown` lalu di-cast ke `AiRunner`; pemanggil lain masih memakai
    cast ganda.
 3. **Celah tes**: belum ada tes untuk fetch yang melempar, galat saat membaca isi balasan, balasan kosong atau
    terpotong (`finish_reason: "length"`), dan utama serta cadangan sama-sama gagal.
-4. **Alias sisa refaktor** `const generator = text;` di `brain.ts`.
+4. **Alias sisa refaktor** `const generator = text;` di `brain.ts`. **Ikut dirapikan.**
 
 ### Diverifikasi aman
 
@@ -99,8 +119,7 @@ keliru: tipe `Env` diturunkan dari `cloudflare.config.ts` dan sudah memuatnya (d
 
 ## Langkah berikutnya
 
-1. Pemilik memutuskan 4 MEDIUM di atas. Saran: perbaiki MEDIUM 1–3 sebelum merge (perubahan kecil di `src/lib/ai/` dan
-   `store.ts`), MEDIUM 4 bersamaan.
+1. ~~Pemilik memutuskan 4 MEDIUM~~: sudah diperbaiki atas izin pemilik.
 2. Pemilik mengisi secret `DEEPSEEK_API_KEY` di Cloudflare (`npx wrangler secret put DEEPSEEK_API_KEY`).
 3. Merge `fase-1` ke `main` atas izin pemilik.
 4. Tugas terpisah: perbarui alat pengembangan untuk advisori `cross-spawn`, `cf`, dan `@cloudflare/vite-plugin`.

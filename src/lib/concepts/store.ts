@@ -45,6 +45,11 @@ export interface MergeResult {
 const EMBED_BATCH = 50;
 /** Pasangan per panggilan konfirmasi AI; lebih banyak dari ini membuat balasan berisiko terpotong. */
 export const CONFIRM_BATCH = 20;
+/**
+ * Kelompok konfirmasi paling banyak per penyatuan. Tiap kelompok satu panggilan model teks; DeepSeek dihitung dalam
+ * batas 50 permintaan keluar per pemanggilan Worker (docs/PLAN.md bagian 37). Pasangan ragu selebihnya dianggap berbeda.
+ */
+export const MAX_CONFIRM_GROUPS = 8;
 const WRITE_BATCH = 50;
 const MAX_ALIASES = 20;
 
@@ -193,7 +198,8 @@ export async function mergeBrainConcepts(
   if (pending.length > 0) {
     // Per kelompok kecil supaya balasan AI tidak terpotong; kelompok berjalan bersamaan.
     const groups: Array<typeof pending> = [];
-    for (let i = 0; i < pending.length; i += CONFIRM_BATCH) groups.push(pending.slice(i, i + CONFIRM_BATCH));
+    const asked = pending.slice(0, CONFIRM_BATCH * MAX_CONFIRM_GROUPS);
+    for (let i = 0; i < asked.length; i += CONFIRM_BATCH) groups.push(asked.slice(i, i + CONFIRM_BATCH));
     const answers = (
       await Promise.all(
         groups.map((group) =>

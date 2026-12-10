@@ -23,6 +23,9 @@ Nama model ada di `WORKERS_AI_MODELS` (`src/lib/ai/workers-ai.ts`), `DeepSeekJso
 **Pemilih model teks:** semua pemanggil memakai `textGenerator(env)` (`src/lib/ai/text.ts`). Bila `DEEPSEEK_API_KEY`
 diisi, hasilnya `FallbackJsonGenerator` (DeepSeek, lalu Workers AI bila gagal); bila kosong, langsung Workers AI. Di
 catatan pemakaian (`usage_log`) kolom model menunjukkan penyedia yang benar-benar menjawab.
+Satu panggilan DeepSeek paling lama 120 detik. Bila DeepSeek membalas 401/402 (kunci salah atau saldo habis), DeepSeek
+tidak dicoba lagi selama instance itu, log mencatat "kunci atau saldo DeepSeek bermasalah", dan bila cadangan juga gagal
+pengguna melihat "Layanan AI sedang tidak tersedia…".
 
 **Jatah dan biaya:** DeepSeek berbayar per token dari saldo yang diisi di muka (saldo habis = galat 402, lalu cadangan
 Workers AI). Workers AI memakai jatah gratis 10.000 neuron per hari, bersama antara server lokal dan produksi; kini

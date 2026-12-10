@@ -24,6 +24,17 @@ export function mapDeepSeekOutput(output: unknown): { text: string; usage: AiUsa
   };
 }
 
+/** Pesan galat saat kunci DeepSeek salah atau saldonya habis; dikenali `FallbackJsonGenerator` dan alur pemrosesan. */
+export const DEEPSEEK_ACCOUNT_MESSAGE = "Kunci atau saldo DeepSeek bermasalah";
+
+/** Kunci salah (401) atau saldo habis (402): mengulang tidak membantu sampai pemilik memperbaikinya. */
+export class DeepSeekAccountError extends AiProviderError {
+  constructor(readonly status: number) {
+    super(`${DEEPSEEK_ACCOUNT_MESSAGE} (${status})`, DeepSeekJsonGenerator.MODEL, false);
+    this.name = "DeepSeekAccountError";
+  }
+}
+
 export class DeepSeekJsonGenerator implements JsonGenerator {
   static readonly MODEL = `deepseek/${DEEPSEEK_MODEL}`;
 
@@ -36,6 +47,7 @@ export class DeepSeekJsonGenerator implements JsonGenerator {
     const model = DeepSeekJsonGenerator.MODEL;
     const fetcher = this.options.fetcher ?? fetch;
     let response: Response;
+    let output: unknown;
     try {
       response = await fetcher(DEEPSEEK_URL, {
         method: "POST",
@@ -51,28 +63,35 @@ export class DeepSeekJsonGenerator implements JsonGenerator {
           response_format: { type: "json_object" },
           stream: false,
         }),
-        signal: AbortSignal.timeout(this.options.timeoutMs ?? 240_000),
+        // 120 detik: cadangan Workers AI masih muat dalam batas langkah Workflow (docs/PLAN.md bagian 37).
+        signal: AbortSignal.timeout(this.options.timeoutMs ?? 120_000),
       });
+      if (response.ok) output = await response.json();
     } catch (cause) {
-      console.error("[ai] panggilan gagal", model, cause instanceof Error ? `${cause.name}: ${cause.message}`.slice(0, 300) : "unknown");
+      // Jaringan putus atau batas waktu habis, termasuk saat isi balasan dibaca: layak dicoba ulang.
+      console.error("[ai] panggilan gagal", model, cause instanceof Error ? cause.name : "unknown");
       throw new AiProviderError(`Panggilan ke ${model} gagal`, model, true, { cause });
     }
     if (!response.ok) {
-      // 402 = saldo habis, 401 = kunci salah: mengulang tidak membantu. 429 dan 5xx layak dicoba lagi.
-      const retryable = response.status === 429 || response.status >= 500;
-      const detail = (await response.text().catch(() => "")).slice(0, 300);
-      console.error("[ai] panggilan gagal", model, response.status, detail);
-      throw new AiProviderError(`${model} membalas ${response.status}`, model, retryable);
+      // Hanya status dan jenis galat, tanpa teks balasan (bisa mengutip isi permintaan).
+      const kind = await response
+        .json()
+        .then((body: unknown) => z.object({ error: z.object({ type: z.string().optional() }) }).safeParse(body).data?.error.type)
+        .catch(() => undefined);
+      console.error("[ai] panggilan gagal", model, response.status, kind ?? "");
+      if (response.status === 401 || response.status === 402) throw new DeepSeekAccountError(response.status);
+      // 429 dan 5xx layak dicoba lagi; 4xx lain berarti permintaan kita yang salah.
+      throw new AiProviderError(`${model} membalas ${response.status}`, model, response.status === 429 || response.status >= 500);
     }
-    let text = "";
+    let length = 0;
     try {
-      const output = mapDeepSeekOutput(await response.json());
-      text = output.text;
-      return { data: request.schema.parse(extractJson(text)), usage: output.usage, model };
+      const mapped = mapDeepSeekOutput(output);
+      length = mapped.text.length;
+      return { data: request.schema.parse(extractJson(mapped.text)), usage: mapped.usage, model };
     } catch (cause) {
-      // Hanya jenis dan lokasi galatnya, tanpa isi balasan model (bisa memuat isi rekaman).
-      const issues = cause instanceof z.ZodError ? cause.issues.slice(0, 5).map((i) => `${i.path.join(".")}: ${i.message}`) : [String(cause).slice(0, 200)];
-      console.error("[ai] keluaran tidak sesuai", model, issues.join(" | "), "| panjang:", text.length);
+      // Hanya lokasi dan kode galat, tanpa pesan (pesan JSON.parse atau enum Zod bisa memuat potongan balasan).
+      const issues = cause instanceof z.ZodError ? cause.issues.slice(0, 5).map((i) => `${i.path.join(".")}: ${i.code}`) : [cause instanceof Error ? cause.name : "unknown"];
+      console.error("[ai] keluaran tidak sesuai", model, issues.join(" | "), "| panjang:", length);
       throw new AiProviderError(`Keluaran ${model} tidak sesuai bentuk yang diharapkan`, model, false, { cause });
     }
   }

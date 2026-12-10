@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { DEEPSEEK_URL, DeepSeekJsonGenerator, mapDeepSeekOutput } from "./deepseek";
+import { DEEPSEEK_ACCOUNT_MESSAGE, DEEPSEEK_URL, DeepSeekAccountError, DeepSeekJsonGenerator, mapDeepSeekOutput } from "./deepseek";
 import { FallbackJsonGenerator } from "./fallback";
 import { textGenerator } from "./text";
 import type { JsonGenerator } from "./types";
@@ -36,13 +36,29 @@ describe("DeepSeek", () => {
     expect(new Headers(calls[0].init?.headers).get("authorization")).toBe("Bearer kunci");
   });
 
-  it("saldo habis tidak diulang; batas laju dan galat server diulang", async () => {
+  it("kunci salah dan saldo habis menjadi galat akun; batas laju dan galat server diulang", async () => {
     const failWith = (status: number) =>
       new DeepSeekJsonGenerator("k", { fetcher: (async () => reply("galat", status)) as typeof fetch }).generate(request);
     vi.spyOn(console, "error").mockImplementation(() => {});
-    await expect(failWith(402)).rejects.toMatchObject({ name: "AiProviderError", retryable: false });
+    await expect(failWith(402)).rejects.toBeInstanceOf(DeepSeekAccountError);
+    await expect(failWith(401)).rejects.toMatchObject({ retryable: false, status: 401 });
+    await expect(failWith(400)).rejects.toMatchObject({ name: "AiProviderError", retryable: false });
     await expect(failWith(429)).rejects.toMatchObject({ retryable: true });
     await expect(failWith(503)).rejects.toMatchObject({ retryable: true });
+  });
+
+  it("jaringan putus, termasuk saat isi balasan dibaca, bisa diulang", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const thrown = new DeepSeekJsonGenerator("k", {
+      fetcher: (async () => {
+        throw new TypeError("network");
+      }) as typeof fetch,
+    });
+    await expect(thrown.generate(request)).rejects.toMatchObject({ retryable: true });
+    const brokenBody = new DeepSeekJsonGenerator("k", {
+      fetcher: (async () => new Response('{"choices": [', { status: 200 })) as typeof fetch,
+    });
+    await expect(brokenBody.generate(request)).rejects.toMatchObject({ retryable: true });
   });
 
   it("balasan yang tidak sesuai skema menjadi galat penyedia", async () => {
@@ -74,6 +90,37 @@ describe("cadangan dan pemilih penyedia", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect((await new FallbackJsonGenerator(fixed("utama"), fixed("cadangan")).generate(request)).model).toBe("utama");
     expect((await new FallbackJsonGenerator(broken, fixed("cadangan")).generate(request)).model).toBe("cadangan");
+  });
+
+  it("setelah kunci atau saldo bermasalah, penyedia utama tidak dicoba lagi", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let primaryCalls = 0;
+    const noBalance: JsonGenerator = {
+      generate: async () => {
+        primaryCalls++;
+        throw new DeepSeekAccountError(402);
+      },
+    };
+    const generator = new FallbackJsonGenerator(noBalance, fixed("cadangan"));
+    expect((await generator.generate(request)).model).toBe("cadangan");
+    expect((await generator.generate(request)).model).toBe("cadangan");
+    expect(primaryCalls).toBe(1);
+  });
+
+  it("bila cadangan juga gagal: galat cadangan, atau pesan akun bila penyebabnya saldo DeepSeek", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const quota: JsonGenerator = {
+      generate: async () => {
+        throw new AiProviderError("Jatah harian Workers AI habis", "@cf/x", false);
+      },
+    };
+    await expect(new FallbackJsonGenerator(broken, quota).generate(request)).rejects.toThrow("Jatah harian Workers AI habis");
+    const noBalance: JsonGenerator = {
+      generate: async () => {
+        throw new DeepSeekAccountError(402);
+      },
+    };
+    await expect(new FallbackJsonGenerator(noBalance, quota).generate(request)).rejects.toThrow(DEEPSEEK_ACCOUNT_MESSAGE);
   });
 
   it("DeepSeek dengan cadangan Workers AI bila kunci diisi; tanpa kunci langsung Workers AI", () => {

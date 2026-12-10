@@ -2,6 +2,7 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep, type Workflo
 import { NonRetryableError } from "cloudflare:workflows";
 import { DeepgramTranscriber } from "@/lib/ai/deepgram";
 import { aiSuggestDeps } from "@/lib/connections/ai";
+import { DEEPSEEK_ACCOUNT_MESSAGE } from "@/lib/ai/deepseek";
 import { textGenerator } from "@/lib/ai/text";
 import { forgetOwnEmbedding } from "@/lib/connections/store";
 import { suggestConnections } from "@/lib/connections/suggest";
@@ -73,7 +74,10 @@ const AI_STEP: WorkflowStepConfig = {
   timeout: "10 minutes",
 };
 const DB_STEP: WorkflowStepConfig = { retries: { limit: 3, delay: "5 seconds", backoff: "exponential" } };
-/** Satu transkripsi atas seluruh rekaman; rekaman 4 jam butuh beberapa menit di Deepgram. */
+/**
+ * Satu transkripsi atas seluruh rekaman (rekaman 4 jam butuh beberapa menit di Deepgram), dan langkah "summary" yang
+ * memanggil model teks 2–4 kali, masing-masing bisa sampai 120 detik DeepSeek ditambah cadangan (bagian 37).
+ */
 const LONG_AI_STEP: WorkflowStepConfig = { ...AI_STEP, timeout: "30 minutes" };
 
 /** Bahasa yang tidak didukung Deepgram tetap memakai Whisper, tanpa label pembicara (bagian 19). */
@@ -310,7 +314,7 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
 
       // Tahap 6 dan 7: summary, pemeriksaan mutu, dan satu kali tulis ulang bila perlu.
       if (unit?.kind === "summary") {
-        await step.do("summary", AI_STEP, async () => {
+        await step.do("summary", LONG_AI_STEP, async () => {
           await updateRecording(db, ownerId, recordingId, { status: "summarizing", progress: "Menyusun ringkasan" });
           const [all, segments] = await Promise.all([loadExtractions(db, ownerId, recordingId), loadSegments(db, ownerId, recordingId)]);
           // Konteks pribadi hanya untuk rekaman di Main Brain; selain itu netral (docs/PLAN.md bagian 30).
@@ -466,7 +470,9 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
       const shown =
         cause instanceof UserFacingError
           ? cause
-          : chain.some((line) => line.includes(AI_QUOTA_MESSAGE))
+          : chain.some((line) => line.includes(DEEPSEEK_ACCOUNT_MESSAGE))
+            ? new UserFacingError("Layanan AI sedang tidak tersedia. Hasil yang sudah ada tersimpan; proses ulang lagi beberapa saat lagi.")
+            : chain.some((line) => line.includes(AI_QUOTA_MESSAGE))
             ? new UserFacingError("Jatah AI harian sudah habis. Hasil yang sudah ada tersimpan; proses ulang lagi setelah jatahnya pulih (biasanya esok hari).")
             : new UserFacingError("Pemrosesan gagal. Coba lagi beberapa saat lagi.");
       const message = shown.message;

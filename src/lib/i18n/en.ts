@@ -1237,6 +1237,8 @@ export const EN: Record<string, string> = {
     "No speech could be heard in this recording.",
   "Jatah AI harian sudah habis. Hasil yang sudah ada tersimpan; proses ulang lagi setelah jatahnya pulih (biasanya esok hari).":
     "The daily AI allowance has run out. Results so far are saved; process again once the allowance resets (usually the next day).",
+  "Layanan AI sedang tidak tersedia. Hasil yang sudah ada tersimpan; proses ulang lagi beberapa saat lagi.":
+    "The AI service is unavailable right now. Results so far are saved; process again in a little while.",
   "Pemrosesan gagal. Coba lagi beberapa saat lagi.":
     "Processing failed. Try again in a moment.",
   "Ringkas: hanya yang terpenting":

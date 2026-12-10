@@ -67,7 +67,8 @@ aman, migrasi `0035` (indeks), dan keputusan pemilik "peta yang dikembalikan ke 
 Release-gate: **GO dengan catatan**, 1 MEDIUM menunggu keputusan pemilik (`docs/RELEASE_REPORT.md`).
 
 **Di `fase-1`, belum di produksi (10 Desember 2026):** bagian 37, model teks pindah ke DeepSeek `deepseek-chat`
-dengan cadangan Workers AI. Sebelum merge, pemilik mengisi secret `DEEPSEEK_API_KEY` di Cloudflare (`npx wrangler
+dengan cadangan Workers AI. Release-gate: GO dengan catatan; 4 MEDIUM-nya sudah diperbaiki atas izin pemilik
+(`docs/RELEASE_REPORT.md`). Sebelum merge, pemilik mengisi secret `DEEPSEEK_API_KEY` di Cloudflare (`npx wrangler
 secret put DEEPSEEK_API_KEY`); tanpa secret itu produksi tetap memakai Workers AI.
 
 **Belum selesai, urut prioritas:**
@@ -2297,3 +2298,18 @@ berubah.
   AI.
 - Permintaan keluar: tiap panggilan DeepSeek dihitung satu dari 50 per pemanggilan Worker. Unit per instance
   (`chain.ts`) tetap; cadangan hanya menambah panggilan saat DeepSeek gagal.
+
+### Perbaikan MEDIUM release-gate bagian 37 (atas izin pemilik, 10 Desember 2026)
+
+- **Batas waktu:** satu panggilan DeepSeek paling lama 120 detik (cadangan Workers AI tetap 240 detik). Langkah yang
+  memanggil model teks lebih dari sekali, yaitu "summary" (2–4 panggilan) dan "sesuaikan" di brain (summary dan
+  bagian khusus), memakai batas langkah 30 menit, bukan 10 menit.
+- **Konfirmasi penyatuan konsep brain:** paling banyak 8 kelompok (160 pasangan) per penyatuan. Pasangan ragu
+  selebihnya dianggap berbeda, sesuai aturan "bila ragu, anggap berbeda". Dengan begitu fetch DeepSeek di langkah
+  "gabung-konsep" tetap jauh di bawah 50 permintaan keluar.
+- **Galat saat membaca isi balasan DeepSeek** (jaringan putus, batas waktu) bisa diulang; hanya balasan yang bentuknya
+  salah yang tidak diulang.
+- **Kunci salah atau saldo habis (401/402):** generator teks berhenti mencoba DeepSeek untuk sisa instance itu dan
+  langsung memakai Workers AI; log mencatat "kunci atau saldo DeepSeek bermasalah". Bila cadangan juga gagal, pengguna
+  melihat "Layanan AI sedang tidak tersedia…" (bukan pesan jatah harian), karena pemulihannya menunggu pemilik
+  mengisi saldo.
