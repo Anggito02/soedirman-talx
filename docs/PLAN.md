@@ -66,10 +66,11 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
 aman, migrasi `0035` (indeks), dan keputusan pemilik "peta yang dikembalikan ke versi AI memakai versi AI".
 Release-gate: **GO dengan catatan**, 1 MEDIUM menunggu keputusan pemilik (`docs/RELEASE_REPORT.md`).
 
-**Di `fase-1`, belum di produksi (10 Desember 2026):** bagian 37, model teks pindah ke DeepSeek `deepseek-chat`
-dengan cadangan Workers AI. Release-gate: GO dengan catatan; 4 MEDIUM-nya sudah diperbaiki atas izin pemilik
-(`docs/RELEASE_REPORT.md`). Sebelum merge, pemilik mengisi secret `DEEPSEEK_API_KEY` di Cloudflare (`npx wrangler
-secret put DEEPSEEK_API_KEY`); tanpa secret itu produksi tetap memakai Workers AI.
+**Masuk produksi 10 Desember 2026** (`main` = `3e86945`, di-merge atas izin pemilik): bagian 37, model teks pindah
+ke DeepSeek `deepseek-chat` dengan cadangan Workers AI, termasuk perbaikan 4 MEDIUM release-gate-nya. Release-gate:
+**GO dengan catatan**, sisa LOW (`docs/RELEASE_REPORT.md`). Secret `DEEPSEEK_API_KEY` sudah diisi pemilik di
+Cloudflare. Perlu dipantau: log `[ai] kunci atau saldo DeepSeek bermasalah` (saldo habis) dan
+`[ai] penyedia utama gagal` (DeepSeek gagal, cadangan dipakai).
 
 **Belum selesai, urut prioritas:**
 1. **Menunggu keputusan pemilik:**
