@@ -29,8 +29,10 @@ Rencana lengkap ada di `docs/PLAN.md` dan menjadi acuan utama; baca bagian yang 
   - Deepgram `nova-3`: transkripsi bahasa Indonesia dengan pemisahan pembicara (`DEEPGRAM_API_KEY`);
   - Workers AI `whisper-large-v3-turbo`: transkripsi bahasa Jawa dan Sunda, atau semua bahasa bila kunci Deepgram
     kosong;
-  - Workers AI `gemma-sea-lion-v4-27b-it`: semua pekerjaan teks (ekstraksi, summary dan pemeriksaan mutunya, mind
-    map/bagian khusus, ringkasan pembicara, naskah rekap, peta brain, saran koneksi);
+  - DeepSeek `deepseek-chat` (`DEEPSEEK_API_KEY`, berbayar, disetujui pemilik): semua pekerjaan teks (ekstraksi,
+    summary dan pemeriksaan mutunya, mind map/bagian khusus, ringkasan pembicara, naskah rekap, peta brain, saran
+    koneksi), lewat `textGenerator(env)` di `src/lib/ai/text.ts`;
+  - Workers AI `gemma-sea-lion-v4-27b-it`: cadangan model teks bila DeepSeek gagal atau kuncinya kosong;
   - Workers AI `bge-m3`: embedding untuk menyatukan konsep brain dan saran koneksi;
   - Gemini `gemini-3.8-flash-tts`: suara rekap audio (`GEMINI_API_KEY`).
 - Setiap tabel baru wajib punya Row Level Security dan tesnya (aturan di `docs/PLAN.md` bagian 6).
@@ -64,7 +66,7 @@ Disepakati selama pengembangan; berlaku untuk akun atau model mana pun yang mela
   pemilik.
 - **Alat:** jangan memasang alat global baru (mis. `gh`) tanpa izin.
 - **Biaya:** tetap di paket gratis (Cloudflare Workers, Workers AI, Gemini) selama fase testing. Jangan menyarankan
-  paket berbayar sebagai solusi.
+  paket berbayar sebagai solusi. Pengecualian yang disetujui pemilik: API DeepSeek untuk model teks (PLAN bagian 37).
 - **Setelah mengubah kode:**
   - jalankan `npm run check`;
   - jalankan `npm run test:db` bila menyentuh database;

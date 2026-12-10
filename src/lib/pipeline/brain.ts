@@ -1,6 +1,8 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep, type WorkflowStepConfig } from "cloudflare:workers";
 import { NonRetryableError } from "cloudflare:workflows";
-import { AiProviderError, WorkersAiEmbedder, WorkersAiJsonGenerator, type AiRunner } from "@/lib/ai/workers-ai";
+import { textGenerator } from "@/lib/ai/text";
+import type { JsonGenerator } from "@/lib/ai/types";
+import { AiProviderError, WorkersAiEmbedder, type AiRunner } from "@/lib/ai/workers-ai";
 import { brainMaterial } from "@/lib/concepts/merge";
 import { mergeBrainConcepts } from "@/lib/concepts/store";
 import { DEFAULT_PREFS } from "@/lib/prefs/schemas";
@@ -39,14 +41,15 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
     const { brainId, ownerId, recordingId } = event.payload;
     const db = this.env.DATABASE_URL;
     const ai = this.env.AI as unknown as AiRunner;
-    if (recordingId) return this.adaptRecording(step, db, ai, ownerId, brainId, recordingId);
+    const text = textGenerator(this.env);
+    if (recordingId) return this.adaptRecording(step, db, text, ownerId, brainId, recordingId);
     // Tahap 5: konsep dari peta tiap rekaman disatukan lebih dulu, supaya peta gabungan sudah siap saat summary
     // ditandai selesai. Kegagalannya tidak menggagalkan summary; halaman memakai peta buatan AI sebagai cadangan.
     try {
       await step.do("gabung-konsep", AI_STEP, async () => {
         const source = await loadBrainSource(db, ownerId, brainId);
         if (!source || source.recordings.length === 0) return { concepts: 0 };
-        const generator = new WorkersAiJsonGenerator(ai);
+        const generator = text;
         // Bahan: peta ringkas tiap rekaman ditambah konsep ekstraksi yang paling banyak disebut (bagian 33). Dibatasi
         // per rekaman supaya panggilan embedding dan konfirmasi tetap di bawah batas permintaan keluar Worker.
         const ids = source.recordings.map((r) => r.id);
@@ -99,7 +102,7 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
         if (source.recordings.length === 0) {
           throw new UserFacingError("Belum ada rekaman yang selesai diproses di brain ini.");
         }
-        const result = await new WorkersAiJsonGenerator(ai)
+        const result = await text
           .generate({
             ...brainSummaryPrompt(source),
             schema: brainSummarySchema,
@@ -136,7 +139,7 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
    * Summary satu rekaman versi brain tertentu (tahap 6 per brain): disusun dari ekstraksi yang sudah ada, tanpa
    * memproses ulang audio, dengan penekanan sesuai topik brain dan preferensi pemilik. Tahap 7 tidak dijalankan.
    */
-  private async adaptRecording(step: WorkflowStep, db: string, ai: AiRunner, ownerId: string, brainId: string, recordingId: string) {
+  private async adaptRecording(step: WorkflowStep, db: string, text: JsonGenerator, ownerId: string, brainId: string, recordingId: string) {
     try {
       await step.do("sesuaikan", AI_STEP, async () => {
         const [target, job, extracted, segments] = await Promise.all([
@@ -149,7 +152,7 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
         // Aturan 7: versi Collective Brain disusun tanpa konteks Main Brain dan tanpa preferensi pribadi siapa pun.
         const shared = target.type === "collective";
         if (extracted.length === 0) throw new UserFacingError("Rekaman ini belum selesai diproses.");
-        const result = await new WorkersAiJsonGenerator(ai)
+        const result = await text
           .generate({
             ...summaryPrompt({
               sessionType: job.sessionType,
@@ -175,7 +178,7 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
         // versi brain tetap disimpan tanpa bagian khusus.
         let layers = cleaned.layers;
         if (hasFormat(job.sessionType)) {
-          const built = await buildKhusus(new WorkersAiJsonGenerator(ai), {
+          const built = await buildKhusus(text, {
             sessionType: job.sessionType,
             title: job.title,
             parts: extracted,

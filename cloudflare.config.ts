@@ -35,6 +35,8 @@ export default defineConfig({
       NEON_AUTH_COOKIE_SECRET: bindings.secret(),
       // Transkripsi dengan pemisahan pembicara (docs/PLAN.md bagian 19).
       DEEPGRAM_API_KEY: bindings.secret(),
+      // Model teks DeepSeek; kosong berarti Workers AI (docs/PLAN.md bagian 37).
+      DEEPSEEK_API_KEY: bindings.secret(),
       // Suara rekap (docs/PLAN.md bagian 20).
       GEMINI_API_KEY: bindings.secret(),
       // Kunci enkripsi token link berbagi, 32 bita base64 (docs/PLAN.md bagian 31).

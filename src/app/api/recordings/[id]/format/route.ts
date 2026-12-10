@@ -1,7 +1,8 @@
 import { env } from "cloudflare:workers";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { AiProviderError, WorkersAiJsonGenerator, type AiRunner } from "@/lib/ai/workers-ai";
+import { textGenerator } from "@/lib/ai/text";
+import { AiProviderError } from "@/lib/ai/workers-ai";
 import { readAsUser, withUser } from "@/lib/db/client";
 import { recordings } from "@/lib/db/schema";
 import {
@@ -72,7 +73,7 @@ export async function POST(_request: Request, { params }: Context) {
         await releaseKhusus(db, user.id, target);
         return jsonError(409, "Rekaman ini belum selesai diproses.");
       }
-      const built = await buildKhusus(new WorkersAiJsonGenerator(env.AI as unknown as AiRunner), {
+      const built = await buildKhusus(textGenerator(env), {
         sessionType: job.sessionType,
         title: job.title,
         parts: extracted,

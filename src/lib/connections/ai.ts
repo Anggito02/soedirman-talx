@@ -1,12 +1,15 @@
-import { AiProviderError, WorkersAiEmbedder, WorkersAiJsonGenerator, WORKERS_AI_MODELS, type AiRunner } from "@/lib/ai/workers-ai";
+import type { JsonGenerator } from "@/lib/ai/types";
+import { AiProviderError, WorkersAiEmbedder, WORKERS_AI_MODELS, type AiRunner } from "@/lib/ai/workers-ai";
 import { connectionPrompt } from "@/lib/pipeline/prompts";
 import { connectionCheckSchema } from "@/lib/pipeline/schemas";
 import { logUsage } from "@/lib/pipeline/store";
 import type { SuggestDeps } from "./suggest";
 
-/** Panggilan Workers AI untuk saran koneksi: embedding rekaman dan pemeriksaan kandidat (bagian 11 langkah 3). */
-export function workersAiSuggestDeps(ai: AiRunner, databaseUrl: string, userId: string, recordingId: string): SuggestDeps {
-  const generator = new WorkersAiJsonGenerator(ai);
+/**
+ * Panggilan AI untuk saran koneksi (bagian 11 langkah 3): embedding rekaman lewat Workers AI, dan pemeriksaan kandidat
+ * lewat model teks (`textGenerator`, bagian 37).
+ */
+export function aiSuggestDeps(ai: AiRunner, generator: JsonGenerator, databaseUrl: string, userId: string, recordingId: string): SuggestDeps {
   return {
     embed: (texts) => new WorkersAiEmbedder(ai).embed(texts),
     embedModel: WORKERS_AI_MODELS.embed,

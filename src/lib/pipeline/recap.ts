@@ -1,7 +1,7 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep, type WorkflowStepConfig } from "cloudflare:workers";
 import { NonRetryableError } from "cloudflare:workflows";
 import { GEMINI_TTS, GeminiSpeechSynthesizer } from "@/lib/ai/gemini-tts";
-import { WorkersAiJsonGenerator, type AiRunner } from "@/lib/ai/workers-ai";
+import { textGenerator } from "@/lib/ai/text";
 import { WAV_HEADER_BYTES, wavHeader } from "@/lib/audio/wav";
 import { recapKey, recapPartKey } from "@/lib/recordings/keys";
 import { nameLayers, namesOf, speakerName } from "@/lib/recordings/speakers";
@@ -46,13 +46,13 @@ export class RecapPipeline extends WorkflowEntrypoint<Env, RecapParams> {
   async run(event: WorkflowEvent<RecapParams>, step: WorkflowStep) {
     const { recordingId, ownerId } = event.payload;
     const db = this.env.DATABASE_URL;
-    const ai = this.env.AI as unknown as AiRunner;
+    const text = textGenerator(this.env);
     try {
       const prepared = await step.do("naskah", AI_STEP, async () => {
         const source = await loadRecapSource(db, ownerId, recordingId);
         if (!source) throw new UserFacingError("Ringkasan rekaman ini belum ada.");
         const names = namesOf(source.speakers);
-        const result = await new WorkersAiJsonGenerator(ai).generate({
+        const result = await text.generate({
           ...recapScriptPrompt({
             sessionType: source.sessionType,
             title: source.title,

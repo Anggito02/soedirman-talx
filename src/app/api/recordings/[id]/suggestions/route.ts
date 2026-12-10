@@ -1,7 +1,8 @@
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import type { AiRunner } from "@/lib/ai/workers-ai";
-import { workersAiSuggestDeps } from "@/lib/connections/ai";
+import { textGenerator } from "@/lib/ai/text";
+import { aiSuggestDeps } from "@/lib/connections/ai";
 import { listSuggestions } from "@/lib/connections/store";
 import { suggestConnections } from "@/lib/connections/suggest";
 import { readAsUser } from "@/lib/db/client";
@@ -30,7 +31,7 @@ export async function POST(_request: Request, { params }: Context) {
   if (!own.success) return jsonError(404, "Rekaman tidak ditemukan.");
   if (own.data.status !== "done") return jsonError(409, "Saran koneksi bisa dicari setelah rekaman selesai diproses.");
   try {
-    const result = await suggestConnections(db, user.id, id, workersAiSuggestDeps(env.AI as unknown as AiRunner, db, user.id, id));
+    const result = await suggestConnections(db, user.id, id, aiSuggestDeps(env.AI as unknown as AiRunner, textGenerator(env), db, user.id, id));
     return Response.json({ ...result, suggestions: await listSuggestions(db, user.id, id) });
   } catch (cause) {
     console.error("cari saran koneksi gagal", { recordingId: id, error: cause instanceof Error ? cause.name : "unknown" });

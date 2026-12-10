@@ -1,12 +1,12 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep, type WorkflowStepConfig } from "cloudflare:workers";
 import { NonRetryableError } from "cloudflare:workflows";
 import { DeepgramTranscriber } from "@/lib/ai/deepgram";
-import { workersAiSuggestDeps } from "@/lib/connections/ai";
+import { aiSuggestDeps } from "@/lib/connections/ai";
+import { textGenerator } from "@/lib/ai/text";
 import { forgetOwnEmbedding } from "@/lib/connections/store";
 import { suggestConnections } from "@/lib/connections/suggest";
 import type { Transcriber } from "@/lib/ai/types";
 import {
-  WorkersAiJsonGenerator,
   WorkersAiTranscriber,
   WORKERS_AI_MODELS,
   AI_QUOTA_MESSAGE,
@@ -126,6 +126,7 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
     const hop = params.hop ?? 0;
     const db = this.env.DATABASE_URL;
     const ai = this.env.AI as unknown as AiRunner;
+    const text = textGenerator(this.env);
     /**
      * Memulai instance lanjutan; instance baru berjalan di pemanggilan baru dengan jatah permintaan yang segar. Id-nya
      * pasti per hop, jadi bila langkah ini diulang setelah instance sempat dibuat, instance itu dipakai lagi.
@@ -284,7 +285,7 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
               transcript: formatSegmentsForPrompt(segments),
               previousTitles,
             });
-            const result = await new WorkersAiJsonGenerator(ai).generate({ system, prompt, schema: extractionSchema });
+            const result = await text.generate({ system, prompt, schema: extractionSchema });
             const data = cleanExtraction(result.data, seqSet(segments));
             await saveExtraction(db, ownerId, {
               recordingId,
@@ -314,7 +315,7 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
           const [all, segments] = await Promise.all([loadExtractions(db, ownerId, recordingId), loadSegments(db, ownerId, recordingId)]);
           // Konteks pribadi hanya untuk rekaman di Main Brain; selain itu netral (docs/PLAN.md bagian 30).
           const own = baseSummaryContext(job);
-          const result = await summarizeWithCheck(new WorkersAiJsonGenerator(ai), {
+          const result = await summarizeWithCheck(text, {
             base: {
               sessionType: job.sessionType,
               title: job.title,
@@ -362,7 +363,7 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
                 loadSummaryLayers(db, ownerId, recordingId, job.mainBrainId),
               ]);
               if (!layers) return;
-              const built = await buildKhusus(new WorkersAiJsonGenerator(ai), { sessionType, title: job.title, parts: all, summary: layers, validSeqs });
+              const built = await buildKhusus(text, { sessionType, title: job.title, parts: all, summary: layers, validSeqs });
               await logUsage(db, ownerId, { recordingId, stage: "format-jenis", model: built.model, usage: built.usage });
               await saveKhusus(db, ownerId, { recordingId, brainId: job.mainBrainId }, built.khusus);
             });
@@ -404,7 +405,7 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
             let budget = MAX_SPEAKER_WORDS;
             const included = own.filter((s) => (budget -= countWords(s.text)) >= 0);
             await updateRecording(db, ownerId, recordingId, { progress: `Merangkum ${speakerLabel(speaker)}` });
-            const result = await new WorkersAiJsonGenerator(ai).generate({
+            const result = await text.generate({
               ...speakerPrompt({
                 sessionType: job.sessionType,
                 title: job.title,
@@ -451,7 +452,7 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
         await step.do("saran-koneksi", AI_STEP, async () => {
           // Embedding lama (sebelum rekaman diproses ulang) dihapus supaya dihitung dari ekstraksi terbaru.
           await forgetOwnEmbedding(db, ownerId, recordingId);
-          return suggestConnections(db, ownerId, recordingId, workersAiSuggestDeps(ai, db, ownerId, recordingId));
+          return suggestConnections(db, ownerId, recordingId, aiSuggestDeps(ai, text, db, ownerId, recordingId));
         });
       } catch (cause) {
         console.error("saran-koneksi gagal", { recordingId, error: cause instanceof Error ? cause.name : "unknown" });

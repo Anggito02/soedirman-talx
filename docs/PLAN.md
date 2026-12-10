@@ -66,6 +66,10 @@ Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menu
 aman, migrasi `0035` (indeks), dan keputusan pemilik "peta yang dikembalikan ke versi AI memakai versi AI".
 Release-gate: **GO dengan catatan**, 1 MEDIUM menunggu keputusan pemilik (`docs/RELEASE_REPORT.md`).
 
+**Di `fase-1`, belum di produksi (10 Desember 2026):** bagian 37, model teks pindah ke DeepSeek `deepseek-chat`
+dengan cadangan Workers AI. Sebelum merge, pemilik mengisi secret `DEEPSEEK_API_KEY` di Cloudflare (`npx wrangler
+secret put DEEPSEEK_API_KEY`); tanpa secret itu produksi tetap memakai Workers AI.
+
 **Belum selesai, urut prioritas:**
 1. **Menunggu keputusan pemilik:**
    - MEDIUM bagian 36: server memercayai tanda `asli` ("sama dengan versi AI") dari browser
@@ -88,8 +92,8 @@ Release-gate: **GO dengan catatan**, 1 MEDIUM menunggu keputusan pemilik (`docs/
    - koneksi laptop ke Neon kadang lambat (±300 ms per kueri), sehingga tes database bisa melewati batas waktu.
      Ulangi dulu sebelum menganggapnya gagal.
 
-**Tidak dikerjakan dulu, atas keputusan pemilik:** uji bahasa daerah, ganti ke model frontier, dan Workers Paid.
-Ketiganya menunggu setelah fase testing.
+**Tidak dikerjakan dulu, atas keputusan pemilik:** uji bahasa daerah dan Workers Paid. Keduanya menunggu setelah
+fase testing. Model teks dipindah ke DeepSeek atas keputusan pemilik 10 Desember 2026 (bagian 37).
 
 ---
 
@@ -2258,3 +2262,38 @@ versi AI tidak dianggap suntingan.**
 
 - 29/30 LOW 1 (susun ulang yang gagal tidak dilanjutkan "Proses ulang"), 7, 10.
 - 35 LOW 5, 6 (`window.confirm`), 7–9 (pantau CPU, kanvas di HP, peringatan koneksi), 10 (sesuai rancangan).
+
+## 37. Model teks DeepSeek (10 Desember 2026)
+
+Jatah harian Workers AI (10.000 neuron, dipakai bersama server lokal dan produksi) sering habis, dan pemakan
+terbesarnya model teks gemma-sea-lion. Pemilik memutuskan memindahkan semua pekerjaan teks ke DeepSeek.
+
+### Keputusan pemilik
+
+- **Privasi dan biaya: setuju.** Transkrip dan summary dikirim ke API DeepSeek, yang berbayar per token dari saldo
+  yang diisi di muka. Ini pengecualian dari aturan "tetap di paket gratis" untuk model teks saja.
+- **Model:** `deepseek-chat` (bukan `deepseek-reasoner`, yang terlalu lambat untuk batas waktu langkah Workflow).
+- **Cadangan:** bila panggilan DeepSeek gagal (jaringan, batas laju, saldo habis, atau balasan tidak sesuai skema),
+  permintaan yang sama dikirim ke Workers AI gemma-sea-lion. Bila `DEEPSEEK_API_KEY` kosong, aplikasi langsung
+  memakai Workers AI seperti sebelumnya.
+- **Set uji:** tidak dijalankan dulu; pemilik menilai mutu DeepSeek sudah jelas lebih baik.
+
+### Yang tetap di Workers AI
+
+DeepSeek tidak menyediakan ubah suara ke teks maupun embedding, jadi Whisper (bahasa Jawa dan Sunda) dan bge-m3
+(penyatuan konsep, saran koneksi) tetap di Workers AI. Pemakaian jatahnya kecil. Deepgram dan Gemini TTS tidak
+berubah.
+
+### Rancangan
+
+- `src/lib/ai/deepseek.ts`: `DeepSeekJsonGenerator` memanggil `https://api.deepseek.com/chat/completions` dengan
+  `response_format: {type: "json_object"}`; keluarannya tetap divalidasi Zod. Nama model di catatan pemakaian:
+  `deepseek/deepseek-chat`.
+- `FallbackJsonGenerator` (`src/lib/ai/fallback.ts`): mencoba DeepSeek, lalu Workers AI bila gagal.
+- `textGenerator(env)` (`src/lib/ai/text.ts`) memilih penyedia; semua pemanggil teks (rekaman, brain, rekap, "Perbarui
+  mind map", saran koneksi) memakainya.
+- Secret Worker `DEEPSEEK_API_KEY` (`cloudflare.config.ts`); di `.env.local` diisi pemilik, di Cloudflare diisi
+  pemilik lewat `npx wrangler secret put DEEPSEEK_API_KEY`. Tanpa secret itu produksi tetap berjalan dengan Workers
+  AI.
+- Permintaan keluar: tiap panggilan DeepSeek dihitung satu dari 50 per pemanggilan Worker. Unit per instance
+  (`chain.ts`) tetap; cadangan hanya menambah panggilan saat DeepSeek gagal.
