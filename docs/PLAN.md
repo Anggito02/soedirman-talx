@@ -10,11 +10,11 @@ berubah di tengah jalan, ubah dokumen ini dulu, baru kodenya.
 
 ---
 
-## 0. Status terkini (1 Desember 2026)
+## 0. Status terkini (10 Desember 2026)
 
 Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menutup pekerjaan.
 
-**Sudah di produksi** (`main` = commit `427c25c`, deploy 30 November 2026):
+**Sudah di produksi** (`main` = `fase-1` = commit `77d9238`, deploy 1 Desember 2026). Rinciannya:
 - Fase 0–4 selesai.
 - Fase 5 bagian 1–3: aplikasi bisa dipasang di HP, tampilan layar kecil, dan perekam tahan gangguan.
 - Bagian 26:
@@ -67,27 +67,24 @@ aman, migrasi `0035` (indeks), dan keputusan pemilik "peta yang dikembalikan ke 
 Release-gate: **GO dengan catatan**, 1 MEDIUM menunggu keputusan pemilik (`docs/RELEASE_REPORT.md`).
 
 **Belum selesai, urut prioritas:**
-1. **Sisa rilis:**
-   - keputusan pemilik: LOW release-gate (10 bagian 35, 11 bagian 34/29/30/F5.4);
-   - temuan LOW release-gate lama menunggu keputusan pemilik: 7 dari bagian 28/31/32, dan 8 dari bagian 33 (git:
-     `2727349`);
-   - salin otomatis dan lembar bagikan dicoba di HP;
-   - pantau galat CPU Cloudflare (1102) di halaman rekaman panjang. Bila muncul, hasil peta disimpan per versi
-     summary (bagian 33);
-   - mind map interview dan pembelajaran belum diuji dengan AI sungguhan. Rekaman lama perlu "Perbarui mind map"
-     oleh pemiliknya; Main Brain perlu "Susun ringkasan brain" agar bahan penyatuan baru berlaku.
-2. **Fitur baru yang sudah disepakati, dikerjakan berurutan** (urutan disetujui pemilik 26 November 2026):
-   1. ~~bagian 33~~: selesai dan di produksi (lihat di atas);
-   2. ~~bagian 34~~: palet A "Batu nila" terpasang di `fase-1`;
-   3. ~~bagian 29~~: selesai di `fase-1`;
-   4. ~~bagian 30~~: selesai di `fase-1`;
-   5. ~~Fase 5 bagian 4~~: selesai di `fase-1`; uji mode pesawat di HP oleh pemilik;
-   6. ~~bagian 35~~: kelima potongan selesai di `fase-1`, dan release-gate ulang GO dengan catatan.
-3. **Uji di HP oleh pemilik:**
-   - jeda, link berbagi, dan perekaman di iPhone;
-   - Android sudah lulus: layar terkunci, pindah aplikasi, dan jaringan mati.
-4. **Catatan fase:** usulan Fase 6 di bagian 14 (link berbagi publik) sudah selesai lewat bagian 27, jadi belum ada
-   fase baru sesudah daftar di atas.
+1. **Menunggu keputusan pemilik:**
+   - MEDIUM bagian 36: server memercayai tanda `asli` ("sama dengan versi AI") dari browser
+     (`docs/RELEASE_REPORT.md`). Saran: server membandingkan sendiri dengan versi AI yang ia susun dari summary;
+   - LOW yang tersisa, didaftar di bagian 36 ("Menunggu keputusan pemilik"), ditambah LOW lama: 7 dari bagian
+     28/31/32 dan 8 dari bagian 33 (`git show 2727349:docs/RELEASE_REPORT.md`);
+   - apakah mind map juga perlu kanvas posisi bebas (bagian 35);
+   - fase atau fitur berikutnya: **semua bagian yang disepakati sudah di produksi**, dan belum ada fase baru. Fitur
+     baru dibahas lewat tanya jawab dulu, ditulis di PLAN, baru dikerjakan.
+2. **Uji manual oleh pemilik** (`docs/CATATAN-PEMILIK.md`): mode gelap di halaman yang butuh login, summary lewat
+   tombol, lepas dari Main Brain, baca offline di HP, editor peta, "Kembalikan ke versi AI", jeda "Susun ulang
+   summary"; jeda, link berbagi, dan perekaman di iPhone (Android sudah lulus).
+3. **Pantau:**
+   - galat CPU Cloudflare (1102) di halaman rekaman panjang. Bila muncul, hasil peta disimpan per versi summary
+     (bagian 33);
+   - mind map interview dan pembelajaran belum diuji dengan AI sungguhan. Rekaman lama perlu "Perbarui mind map";
+     Main Brain perlu "Susun ringkasan brain" agar bahan penyatuan baru berlaku;
+   - koneksi laptop ke Neon kadang lambat (±300 ms per kueri), sehingga tes database bisa melewati batas waktu.
+     Ulangi dulu sebelum menganggapnya gagal.
 
 **Tidak dikerjakan dulu, atas keputusan pemilik:** uji bahasa daerah, ganti ke model frontier, dan Workers Paid.
 Ketiganya menunggu setelah fase testing.
