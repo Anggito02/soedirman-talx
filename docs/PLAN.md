@@ -72,9 +72,11 @@ Release-gate: **GO dengan catatan**, 1 MEDIUM menunggu keputusan pemilik (`docs/
      (`docs/RELEASE_REPORT.md`). Saran: server membandingkan sendiri dengan versi AI yang ia susun dari summary;
    - LOW yang tersisa, didaftar di bagian 36 ("Menunggu keputusan pemilik"), ditambah LOW lama: 7 dari bagian
      28/31/32 dan 8 dari bagian 33 (`git show 2727349:docs/RELEASE_REPORT.md`);
-   - apakah mind map juga perlu kanvas posisi bebas (bagian 35);
    - fase atau fitur berikutnya: **semua bagian yang disepakati sudah di produksi**, dan belum ada fase baru. Fitur
-     baru dibahas lewat tanya jawab dulu, ditulis di PLAN, baru dikerjakan.
+     baru dibahas lewat tanya jawab dulu, ditulis di PLAN, baru dikerjakan. Pemilik akan membahasnya nanti.
+
+   **Keputusan pemilik 10 Desember 2026:** MEDIUM `asli` dikerjakan nanti; LOW dibiarkan dulu; mind map cukup
+   memakai daftar bertingkat (tidak perlu kanvas posisi bebas). Daftar pemakaian AI ada di `docs/PEMAKAIAN-AI.md`.
 2. **Uji manual oleh pemilik** (`docs/CATATAN-PEMILIK.md`): mode gelap di halaman yang butuh login, summary lewat
    tombol, lepas dari Main Brain, baca offline di HP, editor peta, "Kembalikan ke versi AI", jeda "Susun ulang
    summary"; jeda, link berbagi, dan perekaman di iPhone (Android sudah lulus).

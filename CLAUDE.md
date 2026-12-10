@@ -25,6 +25,14 @@ Rencana lengkap ada di `docs/PLAN.md` dan menjadi acuan utama; baca bagian yang 
 - Bahasa antarmuka dan summary: bahasa Indonesia.
 - Fase dikerjakan berurutan sesuai `docs/PLAN.md` bagian 14. Fase ditutup setelah "Selesai jika" terpenuhi dan `release-gate` GO.
 - Semua panggilan AI lewat `src/lib/ai/`; keluaran AI divalidasi Zod sebelum disimpan.
+- **Pemakaian AI** (rincian per tahap di `docs/PEMAKAIAN-AI.md`; perbarui berkas itu bila model atau tahap AI berubah):
+  - Deepgram `nova-3`: transkripsi bahasa Indonesia dengan pemisahan pembicara (`DEEPGRAM_API_KEY`);
+  - Workers AI `whisper-large-v3-turbo`: transkripsi bahasa Jawa dan Sunda, atau semua bahasa bila kunci Deepgram
+    kosong;
+  - Workers AI `gemma-sea-lion-v4-27b-it`: semua pekerjaan teks (ekstraksi, summary dan pemeriksaan mutunya, mind
+    map/bagian khusus, ringkasan pembicara, naskah rekap, peta brain, saran koneksi);
+  - Workers AI `bge-m3`: embedding untuk menyatukan konsep brain dan saran koneksi;
+  - Gemini `gemini-3.8-flash-tts`: suara rekap audio (`GEMINI_API_KEY`).
 - Setiap tabel baru wajib punya Row Level Security dan tesnya (aturan di `docs/PLAN.md` bagian 6).
 - Tabel baru tidak otomatis bisa diakses aplikasi: migrasinya harus memberi `GRANT` ke peran `app_user`. Kueri pengguna hanya lewat `withUser` (tulis) atau `readAsUser` (baca cepat lewat HTTP) di `src/lib/db/client.ts`; keduanya berpindah ke `app_user` dan menyetel `app.user_id`.
 - Tes: `npm run check` (tipe, lint, unit) dan `npm run test:db` (hak akses terhadap Neon, butuh `.env.local`).
