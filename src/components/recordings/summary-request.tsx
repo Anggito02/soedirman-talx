@@ -46,6 +46,12 @@ export function SummaryRequestPanel({ recordingId, sessionType }: { recordingId:
   const t = useT();
   const { busy, error, request } = useRequestSummary(recordingId);
   const [type, setType] = useState(sessionType);
+  // Jenis sesi rekaman berubah dari luar (mis. muat ulang setelah diubah di tempat lain): pilihan ikut berubah.
+  const [seen, setSeen] = useState(sessionType);
+  if (sessionType !== seen) {
+    setSeen(sessionType);
+    setType(sessionType);
+  }
   return (
     <section
       aria-labelledby="summary-siap"

@@ -1,5 +1,6 @@
 import { Spinner } from "@/components/ui/spinner";
-import { STATUS_LABEL, type RecordingStatus } from "@/lib/recordings/queries";
+import { STATUS_LABEL } from "@/lib/recordings/queries";
+import { WORKING_STATUSES, type RecordingStatus } from "@/lib/recordings/status";
 import { getT } from "@/lib/i18n/server";
 import { cn } from "@/lib/utils";
 
@@ -14,7 +15,7 @@ const STYLE: Record<RecordingStatus, string> = {
   transcribed: "bg-accent text-accent-foreground",
 };
 
-const WORKING: RecordingStatus[] = ["queued", "transcribing", "summarizing"];
+const WORKING: readonly RecordingStatus[] = WORKING_STATUSES;
 
 export async function StatusBadge({ status, className }: { status: RecordingStatus; className?: string }) {
   const t = await getT();

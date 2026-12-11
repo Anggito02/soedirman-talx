@@ -21,6 +21,7 @@ import {
   transcriptSegments,
 } from "@/lib/db/schema";
 import { loadBrainSource } from "@/lib/pipeline/brain-store";
+import { listExtractions } from "@/lib/recordings/queries";
 import { claimKhusus, inRetryCooldown, releaseKhusus, releaseKhususWithCooldown, saveKhusus } from "@/lib/pipeline/format";
 
 /**
@@ -223,6 +224,20 @@ describe.skipIf(!url)("Collective Brain", { timeout: 120_000 }, () => {
     await withUser(url, bima.id, (tx) => tx.update(transcriptSegments).set({ editedText: "diubah" }).where(eq(transcriptSegments.recordingId, ayuRec)));
     const [seg] = await withUser(url, ayu.id, (tx) => tx.select().from(transcriptSegments).where(eq(transcriptSegments.recordingId, ayuRec)));
     expect(seg.editedText).toBeNull();
+  });
+
+  it("ekstraksi untuk peta berawan lewat listExtractions: terbaca editor dan viewer brain, tidak oleh orang luar", async () => {
+    const data = { judul: "Bagian 2", poinKunci: [], konsep: [{ nama: "Dana desa", definisi: "Uang desa.", sumber: [0] }], hubungan: [], kutipan: [], tindakLanjut: [] };
+    await withUser(url, ayu.id, (tx) =>
+      tx.insert(extractions).values({ recordingId: ayuRec, partSeq: 1, title: "Bagian 2", startMs: 1000, endMs: 2000, data, model: "uji" }),
+    );
+    for (const member of [bima, citra]) {
+      const found = await listExtractions(url, member.id, ayuRec);
+      // Baris bagian 0 berisi data kosong dan dilewati; bagian 1 terbaca.
+      expect(found.map((e) => e.konsep[0]?.nama)).toEqual(["Dana desa"]);
+    }
+    expect(await listExtractions(url, dodi.id, ayuRec)).toEqual([]);
+    await withUser(url, ayu.id, (tx) => tx.delete(extractions).where(and(eq(extractions.recordingId, ayuRec), eq(extractions.partSeq, 1))));
   });
 
   it("aturan 2: Main Brain dan Private Brain tetap hanya untuk pemiliknya", async () => {

@@ -104,7 +104,11 @@ const ITEM_CACHE_SIZE = 64;
 
 /** Isi awan yang terbuka: kelompok konsep yang saling tersambung, lalu konsep yang hanya tersambung ke awan lain. */
 function openCloudItems(map: RecordingMap, cloudId: string): Item[] {
-  const memberKeys = map.concepts.filter((c) => c.cloud === cloudId).map((c) => `${c.key}:${c.nama}`);
+  // Urutan rank ikut menentukan tata letak, jadi ikut di kunci (anggota diurutkan seperti di `computeCloudItems`).
+  const memberKeys = map.concepts
+    .filter((c) => c.cloud === cloudId)
+    .sort((a, b) => b.rank - a.rank)
+    .map((c) => `${c.key}:${c.nama}`);
   const memberSet = new Set(map.concepts.filter((c) => c.cloud === cloudId).map((c) => c.key));
   const relationKeys = map.relations.filter((r) => memberSet.has(r.from) && memberSet.has(r.to)).map((r) => `${r.from}>${r.to}:${r.label}`);
   const cacheKey = `${cloudId}|${memberKeys.join(",")}|${relationKeys.join(",")}`;

@@ -278,8 +278,8 @@ export async function openShareLink(
     const parsed = parseMapDoc(edit.kind, edit.doc);
     if (!parsed.ok) continue;
     const at = edit.editedAt.toISOString();
-    if (edit.kind === "mindmap") edits.mindMap = { doc: mapMindMapDocText(parsed.doc as MindMapDoc, hide), at };
-    else edits.concept = { doc: mapConceptDocText(parsed.doc as ConceptDoc, hide), at };
+    if (parsed.kind === "mindmap") edits.mindMap = { doc: mapMindMapDocText(parsed.doc, hide), at };
+    else edits.concept = { doc: mapConceptDocText(parsed.doc, hide), at };
   }
   return { snapshot: snapshot.data, expiresAt: opened.expiresAt.toISOString(), edits };
 }

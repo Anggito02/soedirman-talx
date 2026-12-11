@@ -4,10 +4,13 @@ import { DEEPSEEK_ACCOUNT_MESSAGE, DEEPSEEK_URL, DeepSeekAccountError, DeepSeekJ
 import { FallbackJsonGenerator } from "./fallback";
 import { textGenerator } from "./text";
 import type { JsonGenerator } from "./types";
-import { AiProviderError, WorkersAiJsonGenerator } from "./workers-ai";
+import { AiProviderError, aiRunner, WorkersAiJsonGenerator } from "./workers-ai";
 
 const schema = z.object({ sama: z.array(z.number()) });
 const request = { system: "Balas dalam JSON.", prompt: "Pasangan: 1", schema, maxTokens: 500 };
+
+/** Binding AI tiruan: cukup punya `run`. */
+const binding = { run: async () => ({}) };
 
 const reply = (content: string, status = 200) =>
   new Response(
@@ -34,6 +37,16 @@ describe("DeepSeek", () => {
       { role: "user", content: request.prompt },
     ]);
     expect(new Headers(calls[0].init?.headers).get("authorization")).toBe("Bearer kunci");
+  });
+
+  it("balasan kosong atau terpotong (finish_reason length) menjadi galat yang tidak diulang", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const empty = new DeepSeekJsonGenerator("k", { fetcher: (async () => reply("")) as typeof fetch });
+    await expect(empty.generate(request)).rejects.toMatchObject({ name: "AiProviderError", retryable: false });
+    const cut = () =>
+      new Response(JSON.stringify({ choices: [{ message: { content: '{"sama":[1,' }, finish_reason: "length" }] }), { status: 200 });
+    const truncated = new DeepSeekJsonGenerator("k", { fetcher: (async () => cut()) as typeof fetch });
+    await expect(truncated.generate(request)).rejects.toMatchObject({ name: "AiProviderError", retryable: false });
   });
 
   it("kunci salah dan saldo habis menjadi galat akun; batas laju dan galat server diulang", async () => {
@@ -124,8 +137,17 @@ describe("cadangan dan pemilih penyedia", () => {
   });
 
   it("DeepSeek dengan cadangan Workers AI bila kunci diisi; tanpa kunci langsung Workers AI", () => {
-    expect(textGenerator({ AI: {}, DEEPSEEK_API_KEY: "k" })).toBeInstanceOf(FallbackJsonGenerator);
-    expect(textGenerator({ AI: {} })).toBeInstanceOf(WorkersAiJsonGenerator);
-    expect(textGenerator({ AI: {}, DEEPSEEK_API_KEY: "" })).toBeInstanceOf(WorkersAiJsonGenerator);
+    expect(textGenerator({ AI: binding, DEEPSEEK_API_KEY: "k" })).toBeInstanceOf(FallbackJsonGenerator);
+    expect(textGenerator({ AI: binding })).toBeInstanceOf(WorkersAiJsonGenerator);
+    expect(textGenerator({ AI: binding, DEEPSEEK_API_KEY: "" })).toBeInstanceOf(WorkersAiJsonGenerator);
+  });
+});
+
+describe("binding AI", () => {
+  it("aiRunner menerima binding yang punya run, dan menolak yang tidak", async () => {
+    const runner = aiRunner({ run: async (model: string) => ({ model }) });
+    expect(await runner.run("@cf/x", {})).toEqual({ model: "@cf/x" });
+    expect(() => aiRunner({})).toThrow("Binding AI tidak tersedia");
+    expect(() => aiRunner(undefined)).toThrow("Binding AI tidak tersedia");
   });
 });

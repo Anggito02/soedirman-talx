@@ -22,6 +22,14 @@ export function SearchBox({ label, placeholder, resetParam = "halaman" }: { labe
   const searchParams = useSearchParams();
   const current = searchParams.get("q") ?? "";
   const [value, setValue] = useState(current);
+  // Kata di alamat bisa berubah dari luar (mis. tombol Kembali); kotak ikut berubah, kecuali perubahan itu berasal dari
+  // kotak ini sendiri, supaya ketikan yang sedang berjalan tidak tertimpa.
+  const [synced, setSynced] = useState(current);
+  const [pushed, setPushed] = useState<string | null>(null);
+  if (current !== synced) {
+    setSynced(current);
+    if (current !== pushed) setValue(current);
+  }
   const [pending, startTransition] = useTransition();
   const timer = useRef<number | undefined>(undefined);
 
@@ -33,6 +41,7 @@ export function SearchBox({ label, placeholder, resetParam = "halaman" }: { labe
     if (query) params.set("q", query);
     else params.delete("q");
     params.delete(resetParam);
+    setPushed(query);
     const text = params.toString();
     startTransition(() => router.replace(text ? `${pathname}?${text}` : pathname, { scroll: false }));
   }

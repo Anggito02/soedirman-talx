@@ -4,12 +4,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import type { RecordingStatus } from "@/lib/recordings/queries";
+import { WORKING_STATUSES, type RecordingStatus } from "@/lib/recordings/status";
 import { useT } from "@/lib/i18n/client";
 import { progressText } from "@/lib/recordings/progress";
 
 
-const WORKING: RecordingStatus[] = ["queued", "transcribing", "summarizing"];
+const WORKING: readonly RecordingStatus[] = WORKING_STATUSES;
 
 /**
  * Kemajuan pemrosesan. Selama rekaman diproses, status dibaca ulang tiap 5 detik dan halaman disegarkan

@@ -222,6 +222,9 @@ export function buildRecordingMap(input: RecordingMapInput): RecordingMap {
   };
   for (const ex of input.extractions) for (const h of ex.hubungan) addRelation(h.dari, h.ke, h.label, h.sumber);
   // Hubungan peta ringkas: sumbernya segmen yang menyebut kedua konsep, di segmen yang sama atau dua segmen berurutan.
+  // Tiap konsep harus disebut utuh di satu segmen (lihat `mentionIndexes`): nama yang kata-katanya terpecah di dua
+  // segmen berurutan tidak dihitung sebagai sebutan. Ini lebih ketat dari pencocokan lama, dan disengaja (release-gate
+  // bagian 33).
   for (const h of input.peta?.hubungan ?? []) {
     const a = concepts.get(conceptKey(h.dari));
     const b = concepts.get(conceptKey(h.ke));

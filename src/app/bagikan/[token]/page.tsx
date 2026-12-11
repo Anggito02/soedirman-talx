@@ -3,6 +3,7 @@ import { Logo } from "@/components/brand/logo";
 import { Summary } from "@/components/recordings/summary-view";
 import { getT } from "@/lib/i18n/server";
 import { formatDate, formatDateTime, formatDuration } from "@/lib/recordings/format";
+import { OTHER_CLOUD } from "@/lib/recordings/recording-map";
 import { SESSION_LABEL } from "@/lib/recordings/queries";
 import { openShareLink } from "@/lib/share/store";
 
@@ -36,6 +37,10 @@ export default async function BagikanPage({ params }: { params: Promise<{ token:
 
   const { snapshot, expiresAt, edits } = opened;
   const speakerOf = (sumber: number[]) => snapshot.quoteSpeakers[sumber.join(",")] ?? null;
+  // Judul awan "Lain-lain" tersimpan dalam bahasa Indonesia di salinan; diterjemahkan untuk pembacanya.
+  const map = snapshot.map
+    ? { ...snapshot.map, clouds: snapshot.map.clouds.map((c) => (c.id === OTHER_CLOUD ? { ...c, judul: t("Lain-lain") } : c)) }
+    : null;
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-5 py-8 sm:px-8 lg:py-12">
       <header className="flex flex-col gap-5">
@@ -56,7 +61,7 @@ export default async function BagikanPage({ params }: { params: Promise<{ token:
         title={snapshot.title}
         timeOf={() => null}
         speakerOf={speakerOf}
-        map={snapshot.map ?? null}
+        map={map}
         // Suntingan peta selalu yang terbaru, tanpa nama penyunting (docs/PLAN.md bagian 35).
         mindMapEdit={edits.mindMap ? { doc: edits.mindMap.doc, by: null, at: edits.mindMap.at } : null}
         conceptEdit={edits.concept ? { doc: edits.concept.doc, by: null, at: edits.concept.at } : null}

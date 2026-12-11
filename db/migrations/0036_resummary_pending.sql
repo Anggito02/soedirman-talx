@@ -1,0 +1,1 @@
+ALTER TABLE "recordings" ADD COLUMN "resummary_pending" boolean DEFAULT false NOT NULL;

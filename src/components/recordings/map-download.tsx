@@ -94,11 +94,18 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[
   return lines;
 }
 
+/** Konteks gambar 2D; galatnya ditangkap pemanggil unduhan dan ditampilkan sebagai "gagal diunduh". */
+function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("kanvas tidak tersedia");
+  return ctx;
+}
+
 /** Mind map sebagai kerangka bertingkat: pusat di atas, cabang dan ranting menjorok, warna dan penanda ikut. */
 function mindMapToCanvas(map: MindMap, labels: { penting: string; selesai: string }): HTMLCanvasElement {
   const width = 960;
   const font = getComputedStyle(document.body).fontFamily || "sans-serif";
-  const measure = document.createElement("canvas").getContext("2d")!;
+  const measure = context2d(document.createElement("canvas"));
   type Row = { depth: number; lines: string[]; node: MindMapNode | null; bold: boolean };
   const rows: Row[] = [];
   const push = (node: MindMapNode | null, text: string, depth: number) => {
@@ -124,7 +131,7 @@ function mindMapToCanvas(map: MindMap, labels: { penting: string; selesai: strin
   const canvas = document.createElement("canvas");
   canvas.width = width * SCALE;
   canvas.height = height * SCALE;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = context2d(canvas);
   ctx.scale(SCALE, SCALE);
   ctx.fillStyle = cssVar("--card");
   ctx.fillRect(0, 0, width, height);

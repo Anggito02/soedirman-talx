@@ -10,6 +10,7 @@ import { loadConceptEdits } from "@/lib/pipeline/brain-store";
 import {
   acquireMapLock,
   getMapEdit,
+  getMapEditVersionDoc,
   listMapEditVersions,
   MAX_VERSIONS,
   releaseMapLock,
@@ -202,6 +203,27 @@ describe.skipIf(!url)("suntingan peta", { timeout: 300_000 }, () => {
     expect(again.edit.doc).toMatchObject({ concepts: [{ nama: "AI baru" }] });
     expect(again.edit.sourceHash).toBe("ai-2");
     await releaseMapLock(url, ayu.id, baseConcept);
+  });
+
+  it("dikembalikan ke versi AI dalam sesi yang sama: suntingan sesi itu tersalin ke Riwayat (bagian 38)", async () => {
+    const concept = (nama: string): ConceptDoc => ({
+      clouds: [{ id: "c1", judul: "Dana" }],
+      concepts: [{ key: "k0", nama, definisi: "", cloud: "c1", origin: "ai" }],
+      relations: [],
+    });
+    const baseConcept = { ...main, kind: "concept" as const };
+    const lock = await acquireMapLock(url, ayu.id, baseConcept, { doc: concept("AI sesi"), sourceHash: "ai-3" });
+    if (!lock.ok) throw new Error("kunci gagal");
+    const before = (await listMapEditVersions(url, ayu.id, baseConcept)).length;
+    const edited = await saveMapEdit(url, ayu.id, baseConcept, { doc: concept("Suntingan sesi"), baseVersion: lock.edit.version });
+    if (!edited.ok) throw new Error("simpan gagal");
+    const reverted = await saveMapEdit(url, ayu.id, baseConcept, { doc: concept("AI sesi"), baseVersion: edited.version, asli: true });
+    expect(reverted).toMatchObject({ ok: true });
+    await releaseMapLock(url, ayu.id, baseConcept);
+    const versions = await listMapEditVersions(url, ayu.id, baseConcept);
+    expect(versions.length).toBe(Math.min(before + 1, MAX_VERSIONS));
+    const copy = await getMapEditVersionDoc(url, ayu.id, baseConcept, versions[0].id);
+    expect(copy).toMatchObject({ concepts: [{ nama: "Suntingan sesi" }] });
   });
 
   it("suntingan versi tim tidak terbaca lagi setelah rekaman dikeluarkan dari Collective Brain (migrasi 0033)", async () => {

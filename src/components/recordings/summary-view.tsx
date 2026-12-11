@@ -16,6 +16,9 @@ import { AiVersionNotice } from "@/components/recordings/ai-version-notice";
 import { formatDateTime } from "@/lib/recordings/format";
 import { docToMindMap, mindMapToDoc, sourceHashOf } from "@/lib/maps/mindmap-doc";
 import { MindMapEditor } from "@/components/recordings/mind-map-editor";
+import { sealAiHash } from "@/lib/maps/ai-seal";
+import { aiSealKey } from "@/lib/maps/ai-seal-key";
+import type { MapKind } from "@/lib/maps/edit-doc";
 import type { RecordingMap } from "@/lib/recordings/recording-map";
 
 /**
@@ -81,6 +84,11 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
   // Dokumen dan sidik versi AI saat ini: isi awal penyunting, dan pembanding untuk tanda "Ada versi AI baru" (bagian 35).
   const aiDoc = mindMapToDoc(aiMindMap);
   const aiHash = editTarget || mindMapEdit?.sourceHash ? await sourceHashOf(aiDoc) : null;
+  // Segel versi AI: bukti bagi server bahwa dokumen yang disimpan sama dengan versi AI ini (bagian 38).
+  const sealKey = editTarget ? await aiSealKey() : null;
+  const sealOf = async (kind: MapKind, hash: string | null) =>
+    sealKey && editTarget && hash ? sealAiHash(sealKey, { recordingId: editTarget.recordingId, brainId: editTarget.brainId, kind }, hash) : null;
+  const aiSeal = await sealOf("mindmap", aiHash);
   const mindMapAction =
     editTarget && aiHash ? (
       <MindMapEditor
@@ -88,6 +96,7 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
         brainId={editTarget.brainId}
         aiDoc={aiDoc}
         sourceHash={aiHash}
+        aiSeal={aiSeal}
         canTakeOver={editTarget.canTakeOver}
       />
     ) : undefined;
@@ -101,7 +110,7 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
         ai={<MindMapTree map={aiMindMap} />}
         replace={
           editTarget && mindMapEdit.version
-            ? { recordingId: editTarget.recordingId, brainId: editTarget.brainId, kind: "mindmap", aiDoc, sourceHash: aiHash, version: mindMapEdit.version }
+            ? { recordingId: editTarget.recordingId, brainId: editTarget.brainId, kind: "mindmap", aiDoc, sourceHash: aiHash, aiSeal, version: mindMapEdit.version }
             : null
         }
       />
@@ -113,6 +122,7 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
   const shownConcepts = rich && conceptEdit ? docToRecordingMap(conceptEdit.doc, rich) : rich;
   const conceptAiDoc = rich ? recordingMapToDoc(rich) : null;
   const conceptAiHash = conceptAiDoc && (editTarget || conceptEdit?.sourceHash) ? await sourceHashOf(conceptAiDoc) : null;
+  const conceptAiSeal = await sealOf("concept", conceptAiHash);
   const editedNote = (edit: { by: string | null; at: string | null }) =>
     !edit.at
       ? t("Disunting manusia.")
@@ -130,6 +140,7 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
             aiDoc={conceptAiDoc}
             aiMap={rich}
             sourceHash={conceptAiHash}
+            aiSeal={conceptAiSeal}
             canTakeOver={editTarget.canTakeOver}
           />
         )}
@@ -143,7 +154,7 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
         ai={<KnowledgeMap map={rich} />}
         replace={
           editTarget && conceptEdit.version
-            ? { recordingId: editTarget.recordingId, brainId: editTarget.brainId, kind: "concept", aiDoc: conceptAiDoc, sourceHash: conceptAiHash, version: conceptEdit.version }
+            ? { recordingId: editTarget.recordingId, brainId: editTarget.brainId, kind: "concept", aiDoc: conceptAiDoc, sourceHash: conceptAiHash, aiSeal: conceptAiSeal, version: conceptEdit.version }
             : null
         }
       />

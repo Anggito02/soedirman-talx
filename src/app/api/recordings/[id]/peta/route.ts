@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { isSealedAiDoc } from "@/lib/maps/ai-seal";
+import { aiSealKey } from "@/lib/maps/ai-seal-key";
 import { MAP_KINDS } from "@/lib/maps/edit-doc";
 import {
   acquireMapLock,
@@ -33,8 +35,9 @@ const bodySchema = z.discriminatedUnion("aksi", [
     versi: z.number().int().min(1),
     lepas: z.boolean().optional(),
     sidik: z.string().max(64).optional(),
-    // `asli`: dokumen sama dengan versi AI, jadi tidak dianggap suntingan (docs/PLAN.md bagian 36).
-    asli: z.boolean().optional(),
+    // `ai`: bukti versi AI dari server (sidik dan segelnya). Dokumen yang sama dengan versi AI bersegel itu tidak
+    // dianggap suntingan (docs/PLAN.md bagian 36 dan 38). Server tidak memercayai tanda dari browser.
+    ai: z.object({ sidik: z.string().max(64), segel: z.string().max(100) }).optional(),
   }),
   z.object({ aksi: z.literal("ambil-alih"), ...target }),
   z.object({ aksi: z.literal("riwayat"), ...target }),
@@ -80,7 +83,8 @@ export async function POST(request: Request, { params }: Context) {
       await releaseMapLock(db, user.id, where);
       return new Response(null, { status: 204 });
     case "simpan": {
-      const result = await saveMapEdit(db, user.id, where, { doc: body.doc, baseVersion: body.versi, sourceHash: body.sidik, asli: body.asli });
+      const asli = await isSealedAiDoc(await aiSealKey(), where, body.doc, body.ai);
+      const result = await saveMapEdit(db, user.id, where, { doc: body.doc, baseVersion: body.versi, sourceHash: body.sidik, asli });
       if (body.lepas) await releaseMapLock(db, user.id, where);
       if (result.ok) return Response.json({ versi: result.version }, noStore);
       if (result.reason === "invalid") return jsonError(400, "Isi peta tidak sah.");

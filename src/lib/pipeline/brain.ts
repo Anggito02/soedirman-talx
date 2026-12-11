@@ -2,7 +2,7 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep, type Workflo
 import { NonRetryableError } from "cloudflare:workflows";
 import { textGenerator } from "@/lib/ai/text";
 import type { JsonGenerator } from "@/lib/ai/types";
-import { AiProviderError, WorkersAiEmbedder, type AiRunner } from "@/lib/ai/workers-ai";
+import { AiProviderError, aiRunner, WorkersAiEmbedder } from "@/lib/ai/workers-ai";
 import { brainMaterial } from "@/lib/concepts/merge";
 import { mergeBrainConcepts } from "@/lib/concepts/store";
 import { DEFAULT_PREFS } from "@/lib/prefs/schemas";
@@ -43,7 +43,7 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
   async run(event: WorkflowEvent<BrainParams>, step: WorkflowStep) {
     const { brainId, ownerId, recordingId } = event.payload;
     const db = this.env.DATABASE_URL;
-    const ai = this.env.AI as unknown as AiRunner;
+    const ai = aiRunner(this.env.AI);
     const text = textGenerator(this.env);
     if (recordingId) return this.adaptRecording(step, db, text, ownerId, brainId, recordingId);
     // Tahap 5: konsep dari peta tiap rekaman disatukan lebih dulu, supaya peta gabungan sudah siap saat summary

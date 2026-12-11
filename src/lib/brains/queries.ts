@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { readAsUser } from "@/lib/db/client";
+import { RECORDING_STATUSES } from "@/lib/recordings/status";
 import { BRAINS_PER_PAGE, likePattern, offsetOf, pageCount, RECORDINGS_PER_PAGE, type Page } from "@/lib/paging";
 import { loadBrainMembership } from "@/lib/pipeline/brain-store";
 import { readPrefs, type SummaryPrefs } from "@/lib/prefs/schemas";
@@ -59,13 +60,20 @@ const BRAIN_COLUMNS = `b.id, b.type, b.name, b.topic, b.description,
   1 + (select count(*) from brain_members m where m.brain_id = b.id) as member_count`;
 
 /** Brain pengguna: miliknya dan Collective Brain tempat ia anggota. Main Brain lebih dulu, lalu yang terbaru. */
+/**
+ * Batas brain di pilihan brain (halaman rekaman, Kelola Link, rekam, unggah). Daftar lengkap ada di Beranda yang
+ * berhalaman; batas ini menjaga kueri dan halaman tetap ringan bila satu pengguna punya sangat banyak brain.
+ */
+export const MAX_BRAINS_LISTED = 300;
+
 export async function listBrains(databaseUrl: string, userId: string): Promise<BrainItem[]> {
   const rows = await readAsUser(
     databaseUrl,
     userId,
     (sql) => sql`select ${sql.unsafe(BRAIN_COLUMNS)}
                  from brains b
-                 order by (b.type = 'main') desc, b.created_at desc, b.id desc`,
+                 order by (b.type = 'main') desc, b.created_at desc, b.id desc
+                 limit ${MAX_BRAINS_LISTED}`,
   );
   return z.array(brainRow).parse(rows).map(toItem);
 }
@@ -92,7 +100,7 @@ export async function listBrainsPage(databaseUrl: string, userId: string, page: 
 const memberRow = z.object({
   id: z.string(),
   title: z.string(),
-  status: z.enum(["uploading", "queued", "transcribing", "summarizing", "done", "failed", "transcribed"]),
+  status: z.enum(RECORDING_STATUSES),
   session_type: z.enum(["learning", "interview", "meeting", "other"]),
   duration_ms: z.number().nullable(),
   recorded_at: z.coerce.date(),

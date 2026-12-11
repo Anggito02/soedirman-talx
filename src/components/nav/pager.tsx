@@ -8,7 +8,8 @@ const linkClass =
 
 /**
  * Nomor halaman sebuah daftar (docs/PLAN.md bagian 32): ‹ Sebelumnya · Halaman 2 dari 5 · Berikutnya ›. Tidak tampil
- * bila hanya satu halaman. `hrefOf` membuat alamat halaman tertentu (sebaiknya dengan `#id` daftar, supaya browser
+ * bila hanya satu halaman, kecuali alamatnya menunjuk halaman di luar jangkauan (mis. `?halaman=999`): "Sebelumnya" lalu
+ * menuju halaman terakhir. `hrefOf` membuat alamat halaman tertentu (sebaiknya dengan `#id` daftar, supaya browser
  * menggulir ke awal daftar).
  */
 export async function Pager({
@@ -22,19 +23,19 @@ export async function Pager({
   hrefOf: (page: number) => string;
   label: string;
 }) {
-  if (pageCount <= 1) return null;
+  if (pageCount <= 1 && page <= 1) return null;
   const t = await getT();
   return (
     <nav aria-label={label} className="mt-4 flex items-center justify-between gap-3">
       {page > 1 ? (
-        <Link href={hrefOf(page - 1)} className={linkClass} rel="prev">
+        <Link href={hrefOf(Math.min(page - 1, pageCount))} className={linkClass} rel="prev">
           <ChevronLeft aria-hidden="true" className="size-4" />
           <LinkPending>{t("Sebelumnya")}</LinkPending>
         </Link>
       ) : (
         <span />
       )}
-      <span className="text-sm text-muted-foreground" aria-current="page">
+      <span className="text-sm text-muted-foreground">
         {t("Halaman {n} dari {total}", { n: Math.min(page, pageCount), total: pageCount })}
       </span>
       {page < pageCount ? (

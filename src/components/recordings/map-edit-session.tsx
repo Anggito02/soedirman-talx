@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n/client";
+import type { AiProof } from "@/lib/maps/ai-seal";
 import type { MapKind } from "@/lib/maps/edit-doc";
 import { formatDateTime } from "@/lib/recordings/format";
 import { cn } from "@/lib/utils";
@@ -228,6 +230,8 @@ export interface MapEditSession<D> {
   canRedo: boolean;
   status: SaveStatus;
   error: string | null;
+  /** Perpanjangan kunci gagal berulang karena jaringan: peringatan sebelum kunci 2 menit habis. */
+  connectionLost: boolean;
   /** "Selesai menyunting" tertahan karena ada perubahan yang belum tersimpan. */
   unsavedOnFinish: boolean;
   finishing: boolean;
@@ -249,6 +253,7 @@ export function useMapEditSession<D>({
   blocker,
   parseDoc,
   aiDoc,
+  aiProof,
 }: {
   recordingId: string;
   brainId: string;
@@ -256,10 +261,11 @@ export function useMapEditSession<D>({
   initial: { doc: D; version: number };
   onClosed: () => void;
   /**
-   * Versi AI saat ini. Dokumen yang sama dengannya disimpan dengan tanda `asli`, jadi tidak dianggap suntingan
-   * (docs/PLAN.md bagian 36).
+   * Versi AI saat ini. Dokumen yang sama dengannya dikirim bersama `aiProof` (sidik dan segel server), dan server yang
+   * memutuskan bahwa itu bukan suntingan (docs/PLAN.md bagian 36 dan 38).
    */
   aiDoc: D;
+  aiProof: AiProof | null;
   /** Alasan dokumen belum bisa disimpan (mis. teks kosong atau melewati batas), atau `null`. */
   blocker: (doc: D) => string | null;
   parseDoc: (value: unknown) => D | null;
@@ -283,15 +289,25 @@ export function useMapEditSession<D>({
   // Diisi saat efek aktivitas dipasang, bukan saat render.
   const lastActivity = useRef(0);
   const ticking = useRef(false);
+  const [connectionLost, setConnectionLost] = useState(false);
+  /** Perpanjangan kunci yang gagal beruntun karena jaringan. */
+  const renewFailures = useRef(0);
   const stopped = useRef(false);
   const blockerRef = useRef(blocker);
   const aiJson = useMemo(() => JSON.stringify(aiDoc), [aiDoc]);
   const aiJsonRef = useRef(aiJson);
+  const aiProofRef = useRef(aiProof);
   useEffect(() => {
     latest.current = doc;
     blockerRef.current = blocker;
     aiJsonRef.current = aiJson;
+    aiProofRef.current = aiProof;
   });
+  /** Bukti versi AI, hanya bila dokumen sama persis dengan versi AI; server tetap memeriksa sendiri. */
+  const proofFor = useCallback(
+    (value: D) => (JSON.stringify(value) === aiJsonRef.current ? (aiProofRef.current ?? undefined) : undefined),
+    [],
+  );
 
   const update = useCallback((change: (current: D) => D, merge?: string) => {
     dispatch({ type: "update", update: change, merge: merge ?? null, now: Date.now() });
@@ -320,8 +336,7 @@ export function useMapEditSession<D>({
     const run = (async () => {
       setStatus("menyimpan");
       try {
-        const asli = JSON.stringify(sending) === aiJsonRef.current;
-        const response = await callMap(recordingId, { aksi: "simpan", brainId, kind, doc: sending, versi: version.current, asli });
+        const response = await callMap(recordingId, { aksi: "simpan", brainId, kind, doc: sending, versi: version.current, ai: proofFor(sending) });
         const body = response.ok ? await readJson(response, saveResponse) : null;
         if (!body) {
           if (response.status === 409 || response.status === 403) stopped.current = true;
@@ -346,7 +361,7 @@ export function useMapEditSession<D>({
     } finally {
       if (inflight.current === run) inflight.current = null;
     }
-  }, [recordingId, brainId, kind, t]);
+  }, [recordingId, brainId, kind, t, proofFor]);
 
   // Simpan otomatis setelah jeda, sekali per perubahan; dokumen yang baru saja gagal tidak dicoba ulang otomatis.
   useEffect(() => {
@@ -376,6 +391,8 @@ export function useMapEditSession<D>({
       }
       // Masih aktif, atau ada perubahan yang belum tersimpan: kunci tetap dipegang.
       const response = await callMap(recordingId, { aksi: "perpanjang", ...where });
+      renewFailures.current = 0;
+      setConnectionLost(false);
       if (!response.ok) {
         stopped.current = true;
         setStatus("galat");
@@ -387,7 +404,10 @@ export function useMapEditSession<D>({
       ticking.current = true;
       tick()
         .catch(() => {
-          // Jaringan putus sesaat: dicoba lagi pada putaran berikutnya, sebelum kunci 2 menit habis.
+          // Jaringan putus sesaat: dicoba lagi pada putaran berikutnya, sebelum kunci 2 menit habis. Dua kali beruntun
+          // berarti kunci terancam lepas, jadi pengguna diberi tahu (temuan LOW release-gate bagian 35).
+          renewFailures.current += 1;
+          if (renewFailures.current >= 2) setConnectionLost(true);
         })
         .finally(() => {
           ticking.current = false;
@@ -397,7 +417,7 @@ export function useMapEditSession<D>({
       if (stopped.current) return;
       const pending = latest.current !== saved.current && !blockerRef.current(latest.current);
       const body = pending
-        ? { aksi: "simpan", ...where, doc: latest.current, versi: version.current, lepas: true, asli: JSON.stringify(latest.current) === aiJsonRef.current }
+        ? { aksi: "simpan", ...where, doc: latest.current, versi: version.current, lepas: true, ai: proofFor(latest.current) }
         : { aksi: "lepas", ...where };
       navigator.sendBeacon(`/api/recordings/${recordingId}/peta`, new Blob([JSON.stringify(body)], { type: "application/json" }));
     };
@@ -407,7 +427,7 @@ export function useMapEditSession<D>({
       clearInterval(timer);
       window.removeEventListener("pagehide", leave);
     };
-  }, [recordingId, brainId, kind, saveNow, t]);
+  }, [recordingId, brainId, kind, saveNow, t, proofFor]);
 
   // Urungkan dan ulangi lewat papan ketik, kecuali di kolom teks yang punya urungkan sendiri.
   useEffect(() => {
@@ -483,6 +503,7 @@ export function useMapEditSession<D>({
     canRedo: history.future.length > 0,
     status,
     error,
+    connectionLost,
     unsavedOnFinish,
     finishing,
     finish,
@@ -512,6 +533,7 @@ export function EditorFrame<D>({
 }) {
   const t = useT();
   const s = session;
+  const [confirm, confirmDialog] = useConfirm();
   const statusText: Record<SaveStatus, string> = {
     tersimpan: t("Tersimpan"),
     menunggu: t("Belum tersimpan"),
@@ -520,6 +542,7 @@ export function EditorFrame<D>({
   };
   return (
     <div className="flex h-full flex-col">
+      {confirmDialog}
       <header className="flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-3 sm:px-6">
         <h2 className="mr-auto text-lg font-bold text-nila-pekat">{title}</h2>
         {tools}
@@ -541,8 +564,8 @@ export function EditorFrame<D>({
           variant="ghost"
           size="sm"
           className="tap gap-1.5"
-          onClick={() => {
-            if (window.confirm(revertQuestion)) s.apply(aiDoc);
+          onClick={async () => {
+            if (await confirm(revertQuestion, { confirmLabel: t("Kembalikan ke versi AI") })) s.apply(aiDoc);
           }}
         >
           <RotateCcw aria-hidden="true" className="size-4" />
@@ -565,6 +588,11 @@ export function EditorFrame<D>({
         </div>
       )}
 
+      {s.connectionLost && !s.error && (
+        <p role="alert" className="border-b border-border bg-accent px-4 py-2 text-sm text-accent-foreground sm:px-6">
+          {t("Koneksi bermasalah. Perubahan disimpan lagi setelah koneksi pulih; jangan tutup halaman ini dulu.")}
+        </p>
+      )}
       {s.error && (
         <p role="alert" className="border-b border-border bg-accent px-4 py-2 text-sm text-accent-foreground sm:px-6">
           {s.error}

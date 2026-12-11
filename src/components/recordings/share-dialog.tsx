@@ -82,6 +82,8 @@ export function ShareDialogProvider({
   const dialog = useRef<HTMLDialogElement>(null);
   const [brainId, setBrainId] = useState<string | null>(options[0]?.brainId ?? null);
   const [duration, setDuration] = useState<ShareDuration>(DEFAULT_SHARE_DURATION);
+  /** Tekanan terakhir dimulai di latar modal (bukan di dalam kotak). */
+  const downOnBackdrop = useRef(false);
   const [anonymize, setAnonymize] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -155,8 +157,15 @@ export function ShareDialogProvider({
       <dialog
         ref={dialog}
         aria-labelledby="bagikan-judul"
-        // Klik di luar kotak (di latar) menutup modal.
-        onClick={(e) => e.target === e.currentTarget && close()}
+        // Klik di luar kotak (di latar) menutup modal, tetapi hanya bila tekanan juga dimulai di latar: menyeret teks dari
+        // dalam kotak ke luar tidak menutupnya.
+        onPointerDown={(e) => {
+          downOnBackdrop.current = e.target === e.currentTarget;
+        }}
+        onClick={(e) => {
+          if (e.target === e.currentTarget && downOnBackdrop.current) close();
+          downOnBackdrop.current = false;
+        }}
         className={cn(
           "m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-border bg-popover p-0 text-popover-foreground shadow-xl",
           "backdrop:bg-black/50 sm:m-auto sm:max-w-lg sm:rounded-2xl",
@@ -201,7 +210,10 @@ export function ShareDialogProvider({
                 className={selectClass}
                 value={duration}
                 disabled={busy}
-                onChange={(e) => setDuration(e.target.value as ShareDuration)}
+                onChange={(e) => {
+                  const key = SHARE_DURATION_KEYS.find((k) => k === e.target.value);
+                  if (key) setDuration(key);
+                }}
               >
                 {SHARE_DURATION_KEYS.map((key) => (
                   <option key={key} value={key}>

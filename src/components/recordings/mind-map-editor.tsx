@@ -3,8 +3,10 @@
 import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, Plus, Trash2, X } from "lucide-react";
 import { memo, useCallback, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useT } from "@/lib/i18n/client";
 import type { Translate } from "@/lib/i18n/locales";
+import type { AiProof } from "@/lib/maps/ai-seal";
 import { EditorFrame, MapEditLauncher, useMapEditSession } from "./map-edit-session";
 import {
   MAX_MINDMAP_DEPTH,
@@ -44,6 +46,8 @@ interface Props {
   /** Mind map AI saat ini, sebagai isi awal dan untuk "Kembalikan ke versi AI". */
   aiDoc: MindMapDoc;
   sourceHash: string;
+  /** Segel server untuk `sourceHash` (docs/PLAN.md bagian 38); `null` bila server belum punya kuncinya. */
+  aiSeal: string | null;
   /** Pemilik Collective Brain boleh mengambil alih kunci versi tim. */
   canTakeOver: boolean;
 }
@@ -85,7 +89,7 @@ function mindMapProblem(doc: MindMapDoc, t: Translate): string | null {
 
 const parseMindMap = (value: unknown): MindMapDoc | null => mindMapDocSchema.safeParse(value).data ?? null;
 
-export function MindMapEditor({ recordingId, brainId, aiDoc, sourceHash, canTakeOver }: Props) {
+export function MindMapEditor({ recordingId, brainId, aiDoc, sourceHash, aiSeal, canTakeOver }: Props) {
   const t = useT();
   return (
     <MapEditLauncher
@@ -99,7 +103,7 @@ export function MindMapEditor({ recordingId, brainId, aiDoc, sourceHash, canTake
       parseDoc={parseMindMap}
     >
       {({ initial, onClosed }) => (
-        <EditorBody recordingId={recordingId} brainId={brainId} aiDoc={aiDoc} initial={initial} onClosed={onClosed} />
+        <EditorBody recordingId={recordingId} brainId={brainId} aiDoc={aiDoc} aiProof={aiSeal ? { sidik: sourceHash, segel: aiSeal } : null} initial={initial} onClosed={onClosed} />
       )}
     </MapEditLauncher>
   );
@@ -109,12 +113,14 @@ function EditorBody({
   recordingId,
   brainId,
   aiDoc,
+  aiProof,
   initial,
   onClosed,
 }: {
   recordingId: string;
   brainId: string;
   aiDoc: MindMapDoc;
+  aiProof: AiProof | null;
   initial: { doc: MindMapDoc; version: number };
   onClosed: () => void;
 }) {
@@ -128,6 +134,7 @@ function EditorBody({
     blocker: (doc: MindMapDoc) => mindMapProblem(doc, t),
     parseDoc: parseMindMap,
     aiDoc,
+    aiProof,
   });
   const { doc, apply, update } = session;
   const [selected, setSelected] = useState<string | null>(initial.doc.branches[0]?.id ?? null);
@@ -322,11 +329,13 @@ function NodeToolbar({
   }
   const rows = flatten(doc).filter(({ node: row }) => row.id !== node.id && !findNode(node.children, row.id));
   const icon = "tap";
+  const [confirm, confirmDialog] = useConfirm();
   return (
     <section
       aria-label={t("Aksi simpul terpilih")}
       className="max-h-[45dvh] overflow-y-auto border-t border-border bg-popover px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6"
     >
+      {confirmDialog}
       <div className="flex flex-wrap items-center gap-1">
         <Button variant="outline" size="sm" className={icon} onClick={() => {
           const added = addChild(doc, node.id, t("Ranting baru"));
@@ -360,10 +369,12 @@ function NodeToolbar({
           variant="ghost"
           size="icon"
           className={cn(icon, "ml-auto text-destructive")}
-          onClick={() => {
+          onClick={async () => {
             const many = node.children.length > 0;
-            if (!many || window.confirm(t("Hapus simpul ini beserta {n} rantingnya?", { n: flatten({ ...doc, branches: node.children }).length }))) {
-              onApply(removeNode(doc, node.id));
+            const question = t("Hapus simpul ini beserta {n} rantingnya?", { n: flatten({ ...doc, branches: node.children }).length });
+            if (!many || (await confirm(question, { confirmLabel: t("Hapus"), destructive: true }))) {
+              const id = node.id;
+              onUpdate((current) => removeNode(current, id));
               onSelect(null);
             }
           }}

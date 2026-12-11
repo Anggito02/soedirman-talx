@@ -32,8 +32,10 @@ export function pageRank(
   for (const e of edges) {
     const a = index.get(e.from);
     const b = index.get(e.to);
-    if (a === undefined || b === undefined || a === b) continue;
     const w = Math.max(0, e.weight);
+    // Sisi berbobot 0 (atau bukan angka) dilewati: tanpa ini, konsep yang hanya punya sisi seperti itu membagi dengan 0
+    // dan PageRank menjadi NaN.
+    if (a === undefined || b === undefined || a === b || !(w > 0)) continue;
     from.push(a, b);
     to.push(b, a);
     weight.push(w, w);

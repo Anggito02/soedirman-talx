@@ -22,7 +22,20 @@ export function stripCitations(text: string): string {
   return text.replace(CITATION, "").replace(/\s+([.,;:])/g, "$1").trim();
 }
 
-const sumber = z.array(z.coerce.number().int().nonnegative());
+/**
+ * Daftar nomor rujukan dari AI. Angka dan angka dalam teks ("3") diterima; nilai rusak (`null`, teks lain, pecahan,
+ * di bawah `min`) dibuang satu per satu, bukan menggagalkan seluruh keluaran (temuan LOW release-gate bagian 33).
+ */
+function numberList(min: number) {
+  return z.array(z.unknown()).transform((values) =>
+    values.flatMap((value) => {
+      const n = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
+      return Number.isInteger(n) && n >= min ? [n] : [];
+    }),
+  );
+}
+
+const sumber = numberList(0);
 const teks = z.string().trim().min(1);
 
 /**
@@ -120,7 +133,8 @@ export const tasksSchema = z.object({
  * Uji 26 Nov 2026: gemma menulis JSON rusak untuk struktur IBIS bersarang empat tingkat, sedangkan skema dua tingkat
  * selama ini lancar. `format.ts` menyusunnya kembali menjadi pohon `isu` dan `kode` sebelum disimpan.
  */
-const ref = z.coerce.number().int().min(1);
+/** Rujukan ke butir lain (mulai 1). Rujukan rusak menjadi 0, yang tidak cocok dengan butir mana pun, jadi butirnya dilewati. */
+const ref = z.coerce.number().int().min(1).catch(0);
 export const tasksOutputSchema = z.object({
   tugas: tasksSchema.shape.tugas,
   isu: z.array(cited({ pertanyaan: teks }, ["pertanyaan"])).default([]),
@@ -232,7 +246,7 @@ export type RecapScript = z.infer<typeof recapScriptSchema>;
  * Summary tingkat brain: gabungan summary banyak rekaman (docs/PLAN.md bagian 14, Fase 2).
  * `rekaman` berisi nomor rekaman (mulai 1) seperti di daftar bahan, bukan nomor segmen transkrip.
  */
-const rekaman = z.array(z.coerce.number().int());
+const rekaman = numberList(1);
 
 /** Butir yang boleh ditulis sebagai teks polos; rujukannya diambil dari `rekaman` atau `sumber`. */
 function fromRecordings<S extends z.ZodRawShape>(shape: S, textKey: keyof S & string) {
@@ -287,7 +301,7 @@ export const BRAIN_SUMMARY_EXAMPLE = {
 };
 
 /** Balasan konfirmasi penyatuan konsep: nomor pasangan (mulai 1) yang dianggap sama. */
-export const conceptMatchSchema = z.object({ sama: z.array(z.coerce.number().int()).default([]) });
+export const conceptMatchSchema = z.object({ sama: numberList(1).default([]) });
 
 /** Balasan pemeriksaan saran koneksi: satu butir per kandidat (nomor mulai 1); yang tidak terkait boleh dilewati. */
 const connectionItemSchema = z.object({

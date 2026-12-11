@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { RECORDING_STATUSES } from "@/lib/recordings/status";
 import {
   bigint,
   boolean,
@@ -262,16 +263,7 @@ export const recordingSource = pgEnum("recording_source", ["recorded", "uploaded
  */
 export const chunkLayout = pgEnum("chunk_layout", ["standalone", "stream"]);
 
-export const recordingStatus = pgEnum("recording_status", [
-  "uploading",
-  "queued",
-  "transcribing",
-  "summarizing",
-  "done",
-  "failed",
-  /** Transkrip selesai, summary menunggu tombol "Buat summary" (docs/PLAN.md bagian 29). */
-  "transcribed",
-]);
+export const recordingStatus = pgEnum("recording_status", RECORDING_STATUSES);
 
 /** Pemilik rekaman adalah satu-satunya yang melihatnya di Fase 1 (aturan 1 docs/PLAN.md bagian 6). */
 const ownsRecording = (recordingId: unknown) =>
@@ -303,6 +295,12 @@ export const recordings = pgTable(
      * rekaman lama dan rekaman dari kode lama; kode baru selalu mengisinya sendiri, dan bawaannya dihapus setelah deploy.
      */
     summaryRequestedAt: timestamp("summary_requested_at", { withTimezone: true }),
+    /**
+     * Susun ulang summary sedang menunggu (docs/PLAN.md bagian 38): diisi saat "Susun ulang summary" diklik, dikosongkan
+     * setelah summary baru tersimpan. "Proses ulang" membaca penanda ini, supaya rantai yang gagal di tengah tetap
+     * menyusun ulang, bukan selesai dengan summary lama.
+     */
+    resummaryPending: boolean("resummary_pending").notNull().default(false),
     ...timestamps,
   },
   (t) => [

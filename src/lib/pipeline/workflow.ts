@@ -11,7 +11,7 @@ import {
   WorkersAiTranscriber,
   WORKERS_AI_MODELS,
   AI_QUOTA_MESSAGE,
-  type AiRunner,
+  aiRunner,
 } from "@/lib/ai/workers-ai";
 import {
   countWords,
@@ -129,7 +129,7 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
     const { recordingId, ownerId } = params;
     const hop = params.hop ?? 0;
     const db = this.env.DATABASE_URL;
-    const ai = this.env.AI as unknown as AiRunner;
+    const ai = aiRunner(this.env.AI);
     const text = textGenerator(this.env);
     /**
      * Memulai instance lanjutan; instance baru berjalan di pemanggilan baru dengan jatah permintaan yang segar. Id-nya
@@ -346,6 +346,8 @@ export class RecordingPipeline extends WorkflowEntrypoint<Env, PipelineParams> {
             },
             model: result.model,
           });
+          // Summary baru tersimpan: "Proses ulang" tidak perlu menyusun ulang lagi (bagian 38).
+          if (params.resummarize) await updateRecording(db, ownerId, recordingId, { resummaryPending: false });
         });
         // Susun ulang summary (bagian 30): bagian khusus disusun lagi dari summary baru, sisanya dilewati.
         await handOff(params.resummarize ? { resummarize: false, skipped: [...(params.skipped ?? []), RESUMMARY_DONE] } : {});

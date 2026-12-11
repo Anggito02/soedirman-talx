@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { readAsUser } from "@/lib/db/client";
 import { likePattern, offsetOf, pageCount, RECORDINGS_PER_PAGE, type Page } from "@/lib/paging";
+import { RECORDING_STATUSES, type RecordingStatus } from "@/lib/recordings/status";
 import { extractionSchema, speakerSummarySchema, summarySchema, type Extraction, type SpeakerSummary, type SummaryLayers } from "@/lib/pipeline/schemas";
 
 /** Pembacaan untuk halaman (satu permintaan HTTP per kueri, tunduk pada Row Level Security). */
 
-const statusSchema = z.enum(["uploading", "queued", "transcribing", "summarizing", "done", "failed", "transcribed"]);
-export type RecordingStatus = z.infer<typeof statusSchema>;
+const statusSchema = z.enum(RECORDING_STATUSES);
+export type { RecordingStatus };
 const sessionSchema = z.enum(["learning", "interview", "meeting", "other"]);
 
 const listRow = z.object({

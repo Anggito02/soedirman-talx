@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { SummaryPrefs } from "@/lib/prefs/schemas";
 import type { BrainContext } from "./prompts";
 
@@ -25,7 +26,7 @@ export function baseSummaryContext(job: { inMainBrain: boolean; brainSummary: st
  * konteks pribadi, karena saat itu setiap rekaman selalu masuk Main Brain.
  */
 export function storedContextMode(quality: unknown): SummaryContextMode {
-  const konteks = typeof quality === "object" && quality !== null ? (quality as { konteks?: unknown }).konteks : undefined;
+  const konteks = z.object({ konteks: z.unknown() }).safeParse(quality).data?.konteks;
   return konteks === "netral" ? "netral" : "pribadi";
 }
 

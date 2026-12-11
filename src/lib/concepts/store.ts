@@ -50,6 +50,8 @@ export const CONFIRM_BATCH = 20;
  * batas 50 permintaan keluar per pemanggilan Worker (docs/PLAN.md bagian 37). Pasangan ragu selebihnya dianggap berbeda.
  */
 export const MAX_CONFIRM_GROUPS = 8;
+/** Hubungan tersimpan yang dibaca untuk sinyal tetangga, yang paling sering disebut lebih dulu. */
+const MAX_STORED_RELATIONS = 2000;
 const WRITE_BATCH = 50;
 const MAX_ALIASES = 20;
 
@@ -79,7 +81,10 @@ export async function mergeBrainConcepts(
   // Nama dan ejaan lain konsep yang sudah ada dikenali tanpa embedding; hubungan tersimpan untuk sinyal tetangga.
   const { known, storedRelations } = await withUser(databaseUrl, ownerId, async (tx) => {
     const result = await tx.execute(sql`select id, name, aliases from concepts where brain_id = ${brainId}`);
-    const rels = await tx.execute(sql`select from_concept, to_concept from relations where brain_id = ${brainId}`);
+    // Hubungan terkuat saja: sinyal tetangga tidak butuh semuanya, dan bacaannya tetap kecil untuk brain besar.
+    const rels = await tx.execute(sql`
+      select from_concept, to_concept from relations where brain_id = ${brainId}
+      order by support desc, from_concept, to_concept limit ${MAX_STORED_RELATIONS}`);
     return {
       known: z.array(knownRow).parse(result.rows),
       storedRelations: z.array(z.object({ from_concept: z.string(), to_concept: z.string() })).parse(rels.rows),

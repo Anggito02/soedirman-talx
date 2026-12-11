@@ -113,6 +113,7 @@ export type RecordingPatch = Partial<{
   progress: string | null;
   error: string | null;
   durationMs: number;
+  resummaryPending: boolean;
 }>;
 
 export async function updateRecording(

@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeftRight, LocateFixed, Plus, Trash2 } from "lucide-react";
-import { useMemo, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n/client";
 import {
@@ -25,6 +25,7 @@ import { layoutRecordingMap, type MapLayout } from "@/lib/recordings/cloud-layou
 import { NODE_HEIGHT } from "@/lib/recordings/concept-layout";
 import type { RecordingMap } from "@/lib/recordings/recording-map";
 import { cn } from "@/lib/utils";
+import type { AiProof } from "@/lib/maps/ai-seal";
 import { EditorFrame, MapEditLauncher, useMapEditSession } from "./map-edit-session";
 
 /**
@@ -41,10 +42,12 @@ interface Props {
   /** Peta AI, untuk sumber, rank, dan bobot konsep asal AI di kanvas. */
   aiMap: RecordingMap;
   sourceHash: string;
+  /** Segel server untuk `sourceHash` (docs/PLAN.md bagian 38); `null` bila server belum punya kuncinya. */
+  aiSeal: string | null;
   canTakeOver: boolean;
 }
 
-export function ConceptMapEditor({ recordingId, brainId, aiDoc, aiMap, sourceHash, canTakeOver }: Props) {
+export function ConceptMapEditor({ recordingId, brainId, aiDoc, aiMap, sourceHash, aiSeal, canTakeOver }: Props) {
   const t = useT();
   return (
     <MapEditLauncher
@@ -58,7 +61,15 @@ export function ConceptMapEditor({ recordingId, brainId, aiDoc, aiMap, sourceHas
       parseDoc={parseConcepts}
     >
       {({ initial, onClosed }) => (
-        <EditorBody recordingId={recordingId} brainId={brainId} aiDoc={aiDoc} aiMap={aiMap} initial={initial} onClosed={onClosed} />
+        <EditorBody
+          recordingId={recordingId}
+          brainId={brainId}
+          aiDoc={aiDoc}
+          aiProof={aiSeal ? { sidik: sourceHash, segel: aiSeal } : null}
+          aiMap={aiMap}
+          initial={initial}
+          onClosed={onClosed}
+        />
       )}
     </MapEditLauncher>
   );
@@ -88,6 +99,7 @@ function EditorBody({
   recordingId,
   brainId,
   aiDoc,
+  aiProof,
   aiMap,
   initial,
   onClosed,
@@ -95,6 +107,7 @@ function EditorBody({
   recordingId: string;
   brainId: string;
   aiDoc: ConceptDoc;
+  aiProof: AiProof | null;
   aiMap: RecordingMap;
   initial: { doc: ConceptDoc; version: number };
   onClosed: () => void;
@@ -109,6 +122,7 @@ function EditorBody({
     blocker: (doc: ConceptDoc) => conceptProblem(doc, t),
     parseDoc: parseConcepts,
     aiDoc,
+    aiProof,
   });
   const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
   const [chosen, setChosen] = useState<"kanvas" | "daftar" | null>(null);
@@ -350,8 +364,15 @@ function CanvasView({
   const map = useMemo(() => docToRecordingMap(doc, aiMap), [doc, aiMap]);
   // Di kanvas semua awan terbuka, supaya setiap konsep bisa digeser.
   const layout: MapLayout = useMemo(() => layoutRecordingMap(map, new Set(map.clouds.map((c) => c.id))), [map]);
-  const nodeOf = new Map(layout.nodes.map((n) => [n.key, n]));
-  const boxOf = new Map(layout.clouds.map((c) => [c.id, c]));
+  const nodeOf = useMemo(() => new Map(layout.nodes.map((n) => [n.key, n])), [layout]);
+  const boxOf = useMemo(() => new Map(layout.clouds.map((c) => [c.id, c])), [layout]);
+  // Saat menggeser, posisi diperbarui paling banyak sekali per bingkai layar, bukan di setiap peristiwa penunjuk:
+  // peta besar tidak digambar ulang puluhan kali per bingkai di HP (temuan LOW release-gate bagian 35).
+  const frame = useRef<number | null>(null);
+  const pendingMove = useRef<{ x: number; y: number } | null>(null);
+  useEffect(() => () => {
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+  }, []);
   const offset = (key: string) => (drag?.key === key ? { x: drag.dx, y: drag.dy } : { x: 0, y: 0 });
 
   const onPointerDown = (event: PointerEvent<SVGGElement>, key: string) => {
@@ -362,13 +383,36 @@ function CanvasView({
   };
   const onPointerMove = (event: PointerEvent<SVGGElement>) => {
     if (!drag || !svg.current) return;
-    const p = toSvg(svg.current, event.clientX, event.clientY);
-    const dx = p.x - drag.startX;
-    const dy = p.y - drag.startY;
-    setDrag({ ...drag, dx, dy, moved: drag.moved || Math.hypot(dx, dy) > 4 });
+    pendingMove.current = toSvg(svg.current, event.clientX, event.clientY);
+    if (frame.current !== null) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = null;
+      const p = pendingMove.current;
+      if (!p) return;
+      setDrag((current) => {
+        if (!current) return current;
+        const dx = p.x - current.startX;
+        const dy = p.y - current.startY;
+        return { ...current, dx, dy, moved: current.moved || Math.hypot(dx, dy) > 4 };
+      });
+    });
+  };
+  const stopFrame = () => {
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+    frame.current = null;
+    pendingMove.current = null;
   };
   const onPointerUp = () => {
+    // Gerakan terakhir yang belum sempat digambar tetap dihitung.
+    const last = pendingMove.current;
+    stopFrame();
     if (!drag) return;
+    const finalDx = last ? last.x - drag.startX : drag.dx;
+    const finalDy = last ? last.y - drag.startY : drag.dy;
+    const final = { ...drag, dx: finalDx, dy: finalDy, moved: drag.moved || Math.hypot(finalDx, finalDy) > 4 };
+    finish(final);
+  };
+  const finish = (drag: { key: string; dx: number; dy: number; moved: boolean }) => {
     const node = nodeOf.get(drag.key);
     const box = node ? boxOf.get(node.cloud) : undefined;
     if (drag.moved && node && box) {
@@ -472,7 +516,10 @@ function CanvasView({
                   onPointerDown={(e) => onPointerDown(e, n.key)}
                   onPointerMove={onPointerMove}
                   onPointerUp={onPointerUp}
-                  onPointerCancel={() => setDrag(null)}
+                  onPointerCancel={() => {
+                    stopFrame();
+                    setDrag(null);
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();

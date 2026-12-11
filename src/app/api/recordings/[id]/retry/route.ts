@@ -1,6 +1,7 @@
 import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { withUser } from "@/lib/db/client";
 import { recordings } from "@/lib/db/schema";
+import { WORKING_STATUSES } from "@/lib/recordings/status";
 import { databaseUrl, isUuid, jsonError, requireUser, startPipeline } from "@/lib/recordings/server";
 
 type Context = { params: Promise<{ id: string }> };
@@ -28,15 +29,16 @@ export async function POST(_request: Request, { params }: Context) {
           or(
             eq(recordings.status, "failed"),
             and(
-              inArray(recordings.status, ["queued", "transcribing", "summarizing"]),
+              inArray(recordings.status, [...WORKING_STATUSES]),
               lt(recordings.updatedAt, sql`now() - interval '45 minutes'`),
             ),
           ),
         ),
       )
-      .returning({ id: recordings.id }),
+      .returning({ id: recordings.id, resummaryPending: recordings.resummaryPending }),
   );
   if (updated.length === 0) return jsonError(409, "Hanya rekaman yang gagal atau macet yang bisa diproses ulang.");
-  await startPipeline(id, user.id);
+  // Susun ulang summary yang gagal di tengah dilanjutkan sebagai susun ulang (docs/PLAN.md bagian 38).
+  await startPipeline(id, user.id, { resummarize: updated[0].resummaryPending });
   return Response.json({ status: "queued" }, { status: 202 });
 }

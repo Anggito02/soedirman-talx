@@ -6,7 +6,7 @@ import { withUser } from "@/lib/db/client";
 import { brainRecordings, brains, conceptRecordings, concepts, glossaryTerms, recordings, summaries } from "@/lib/db/schema";
 import { glossaryHints } from "@/lib/glossary/store";
 import { loadJob } from "@/lib/pipeline/store";
-import { requestResummary } from "@/lib/recordings/summary-request";
+import { requestResummary, undoQueued } from "@/lib/recordings/summary-request";
 
 /**
  * Rekaman lepas dari Main Brain (docs/PLAN.md bagian 30) terhadap Neon sungguhan: pemilik bisa mengeluarkan dan
@@ -94,8 +94,18 @@ describe.skipIf(!url)("rekaman lepas dari Main Brain", () => {
     expect(await requestResummary(url, eko.id, recordingId)).toBe("tidak");
     expect(await requestResummary(url, dewi.id, recordingId)).toBe("antre");
     expect(await requestResummary(url, dewi.id, recordingId)).toBe("tidak");
-    const [row] = await withUser(url, dewi.id, (tx) => tx.select({ status: recordings.status }).from(recordings).where(eq(recordings.id, recordingId)));
-    expect(row.status).toBe("queued");
+    const [row] = await withUser(url, dewi.id, (tx) =>
+      tx.select({ status: recordings.status, pending: recordings.resummaryPending }).from(recordings).where(eq(recordings.id, recordingId)),
+    );
+    // Penanda susun ulang ikut diisi, untuk "Proses ulang" bila rantainya gagal di tengah (bagian 38).
+    expect(row).toEqual({ status: "queued", pending: true });
+    // Rantai gagal dimulai: rekaman kembali "done" dan penandanya dikosongkan.
+    await undoQueued(url, dewi.id, recordingId, "done");
+    const [undone] = await withUser(url, dewi.id, (tx) =>
+      tx.select({ status: recordings.status, pending: recordings.resummaryPending }).from(recordings).where(eq(recordings.id, recordingId)),
+    );
+    expect(undone).toEqual({ status: "done", pending: false });
+    expect(await requestResummary(url, dewi.id, recordingId)).toBe("antre");
   });
 
   it("summary yang baru disimpan tidak bisa langsung disusun ulang (jeda 10 menit)", async () => {

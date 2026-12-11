@@ -1,7 +1,7 @@
 import { DeepSeekJsonGenerator } from "./deepseek";
 import { FallbackJsonGenerator } from "./fallback";
 import type { JsonGenerator } from "./types";
-import { WorkersAiJsonGenerator, type AiRunner } from "./workers-ai";
+import { aiRunner, WorkersAiJsonGenerator } from "./workers-ai";
 
 /** Bagian env yang dibutuhkan pemilih model teks. */
 export interface TextAiEnv {
@@ -14,6 +14,6 @@ export interface TextAiEnv {
  * sebagai cadangan; tanpa kunci langsung Workers AI.
  */
 export function textGenerator(env: TextAiEnv): JsonGenerator {
-  const workersAi = new WorkersAiJsonGenerator(env.AI as AiRunner);
+  const workersAi = new WorkersAiJsonGenerator(aiRunner(env.AI));
   return env.DEEPSEEK_API_KEY ? new FallbackJsonGenerator(new DeepSeekJsonGenerator(env.DEEPSEEK_API_KEY), workersAi) : workersAi;
 }

@@ -74,10 +74,8 @@ Cloudflare. Perlu dipantau: log `[ai] kunci atau saldo DeepSeek bermasalah` (sal
 
 **Belum selesai, urut prioritas:**
 1. **Menunggu keputusan pemilik:**
-   - MEDIUM bagian 36: server memercayai tanda `asli` ("sama dengan versi AI") dari browser
-     (`docs/RELEASE_REPORT.md`). Saran: server membandingkan sendiri dengan versi AI yang ia susun dari summary;
-   - LOW yang tersisa, didaftar di bagian 36 ("Menunggu keputusan pemilik"), ditambah LOW lama: 7 dari bagian
-     28/31/32 dan 8 dari bagian 33 (`git show 2727349:docs/RELEASE_REPORT.md`);
+   - **Di `fase-1`, belum di produksi (11 Desember 2026):** bagian 38, yaitu MEDIUM `asli` (segel versi AI), temuan
+     LOW lama, dan pembaruan alat pengembangan. Migrasi `0036` sudah dijalankan. Menunggu release-gate dan izin merge;
    - fase atau fitur berikutnya: **semua bagian yang disepakati sudah di produksi**, dan belum ada fase baru. Fitur
      baru dibahas lewat tanya jawab dulu, ditulis di PLAN, baru dikerjakan. Pemilik akan membahasnya nanti.
 
@@ -2314,3 +2312,68 @@ berubah.
   langsung memakai Workers AI; log mencatat "kunci atau saldo DeepSeek bermasalah". Bila cadangan juga gagal, pengguna
   melihat "Layanan AI sedang tidak tersedia…" (bukan pesan jatah harian), karena pemulihannya menunggu pemilik
   mengisi saldo.
+
+## 38. Perbaikan MEDIUM `asli`, temuan LOW lama, dan alat pengembangan (11 Desember 2026)
+
+Atas permintaan pemilik ("Perbaiki nomor 1 sampai 3"), 11 Desember 2026: MEDIUM `asli` bagian 36, temuan LOW lama
+yang tersisa, dan advisori audit alat pengembangan.
+
+### MEDIUM `asli`: segel versi AI
+
+- Server menyusun versi AI mind map dan peta konsep saat halaman dirender, lalu menyegel sidiknya dengan HMAC
+  (`src/lib/maps/ai-seal.ts`). Kuncinya diturunkan lewat HKDF dari rahasia `SHARE_TOKEN_KEY` yang sudah ada, terpisah
+  dari kunci enkripsi token link. Tidak ada rahasia baru.
+- Penyunting mengirim `ai: { sidik, segel }` hanya bila dokumennya sama persis dengan versi AI. Rute `peta` memutuskan
+  `asli` sendiri: segel sah untuk rekaman, brain, dan jenis peta yang sama, **dan** sidik dokumen yang dikirim cocok.
+  Tanda `asli` dari browser tidak dibaca lagi. Tanpa kunci, dokumen selalu dianggap suntingan.
+- Dokumen yang isinya sama tetapi urutan kuncinya berbeda dianggap suntingan (sikap hati-hati).
+- **LOW 36 Riwayat:** mengembalikan ke versi AI kini menyalin suntingan yang tersimpan dalam sesi yang sama ke
+  Riwayat lebih dulu, kecuali versi itu sudah punya salinan.
+
+### Temuan LOW yang diperbaiki
+
+- **28/31/32:**
+  - kotak cari ikut berubah saat alamat berubah dari luar (tombol Kembali), tanpa menimpa ketikan;
+  - halaman di luar jangkauan menampilkan tautan ke halaman terakhir;
+  - `aria-current` dibuang dari teks "Halaman n dari N";
+  - modal Bagikan hanya tertutup bila tekanan dimulai di latar (menyeret teks keluar kotak tidak menutupnya);
+  - cast `as ShareDuration` diganti pencarian di daftar pilihan;
+  - `listBrains` dibatasi 300 brain (`MAX_BRAINS_LISTED`); daftar lengkap tetap di Beranda yang berhalaman.
+- **33:**
+  - tes database jalur anggota Collective Brain untuk `listExtractions`;
+  - bacaan hubungan tersimpan di `mergeBrainConcepts` dibatasi 2000, yang paling sering disebut lebih dulu;
+  - peta konsep menyetel ulang pilihan, awan terbuka, dan posisi pandang saat bentuk petanya berubah;
+  - judul awan "Lain-lain" di link berbagi diterjemahkan saat dibaca;
+  - rujukan nomor dari AI: nilai rusak dibuang satu per satu (`numberList`), rujukan antarbutir yang rusak menjadi 0
+    sehingga butirnya dilewati;
+  - PageRank melewati sisi berbobot 0 (tidak lagi NaN);
+  - kunci cache tata letak awan memuat urutan rank;
+  - komentar hubungan peta ringkas disesuaikan, dan `relationsOf` tidak menyalin array per penambahan.
+- **29/30:**
+  - "Proses ulang" setelah susun ulang summary gagal di tengah tetap menyusun ulang: kolom baru
+    `recordings.resummary_pending` (migrasi `0036`, hanya menambah, sudah dijalankan 11 Desember 2026) diisi saat
+    "Susun ulang summary", dikosongkan setelah summary baru tersimpan atau bila rantai gagal dimulai;
+  - pilihan jenis sesi di panel "Buat summary" mengikuti prop;
+  - status rekaman dari satu sumber (`src/lib/recordings/status.ts`), dan cast `quality` diganti Zod.
+- **35:**
+  - cast `as MindMapDoc` / `as ConceptDoc` diganti hasil validasi yang membawa jenisnya (`ParsedMapDoc`);
+    `getContext("2d")!` diganti pemeriksaan;
+  - `window.confirm` di penyunting (hapus simpul, Kembalikan ke versi AI, Ganti dengan versi AI) diganti dialog
+    aplikasi (`useConfirm`);
+  - menggeser konsep di kanvas memperbarui posisi paling banyak sekali per bingkai layar;
+  - peringatan "Koneksi bermasalah" bila perpanjangan kunci gagal dua kali beruntun.
+- **37:** binding `AI` disempitkan di satu tempat (`aiRunner`, dengan pemeriksaan bentuk); tes untuk balasan kosong
+  atau terpotong.
+
+### Dicatat sebagai keputusan (tanpa perubahan kode)
+
+- Cari 1–2 huruf tidak memakai indeks trigram: kueri tetap disaring per pemilik lebih dulu, jadi ringan untuk jumlah
+  rekaman per pengguna saat ini.
+- 35 LOW 7 (CPU konversi dokumen AI per render) tetap dipantau; 35 LOW 10 sesuai rancangan.
+- `window.confirm` di panel anggota brain dan Kelola Link dibiarkan (di luar temuan).
+
+### Alat pengembangan
+
+- `@cloudflare/vite-plugin` 2.0.3 (sebelumnya tag `beta`), `cf` 1.1.0, `@vinext/cloudflare` 1.5.1, `vinext` 1.4.8,
+  `cross-spawn` 7.1.2. Audit dependency: 0 critical dan 0 high (sebelumnya 1 critical dan 5 high); sisa 14 moderate.
+- Server pengembangan kini mencetak peringatan bahwa berkas `middleware` sebaiknya bernama `proxy`. Belum diubah.

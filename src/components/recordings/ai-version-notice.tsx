@@ -4,6 +4,7 @@ import { RefreshCw, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n/client";
 import type { MapKind } from "@/lib/maps/edit-doc";
@@ -29,16 +30,19 @@ export function AiVersionNotice({
   edited: ReactNode;
   ai: ReactNode;
   /** Ada bila pembaca boleh menyunting versi ini. */
-  replace?: { recordingId: string; brainId: string; kind: MapKind; aiDoc: unknown; sourceHash: string; version: number } | null;
+  replace?: { recordingId: string; brainId: string; kind: MapKind; aiDoc: unknown; sourceHash: string; aiSeal: string | null; version: number } | null;
 }) {
   const t = useT();
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("suntingan");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
 
   async function replaceWithAi() {
-    if (!replace || !window.confirm(t("Ganti suntingan dengan versi AI terbaru? Suntinganmu tetap bisa dipulihkan lewat Riwayat."))) return;
+    if (!replace) return;
+    const question = t("Ganti suntingan dengan versi AI terbaru? Suntinganmu tetap bisa dipulihkan lewat Riwayat.");
+    if (!(await confirm(question, { confirmLabel: t("Ganti dengan versi AI") }))) return;
     setBusy(true);
     setError(null);
     const target = { brainId: replace.brainId, kind: replace.kind };
@@ -55,8 +59,8 @@ export function AiVersionNotice({
         versi: edit.version,
         sidik: replace.sourceHash,
         lepas: true,
-        // Sama dengan versi AI: tidak dianggap suntingan (docs/PLAN.md bagian 36).
-        asli: true,
+        // Sama dengan versi AI bersegel server: tidak dianggap suntingan (docs/PLAN.md bagian 36 dan 38).
+        ai: replace.aiSeal ? { sidik: replace.sourceHash, segel: replace.aiSeal } : undefined,
       });
       if (!saved.ok) throw new Error(t("Peta gagal diganti. Coba lagi."));
       router.refresh();
@@ -84,6 +88,7 @@ export function AiVersionNotice({
 
   return (
     <div className="flex flex-col gap-4">
+      {confirmDialog}
       <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-kunyit/50 bg-accent px-4 py-3 text-accent-foreground">
         <Sparkles aria-hidden="true" className="size-4 shrink-0" />
         <p className="mr-auto text-sm font-semibold">{t("Ada versi AI baru sejak peta ini disunting.")}</p>

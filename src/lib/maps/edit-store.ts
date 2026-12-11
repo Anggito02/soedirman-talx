@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { readAsUser, withUser, type UserTransaction } from "@/lib/db/client";
-import { parseMapDoc, type ConceptDoc, type MapKind, type MindMapDoc } from "./edit-doc";
+import { parseMapDoc, type ConceptDoc, type MapKind, type MindMapDoc, type ParsedMapDoc } from "./edit-doc";
 
 /**
  * Penyimpanan suntingan peta (docs/PLAN.md bagian 35, potongan 1). Hanya untuk kode server; semua kueri lewat
@@ -23,9 +23,8 @@ export interface MapTarget {
   kind: MapKind;
 }
 
-export interface MapEdit {
+export type MapEdit = ParsedMapDoc & {
   id: string;
-  doc: MindMapDoc | ConceptDoc;
   version: number;
   sourceHash: string | null;
   editedBy: string | null;
@@ -33,7 +32,7 @@ export interface MapEdit {
   /** Nama pemegang kunci yang masih berlaku; `null` bila tidak dikunci. */
   lockedBy: string | null;
   lockedByMe: boolean;
-}
+};
 
 export type LockResult =
   | { ok: true; edit: MapEdit }
@@ -59,9 +58,10 @@ function toEdit(kind: MapKind, row: z.infer<typeof editRow>): MapEdit | null {
   const parsed = parseMapDoc(kind, row.doc);
   if (!parsed.ok) return null;
   const locked = row.live && row.locked_by !== null;
+  const typed: ParsedMapDoc = parsed.kind === "mindmap" ? { kind: parsed.kind, doc: parsed.doc } : { kind: parsed.kind, doc: parsed.doc };
   return {
+    ...typed,
     id: row.id,
-    doc: parsed.doc,
     version: row.version,
     sourceHash: row.source_hash,
     editedBy: row.edited_by,
@@ -207,7 +207,8 @@ export async function releaseMapLock(databaseUrl: string, userId: string, target
  * Menyimpan dokumen. Berhasil hanya bila kunci masih dipegang pemanggil **dan** `baseVersion` sama dengan versi di
  * database; kalau tidak, tidak ada yang ditulis dan alasannya dikembalikan. Simpan juga memperpanjang kunci.
  *
- * `asli`: dokumen sama dengan versi AI saat ini (mis. "Kembalikan ke versi AI"), jadi tidak dianggap suntingan:
+ * `asli`: dokumen sama dengan versi AI saat ini (mis. "Kembalikan ke versi AI"), jadi tidak dianggap suntingan. Nilai
+ * ini ditentukan server lewat segel versi AI (`ai-seal.ts`, docs/PLAN.md bagian 38), bukan tanda dari browser:
  * `edited_at` dan `edited_by` dikosongkan, pembaca melihat versi AI, dan peta brain memakai konsep ekstraksi
  * (docs/PLAN.md bagian 36).
  */
@@ -221,6 +222,16 @@ export async function saveMapEdit(
   if (!parsed.ok) return { ok: false, reason: "invalid" };
   try {
     return await withUser(databaseUrl, userId, async (tx): Promise<SaveResult> => {
+      if (input.asli) {
+        // Kembali ke versi AI: suntingan yang tersimpan sejak sesi ini dimulai disalin ke Riwayat dulu, supaya tetap bisa
+        // dipulihkan (docs/PLAN.md bagian 38). Versi yang sudah ada salinannya (mis. dari awal sesi) tidak disalin lagi.
+        const current = await readLocked(tx, target);
+        if (current && current.live && current.locked_by_me && current.version === input.baseVersion && current.edited_at !== null) {
+          const copied = await tx.execute(sql`
+            select 1 from map_edit_versions where edit_id = ${current.id} and version = ${current.version} limit 1`);
+          if (copied.rows.length === 0) await snapshot(tx, current.id, current.doc, current.version);
+        }
+      }
       const updated = await tx.execute(sql`
         update map_edits
         set doc = ${JSON.stringify(parsed.doc)}::jsonb, version = version + 1,

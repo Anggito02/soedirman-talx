@@ -26,6 +26,18 @@ export interface AiRunner {
   run(model: string, input: Record<string, unknown>): Promise<unknown>;
 }
 
+/**
+ * Binding `AI` Cloudflare sebagai `AiRunner`. Tipe bawaan binding hanya menerima nama model yang dikenalnya, jadi
+ * penyempitan dilakukan di satu tempat ini, dengan pemeriksaan bentuk saat berjalan (temuan LOW release-gate bagian 37).
+ */
+export function aiRunner(binding: unknown): AiRunner {
+  if (typeof binding !== "object" || binding === null || !("run" in binding) || typeof binding.run !== "function") {
+    throw new Error("Binding AI tidak tersedia");
+  }
+  const run = binding.run;
+  return { run: (model, input) => Promise.resolve(run.call(binding, model, input)) };
+}
+
 export const WORKERS_AI_MODELS = {
   transcribe: "@cf/openai/whisper-large-v3-turbo",
   /** Dipilih lewat uji teknis 4: paling setia pada sumber. */

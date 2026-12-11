@@ -71,7 +71,7 @@ export async function requestResummary(
     if (row.data.cooling) return "jeda";
     const updated = await tx
       .update(recordings)
-      .set({ status: "queued", progress: "Menunggu giliran", error: null })
+      .set({ status: "queued", progress: "Menunggu giliran", error: null, resummaryPending: true })
       .where(and(eq(recordings.id, recordingId), eq(recordings.status, "done")))
       .returning({ id: recordings.id });
     return updated.length === 1 ? "antre" : "tidak";
@@ -95,7 +95,7 @@ export async function undoQueued(
       .set({
         status: previous,
         progress: null,
-        ...(previous === "transcribed" ? { summaryRequestedAt: null } : {}),
+        ...(previous === "transcribed" ? { summaryRequestedAt: null } : { resummaryPending: false }),
       })
       .where(and(eq(recordings.id, recordingId), eq(recordings.ownerId, userId), eq(recordings.status, "queued"))),
   );

@@ -568,6 +568,19 @@ export function KnowledgeMap({
   // saat render (bukan di effect), sekali saja; "Pas layar" tetap menampilkan seluruh peta.
   const small = useSyncExternalStore(subscribeSmall, isSmallScreen, () => false);
   const [focused, setFocused] = useState(false);
+  // Peta lain (mis. "Perbarui mind map", ganti versi brain, atau suntingan tersimpan): pilihan, awan terbuka, dan posisi
+  // pandang disetel ulang. Dibandingkan lewat bentuknya, bukan identitas objek, supaya muat ulang data yang sama tidak
+  // mengganggu.
+  const shape = useMemo(() => `${map.center ?? ""}#${map.concepts.map((c) => `${c.key}@${c.cloud}`).join("|")}`, [map]);
+  const [shapeSeen, setShapeSeen] = useState(shape);
+  if (shape !== shapeSeen) {
+    setShapeSeen(shape);
+    setOpen(initialOpenClouds(map));
+    setPicked(null);
+    setJump(null);
+    setViewState(START);
+    setFocused(false);
+  }
   if (small && !focused && layout) {
     setFocused(true);
     setViewState(focusView(layout));
@@ -586,7 +599,11 @@ export function KnowledgeMap({
   const relationsOf = useMemo(() => {
     const result = new Map<string, MapRelation[]>();
     for (const r of shown.relations) {
-      for (const key of r.from === r.to ? [r.from] : [r.from, r.to]) result.set(key, [...(result.get(key) ?? []), r]);
+      for (const key of r.from === r.to ? [r.from] : [r.from, r.to]) {
+        const list = result.get(key);
+        if (list) list.push(r);
+        else result.set(key, [r]);
+      }
     }
     return result;
   }, [shown]);

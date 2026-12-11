@@ -11,7 +11,6 @@ import { KhususAdd } from "@/components/recordings/khusus-add";
 import { ResummaryNotice, SummaryRequestPanel } from "@/components/recordings/summary-request";
 import { contextChanged } from "@/lib/pipeline/summary-context";
 import { getMapEdit } from "@/lib/maps/edit-store";
-import type { ConceptDoc, MindMapDoc } from "@/lib/maps/edit-doc";
 import { PlayerProvider, TimeButton } from "@/components/recordings/player";
 import { RecapPanel } from "@/components/recordings/recap-panel";
 import { ScrollToSegment } from "@/components/recordings/scroll-to-segment";
@@ -245,9 +244,9 @@ async function RecordingBody({
   ]);
   // Hanya suntingan yang pernah disimpan; baris yang dibuat saat penyunting dibuka tanpa perubahan bukan suntingan.
   const editedView = (edit: typeof baseEdit) =>
-    edit?.editedAt ? { doc: edit.doc as MindMapDoc, by: edit.editedBy, at: edit.editedAt, sourceHash: edit.sourceHash, version: edit.version } : null;
+    edit?.editedAt && edit.kind === "mindmap" ? { doc: edit.doc, by: edit.editedBy, at: edit.editedAt, sourceHash: edit.sourceHash, version: edit.version } : null;
   const conceptView = (edit: typeof baseConcept) =>
-    edit?.editedAt ? { doc: edit.doc as ConceptDoc, by: edit.editedBy, at: edit.editedAt, sourceHash: edit.sourceHash, version: edit.version } : null;
+    edit?.editedAt && edit.kind === "concept" ? { doc: edit.doc, by: edit.editedBy, at: edit.editedAt, sourceHash: edit.sourceHash, version: edit.version } : null;
   if (!detail) return null;
   const { recording, chunks, segments, summary, speakers, recap } = detail;
   const baseReady = owner ? summary !== null : recording.status === "done";

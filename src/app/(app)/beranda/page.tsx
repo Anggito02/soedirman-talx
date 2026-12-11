@@ -104,9 +104,18 @@ async function RecordingList({ me, params }: { me: User; params: SearchParams })
   }
   if (result.items.length === 0) {
     return (
-      <p className="rounded-2xl border border-dashed border-input bg-card px-6 py-8 text-muted-foreground">
-        {query ? t("Tidak ada rekaman dengan judul \"{kata}\".", { kata: query }) : t("Halaman ini kosong.")}
-      </p>
+      <div>
+        <p className="rounded-2xl border border-dashed border-input bg-card px-6 py-8 text-muted-foreground">
+          {query ? t("Tidak ada rekaman dengan judul \"{kata}\".", { kata: query }) : t("Halaman ini kosong.")}
+        </p>
+        {/* Halaman di luar jangkauan (mis. `?halaman=999`): tautan kembali ke halaman terakhir. */}
+        <Pager
+          page={result.page}
+          pageCount={result.pageCount}
+          label={t("Halaman daftar rekaman")}
+          hrefOf={(page) => `${hrefWith("/beranda", params, { halaman: page })}#rekaman`}
+        />
+      </div>
     );
   }
   return (
