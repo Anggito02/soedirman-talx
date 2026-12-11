@@ -8,7 +8,6 @@ interface Pending {
   message: string;
   confirmLabel: string;
   destructive: boolean;
-  resolve: (answer: boolean) => void;
 }
 
 /**
@@ -26,12 +25,27 @@ export function useConfirm(): [
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [pending, setPending] = useState<Pending | null>(null);
+  // Penyelesai pertanyaan yang sedang terbuka. Setiap pertanyaan selalu dijawab, paling lambat dengan "tidak" (temuan
+  // MEDIUM release-gate bagian 38): saat ditimpa pertanyaan baru, saat dialog ditutup browser, atau saat dilepas.
+  const resolver = useRef<((answer: boolean) => void) | null>(null);
+
+  const settle = useCallback((value: boolean) => {
+    const resolve = resolver.current;
+    resolver.current = null;
+    resolve?.(value);
+  }, []);
 
   const confirm = useCallback(
     (message: string, options: { confirmLabel: string; destructive?: boolean }) =>
-      new Promise<boolean>((resolve) => setPending({ message, confirmLabel: options.confirmLabel, destructive: options.destructive ?? false, resolve })),
-    [],
+      new Promise<boolean>((resolve) => {
+        settle(false);
+        resolver.current = resolve;
+        setPending({ message, confirmLabel: options.confirmLabel, destructive: options.destructive ?? false });
+      }),
+    [settle],
   );
+
+  useEffect(() => () => settle(false), [settle]);
 
   useEffect(() => {
     const el = dialog.current;
@@ -41,7 +55,7 @@ export function useConfirm(): [
   }, [pending]);
 
   const answer = (value: boolean) => {
-    pending?.resolve(value);
+    settle(value);
     setPending(null);
   };
 
@@ -52,6 +66,10 @@ export function useConfirm(): [
       onCancel={(e) => {
         e.preventDefault();
         answer(false);
+      }}
+      onClose={() => {
+        // Ditutup browser tanpa lewat tombol: dianggap batal.
+        if (resolver.current) answer(false);
       }}
       className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-border bg-popover p-5 text-popover-foreground shadow-xl backdrop:bg-black/50"
     >

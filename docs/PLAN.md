@@ -75,7 +75,7 @@ Cloudflare. Perlu dipantau: log `[ai] kunci atau saldo DeepSeek bermasalah` (sal
 **Belum selesai, urut prioritas:**
 1. **Menunggu keputusan pemilik:**
    - **Di `fase-1`, belum di produksi (11 Desember 2026):** bagian 38, yaitu MEDIUM `asli` (segel versi AI), temuan
-     LOW lama, dan pembaruan alat pengembangan. Migrasi `0036` sudah dijalankan. Release-gate: GO dengan catatan (1 MEDIUM `useConfirm`, 10 LOW, `docs/RELEASE_REPORT.md`); menunggu keputusan pemilik dan izin merge;
+     LOW lama, dan pembaruan alat pengembangan. Migrasi `0036` sudah dijalankan. Release-gate: GO dengan catatan (`docs/RELEASE_REPORT.md`); MEDIUM `useConfirm` sudah diperbaiki, 10 LOW dibiarkan; menunggu uji browser dan izin merge;
    - fase atau fitur berikutnya: **semua bagian yang disepakati sudah di produksi**, dan belum ada fase baru. Fitur
      baru dibahas lewat tanya jawab dulu, ditulis di PLAN, baru dikerjakan. Pemilik akan membahasnya nanti.
 
