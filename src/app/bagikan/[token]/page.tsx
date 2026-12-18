@@ -15,7 +15,7 @@ export async function generateMetadata() {
 /**
  * Halaman link berbagi publik (docs/PLAN.md bagian 27): tanpa login, hanya baca. Isinya salinan summary dan peta
  * pikiran saat link dibuat. Link yang kedaluwarsa, dicabut, atau tidak ada tampil sama. Header `noindex`,
- * `no-referrer`, dan `no-store` dipasang di middleware.
+ * `no-referrer`, dan `no-store` dipasang di proxy (`src/proxy.ts`).
  */
 export default async function BagikanPage({ params }: { params: Promise<{ token: string }> }) {
   const t = await getT();

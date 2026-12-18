@@ -2378,7 +2378,8 @@ yang tersisa, dan advisori audit alat pengembangan.
 
 - `@cloudflare/vite-plugin` 2.0.3 (sebelumnya tag `beta`), `cf` 1.1.0, `@vinext/cloudflare` 1.5.1, `vinext` 1.4.8,
   `cross-spawn` 7.1.2. Audit dependency: 0 critical dan 0 high (sebelumnya 1 critical dan 5 high); sisa 14 moderate.
-- Server pengembangan kini mencetak peringatan bahwa berkas `middleware` sebaiknya bernama `proxy`. Belum diubah.
+- Server pengembangan sempat memperingatkan bahwa berkas `middleware` sebaiknya bernama `proxy`. Sudah diubah 18 Desember
+  2026: `src/middleware.ts` menjadi `src/proxy.ts` dengan ekspor `proxy`, isinya sama.
 
 ### Perbaikan temuan release-gate bagian 38 (11–18 Desember 2026)
 
