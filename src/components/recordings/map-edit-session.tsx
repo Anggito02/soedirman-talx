@@ -389,10 +389,13 @@ export function useMapEditSession<D>({
         setError(t("Penyunting ditutup karena 2 menit tanpa aktivitas, supaya orang lain bisa menyunting. Buka lagi untuk melanjutkan."));
         return;
       }
-      // Masih aktif, atau ada perubahan yang belum tersimpan: kunci tetap dipegang.
+      // Masih aktif, atau ada perubahan yang belum tersimpan: kunci tetap dipegang. Penyunting yang sudah ditutup
+      // (mis. "Selesai menyunting" selama simpan di atas) tidak memperpanjang lagi.
+      if (stopped.current) return;
       const response = await callMap(recordingId, { aksi: "perpanjang", ...where });
       renewFailures.current = 0;
       setConnectionLost(false);
+      if (stopped.current) return;
       if (!response.ok) {
         stopped.current = true;
         setStatus("galat");
@@ -447,8 +450,11 @@ export function useMapEditSession<D>({
   }, [undo, redo]);
 
   const release = useCallback(async () => {
-    if (!stopped.current) await callMap(recordingId, { aksi: "lepas", brainId, kind }).catch(() => null);
+    // Ditandai berhenti sebelum melepas kunci, supaya putaran perpanjang yang jatuh saat "lepas" masih berjalan tidak
+    // mengirim "perpanjang" sesudahnya (ditolak 409; ditemukan saat uji produksi bagian 38).
+    const wasStopped = stopped.current;
     stopped.current = true;
+    if (!wasStopped) await callMap(recordingId, { aksi: "lepas", brainId, kind }).catch(() => null);
     onClosed();
   }, [recordingId, brainId, kind, onClosed]);
 

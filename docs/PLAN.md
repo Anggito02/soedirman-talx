@@ -2406,5 +2406,11 @@ merge ke main").
   - `currentSummaryAt` terbaca penyunting, tidak oleh orang luar;
   - urutan dan penanda terpotong `listBrains`;
   - pembersihan tes `listExtractions` lewat `finally`.
+- **Uji produksi 18 Desember 2026** (pemilik login): lulus untuk `?halaman=999`, kotak cari dan tombol Kembali,
+  dialog konfirmasi penyunting peta (Esc dan Batal), dan modal Bagikan. "Hapus simpul" dan menyimpan versi AI tidak
+  diuji di produksi karena mengubah data sungguhan.
+- **Temuan uji produksi (sejak bagian 35):** setelah "Selesai menyunting", putaran "perpanjang" yang terlambat bisa
+  terkirim sesudah "lepas" dan ditolak 409, tanpa terlihat oleh pengguna. Diperbaiki: penyunting ditandai berhenti
+  sebelum melepas kunci, dan putaran perpanjang memeriksa tanda itu tepat sebelum dan sesudah memanggil server.
 - **Dibiarkan:** catatan kinerja tanpa perubahan (urutan kunci cache awan, biaya segel per render di bawah 1 ms).
   Penerusan `resummaryPending` oleh rute retry diuji lewat tes penanda di `main-brain-optional`.
