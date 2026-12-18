@@ -81,6 +81,21 @@ Yang diverifikasi aman, antara lain:
    - Saran: biarkan, kecuali terasa berat di HP.
 10. **Catatan kecil kinerja:** urutan kunci cache awan, dan biaya segel per render (di bawah 1 ms). Biarkan.
 
+## Tindak lanjut (18 Desember 2026)
+
+Atas izin pemilik, MEDIUM (commit `b33a4ba`) dan semua LOW diperbaiki; rinciannya di `docs/PLAN.md` bagian 38
+("Perbaikan temuan release-gate bagian 38"). Catatan kinerja butir 10 dibiarkan.
+
+| Pemeriksaan ulang | Hasil |
+|---|---|
+| `npm run check` | Lulus: 321 tes |
+| `npm run build` | Lulus |
+| `npm run test:db` | Lulus: 144 tes |
+| `npx playwright test` | Lulus: 14 tes |
+| Review ulang code-reviewer | AMAN |
+
+Migrasi `0037_relations_brain_support` (hanya menambah indeks) sudah berlaku di database produksi bersama.
+
 ## Langkah berikutnya
 
 1. Pemilik memutuskan apakah MEDIUM `useConfirm`, dan LOW mana pun, diperbaiki sebelum merge.

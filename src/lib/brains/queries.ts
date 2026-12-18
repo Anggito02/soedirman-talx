@@ -66,16 +66,30 @@ const BRAIN_COLUMNS = `b.id, b.type, b.name, b.topic, b.description,
  */
 export const MAX_BRAINS_LISTED = 300;
 
-export async function listBrains(databaseUrl: string, userId: string): Promise<BrainItem[]> {
+export interface BrainList {
+  items: BrainItem[];
+  /** Ada brain lain di luar batas `MAX_BRAINS_LISTED`; halaman menampilkan catatannya (temuan LOW bagian 38). */
+  truncated: boolean;
+}
+
+/**
+ * Brain yang bisa dibaca pengguna: Main Brain dulu, lalu (bila `recordingId` diisi) brain yang memuat rekaman itu,
+ * supaya versi summary per brain tidak hilang karena batas, lalu yang terbaru.
+ */
+export async function listBrains(databaseUrl: string, userId: string, options: { recordingId?: string } = {}): Promise<BrainList> {
+  const recordingId = options.recordingId ?? null;
   const rows = await readAsUser(
     databaseUrl,
     userId,
     (sql) => sql`select ${sql.unsafe(BRAIN_COLUMNS)}
                  from brains b
-                 order by (b.type = 'main') desc, b.created_at desc, b.id desc
-                 limit ${MAX_BRAINS_LISTED}`,
+                 order by (b.type = 'main') desc,
+                          exists (select 1 from brain_recordings br where br.brain_id = b.id and br.recording_id = ${recordingId}) desc,
+                          b.created_at desc, b.id desc
+                 limit ${MAX_BRAINS_LISTED + 1}`,
   );
-  return z.array(brainRow).parse(rows).map(toItem);
+  const items = z.array(brainRow).parse(rows).map(toItem);
+  return { items: items.slice(0, MAX_BRAINS_LISTED), truncated: items.length > MAX_BRAINS_LISTED };
 }
 
 const countRow = z.object({ n: z.coerce.number() });

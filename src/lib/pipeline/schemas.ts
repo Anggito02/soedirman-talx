@@ -29,7 +29,8 @@ export function stripCitations(text: string): string {
 function numberList(min: number) {
   return z.array(z.unknown()).transform((values) =>
     values.flatMap((value) => {
-      const n = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
+      // Teks hanya diterima bila berisi angka desimal biasa ("3"), bukan "0x10" atau "1e2" (temuan LOW bagian 38).
+      const n = typeof value === "number" ? value : typeof value === "string" && /^\s*\d+\s*$/.test(value) ? Number(value) : NaN;
       return Number.isInteger(n) && n >= min ? [n] : [];
     }),
   );

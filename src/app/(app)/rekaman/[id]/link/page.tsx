@@ -26,9 +26,10 @@ export default async function KelolaLinkPage({ params }: Props) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const { user, databaseUrl } = await requirePageUser();
-  const [recording, brainList, memberOf] = await Promise.all([
+  const [recording, { items: brainList }, memberOf] = await Promise.all([
     getShareContext(databaseUrl, user.id, id),
-    listBrains(databaseUrl, user.id),
+    // Brain yang memuat rekaman ini diurutkan lebih dulu, jadi tidak terpotong batas daftar.
+    listBrains(databaseUrl, user.id, { recordingId: id }),
     brainIdsOfRecording(databaseUrl, user.id, id),
   ]);
   if (!recording?.done) notFound();

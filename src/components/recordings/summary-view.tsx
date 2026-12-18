@@ -68,7 +68,8 @@ interface SummaryProps {
   /** Peta konsep hasil suntingan manusia (bagian 35); hanya berlaku bila peta berawan AI ada. */
   conceptEdit?: { doc: ConceptDoc; by: string | null; at: string | null; sourceHash?: string | null; version?: number } | null;
   /** Versi summary yang boleh disunting pembaca ini; tanpa nilai, tombol "Sunting" tidak tampil. */
-  editTarget?: { recordingId: string; brainId: string; canTakeOver: boolean } | null;
+  /** `summaryAt`: `created_at` summary ini (ISO), ikut disegel supaya segel versi AI kedaluwarsa saat summary disusun ulang. */
+  editTarget?: { recordingId: string; brainId: string; canTakeOver: boolean; summaryAt: string } | null;
 }
 
 export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, share, map, mindMapEdit, conceptEdit, editTarget }: SummaryProps) {
@@ -87,7 +88,7 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
   // Segel versi AI: bukti bagi server bahwa dokumen yang disimpan sama dengan versi AI ini (bagian 38).
   const sealKey = editTarget ? await aiSealKey() : null;
   const sealOf = async (kind: MapKind, hash: string | null) =>
-    sealKey && editTarget && hash ? sealAiHash(sealKey, { recordingId: editTarget.recordingId, brainId: editTarget.brainId, kind }, hash) : null;
+    sealKey && editTarget && hash ? sealAiHash(sealKey, { recordingId: editTarget.recordingId, brainId: editTarget.brainId, kind, summaryAt: editTarget.summaryAt }, hash) : null;
   const aiSeal = await sealOf("mindmap", aiHash);
   const mindMapAction =
     editTarget && aiHash ? (

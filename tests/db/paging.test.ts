@@ -1,7 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ensureAccount } from "@/lib/account/bootstrap";
-import { getBrainSummarySources, listBrainRecordings, listBrainsPage } from "@/lib/brains/queries";
+import { getBrainSummarySources, listBrainRecordings, listBrains, listBrainsPage } from "@/lib/brains/queries";
 import { withUser } from "@/lib/db/client";
 import { getBrainGraph } from "@/lib/concepts/queries";
 import { brainRecordings, brainSummaries, brains, conceptRecordings, concepts, extractions, recordings, relations } from "@/lib/db/schema";
@@ -80,6 +80,17 @@ describe.skipIf(!url)("cari judul dan nomor halaman", { timeout: 120_000 }, () =
     const inBrain = await listBrainRecordings(url, ayu.id, topic, { query: "kuliah", page: 2 });
     expect(inBrain).toMatchObject({ total: 22, pageCount: 2 });
     expect(inBrain.items).toHaveLength(2);
+  });
+
+  it("pilihan brain: Main Brain dulu, lalu brain yang memuat rekaman, dan penanda daftar terpotong (bagian 38)", async () => {
+    const plain = await listBrains(url, ayu.id);
+    expect(plain.truncated).toBe(false);
+    expect(plain.items).toHaveLength(12);
+    const [recording] = (await listRecordings(url, ayu.id, { query: null, page: 1 })).items;
+    const withRecording = await listBrains(url, ayu.id, { recordingId: recording.id });
+    expect(withRecording.items[0].type).toBe("main");
+    expect(withRecording.items[1].id).toBe(topic);
+    expect((await listBrains(url, dodi.id, { recordingId: recording.id })).items.map((b) => b.type)).toEqual(["main"]);
   });
 
   it("urutan stabil: semua rekaman dibuat bersamaan, halaman 1 dan 2 tidak tumpang tindih dan tetap sama", async () => {

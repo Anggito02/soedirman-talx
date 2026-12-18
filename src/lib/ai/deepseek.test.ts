@@ -151,3 +151,16 @@ describe("binding AI", () => {
     expect(() => aiRunner(undefined)).toThrow("Binding AI tidak tersedia");
   });
 });
+
+describe("aiRunner: galat langsung dari binding", () => {
+  it("menjadi penolakan promise, bukan lemparan langsung", async () => {
+    const runner = aiRunner({
+      run: () => {
+        throw new Error("rusak");
+      },
+    });
+    const call = runner.run("@cf/x", {});
+    expect(call).toBeInstanceOf(Promise);
+    await expect(call).rejects.toThrow("rusak");
+  });
+});

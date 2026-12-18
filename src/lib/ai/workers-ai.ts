@@ -35,7 +35,8 @@ export function aiRunner(binding: unknown): AiRunner {
     throw new Error("Binding AI tidak tersedia");
   }
   const run = binding.run;
-  return { run: (model, input) => Promise.resolve(run.call(binding, model, input)) };
+  // `async`: galat yang dilempar langsung oleh binding tetap menjadi penolakan promise (temuan LOW bagian 38).
+  return { run: async (model, input) => run.call(binding, model, input) };
 }
 
 export const WORKERS_AI_MODELS = {

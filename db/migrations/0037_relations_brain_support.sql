@@ -1,0 +1,1 @@
+CREATE INDEX "relations_brain_support_idx" ON "relations" USING btree ("brain_id","support" DESC NULLS FIRST,"from_concept","to_concept");

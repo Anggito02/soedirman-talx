@@ -4,6 +4,7 @@ import { aiSealKey } from "@/lib/maps/ai-seal-key";
 import { MAP_KINDS } from "@/lib/maps/edit-doc";
 import {
   acquireMapLock,
+  currentSummaryAt,
   getMapEditVersionDoc,
   listMapEditVersions,
   releaseMapLock,
@@ -83,7 +84,9 @@ export async function POST(request: Request, { params }: Context) {
       await releaseMapLock(db, user.id, where);
       return new Response(null, { status: 204 });
     case "simpan": {
-      const asli = await isSealedAiDoc(await aiSealKey(), where, body.doc, body.ai);
+      // Versi AI hanya diakui bila segelnya dibuat untuk summary yang berlaku sekarang.
+      const summaryAt = body.ai ? await currentSummaryAt(db, user.id, where) : null;
+      const asli = summaryAt ? await isSealedAiDoc(await aiSealKey(), { ...where, summaryAt }, body.doc, body.ai) : false;
       const result = await saveMapEdit(db, user.id, where, { doc: body.doc, baseVersion: body.versi, sourceHash: body.sidik, asli });
       if (body.lepas) await releaseMapLock(db, user.id, where);
       if (result.ok) return Response.json({ versi: result.version }, noStore);

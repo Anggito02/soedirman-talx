@@ -4,7 +4,7 @@ import { sourceHashOf } from "./mindmap-doc";
 
 const secret = btoa(String.fromCharCode(...new Uint8Array(32).map((_, i) => i + 1)));
 const other = btoa(String.fromCharCode(...new Uint8Array(32).fill(9)));
-const target = { recordingId: "r1", brainId: "b1", kind: "mindmap" as const };
+const target = { recordingId: "r1", brainId: "b1", kind: "mindmap" as const, summaryAt: "2026-12-18T01:02:03.456Z" };
 const aiDoc = { center: "Rapat", form: "ibis", branches: [{ id: "1", text: "Isu", children: [] }] };
 
 async function proofFor(doc: unknown, key: CryptoKey) {
@@ -31,6 +31,8 @@ describe("segel versi AI peta", () => {
     expect(await isSealedAiDoc(key, target, aiDoc, { sidik: proof.sidik, segel: "bukan-segel" })).toBe(false);
     expect(await isSealedAiDoc(key, { ...target, brainId: "b2" }, aiDoc, proof)).toBe(false);
     expect(await isSealedAiDoc(key, { ...target, kind: "concept" }, aiDoc, proof)).toBe(false);
+    // Summary sudah disusun ulang: segel versi AI lama tidak berlaku lagi.
+    expect(await isSealedAiDoc(key, { ...target, summaryAt: "2026-12-18T09:00:00.000Z" }, aiDoc, proof)).toBe(false);
     expect(await isSealedAiDoc(await importAiSealKey(other), target, aiDoc, proof)).toBe(false);
   });
 

@@ -75,7 +75,7 @@ Cloudflare. Perlu dipantau: log `[ai] kunci atau saldo DeepSeek bermasalah` (sal
 **Belum selesai, urut prioritas:**
 1. **Menunggu keputusan pemilik:**
    - **Di `fase-1`, belum di produksi (11 Desember 2026):** bagian 38, yaitu MEDIUM `asli` (segel versi AI), temuan
-     LOW lama, dan pembaruan alat pengembangan. Migrasi `0036` sudah dijalankan. Release-gate: GO dengan catatan (`docs/RELEASE_REPORT.md`); MEDIUM `useConfirm` sudah diperbaiki, 10 LOW dibiarkan; menunggu uji browser dan izin merge;
+     LOW lama, dan pembaruan alat pengembangan. Migrasi `0036` sudah dijalankan. Release-gate: GO dengan catatan (`docs/RELEASE_REPORT.md`); MEDIUM dan LOW sudah diperbaiki (migrasi `0037` sudah dijalankan);
    - fase atau fitur berikutnya: **semua bagian yang disepakati sudah di produksi**, dan belum ada fase baru. Fitur
      baru dibahas lewat tanya jawab dulu, ditulis di PLAN, baru dikerjakan. Pemilik akan membahasnya nanti.
 
@@ -2377,3 +2377,32 @@ yang tersisa, dan advisori audit alat pengembangan.
 - `@cloudflare/vite-plugin` 2.0.3 (sebelumnya tag `beta`), `cf` 1.1.0, `@vinext/cloudflare` 1.5.1, `vinext` 1.4.8,
   `cross-spawn` 7.1.2. Audit dependency: 0 critical dan 0 high (sebelumnya 1 critical dan 5 high); sisa 14 moderate.
 - Server pengembangan kini mencetak peringatan bahwa berkas `middleware` sebaiknya bernama `proxy`. Belum diubah.
+
+### Perbaikan temuan release-gate bagian 38 (11–18 Desember 2026)
+
+Atas izin pemilik: MEDIUM `useConfirm` (11 Desember), lalu semua LOW (18 Desember, "perbaikan temuan LOW kemudian
+merge ke main").
+
+- **`useConfirm`:** setiap pertanyaan selalu dijawab, paling lambat dengan "tidak": saat ditimpa pertanyaan baru,
+  saat dialog ditutup browser, atau saat komponen dilepas.
+- **Segel terikat versi summary:** pesan HMAC memuat `created_at` summary (`summaryAt`, info HKDF `v2`). Rute `peta`
+  membaca `created_at` summary yang berlaku (`currentSummaryAt`). Setelah summary disusun ulang, versi AI lama yang
+  dikirim ulang tercatat sebagai suntingan. Segel lama (v1) di halaman yang masih terbuka juga dianggap suntingan.
+- **Kecil:**
+  - `aiRunner` memakai `async`, jadi galat langsung dari binding menjadi penolakan promise;
+  - `numberList` hanya menerima teks angka desimal (bukan `"0x10"` atau `"1e2"`);
+  - komentar ternary `toEdit`;
+  - kotak cari ikut berubah saat Kembali ke kata yang sama dengan pencarian terakhir.
+- **Indeks `relations_brain_support_idx`:** pada `(brain_id, support desc, from_concept, to_concept)`, sesuai urutan
+  bacaan hubungan tersimpan. Migrasi `0037` hanya menambah indeks dan sudah dijalankan 18 Desember 2026.
+- **Daftar brain:** `listBrains` mengembalikan `{ items, truncated }`. Brain yang memuat rekaman diurutkan tepat
+  setelah Main Brain, jadi versi summary dan Kelola Link tidak terpotong batas 300. Bila terpotong, halaman Rekam,
+  Upload, dan bagian Brain di rekaman menampilkan catatan.
+- **Kanvas peta konsep:** simpul dimemo (`ConceptNode`), sehingga menggeser hanya menggambar ulang simpul yang digeser.
+- **Tes database:**
+  - kembali ke versi AI tanpa suntingan sesi, atau dengan versi basi, tidak menambah Riwayat;
+  - `currentSummaryAt` terbaca penyunting, tidak oleh orang luar;
+  - urutan dan penanda terpotong `listBrains`;
+  - pembersihan tes `listExtractions` lewat `finally`.
+- **Dibiarkan:** catatan kinerja tanpa perubahan (urutan kunci cache awan, biaya segel per render di bawah 1 ms).
+  Penerusan `resummaryPending` oleh rute retry diuji lewat tes penanda di `main-brain-optional`.

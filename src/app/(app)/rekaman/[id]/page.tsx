@@ -23,7 +23,7 @@ import { Section, Summary } from "@/components/recordings/summary-view";
 import { BlockSkeleton } from "@/components/ui/skeleton";
 import { requirePageUser } from "@/lib/auth/page";
 import { canEdit } from "@/lib/brains/labels";
-import { brainIdsOfRecording, listBrains, type BrainItem } from "@/lib/brains/queries";
+import { brainIdsOfRecording, listBrains, MAX_BRAINS_LISTED, type BrainItem } from "@/lib/brains/queries";
 import { listSuggestions } from "@/lib/connections/store";
 import { getRecordingFeedback } from "@/lib/feedback/queries";
 import type { Translate } from "@/lib/i18n/locales";
@@ -103,9 +103,9 @@ export default async function RekamanPage({ params, searchParams }: Props) {
   const focusSeq = typeof segmenParam === "string" && /^\d{1,6}$/.test(segmenParam) ? Number(segmenParam) : null;
   if (!isUuid(id)) notFound();
   const { user, databaseUrl } = await requirePageUser();
-  const [recording, brainList, memberOf, chunks] = await Promise.all([
+  const [recording, { items: brainList, truncated: brainsTruncated }, memberOf, chunks] = await Promise.all([
     getRecordingHeader(databaseUrl, user.id, id),
-    listBrains(databaseUrl, user.id),
+    listBrains(databaseUrl, user.id, { recordingId: id }),
     brainIdsOfRecording(databaseUrl, user.id, id),
     listChunks(databaseUrl, user.id, id),
   ]);
@@ -168,6 +168,11 @@ export default async function RekamanPage({ params, searchParams }: Props) {
       {owner && (
         <Section title={t("Brain")} id="brain">
           <RecordingBrains recordingId={recording.id} brains={placeable} memberOf={memberOf} />
+          {brainsTruncated && (
+            <p className="mt-3 text-sm text-muted-foreground">
+              {t("Hanya {n} brain terbaru yang tampil di pilihan ini. Brain lain tetap ada di Beranda.", { n: MAX_BRAINS_LISTED })}
+            </p>
+          )}
         </Section>
       )}
 
@@ -337,7 +342,12 @@ async function RecordingBody({
             conceptEdit={conceptView(versionConcept)}
             editTarget={
               canEdit(selectedBrain.role)
-                ? { recordingId: recording.id, brainId: selectedBrain.id, canTakeOver: selectedBrain.type === "collective" && selectedBrain.role === "owner" }
+                ? {
+                    recordingId: recording.id,
+                    brainId: selectedBrain.id,
+                    canTakeOver: selectedBrain.type === "collective" && selectedBrain.role === "owner",
+                    summaryAt: version.summary.createdAt,
+                  }
                 : null
             }
           />
@@ -366,7 +376,7 @@ async function RecordingBody({
           map={mapOf(summary.layers)}
           mindMapEdit={editedView(baseEdit)}
           conceptEdit={conceptView(baseConcept)}
-          editTarget={mainBrainId ? { recordingId: recording.id, brainId: mainBrainId, canTakeOver: false } : null}
+          editTarget={mainBrainId ? { recordingId: recording.id, brainId: mainBrainId, canTakeOver: false, summaryAt: summary.createdAt } : null}
         />
         <SummaryFeedback key={summary.createdAt} endpoint={`/api/recordings/${recording.id}/feedback`} initial={ownFeedback} />
       </>

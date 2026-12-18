@@ -719,6 +719,8 @@ export const relations = pgTable(
   (t) => [
     uniqueIndex("relations_unique_idx").on(t.brainId, t.fromConcept, t.toConcept, sql`lower(${t.label})`),
     index("relations_brain_idx").on(t.brainId),
+    // Bacaan hubungan tersimpan terbatas, yang paling sering disebut lebih dulu (src/lib/concepts/store.ts).
+    index("relations_brain_support_idx").on(t.brainId, t.support.desc().nullsFirst(), t.fromConcept, t.toConcept),
     pgPolicy("relations_read", { for: "select", using: canReadBrain(t.brainId) }),
     // Kedua ujung harus konsep di brain yang sama.
     pgPolicy("relations_write", {

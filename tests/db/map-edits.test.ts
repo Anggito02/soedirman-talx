@@ -4,11 +4,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ensureAccount } from "@/lib/account/bootstrap";
 import { hashInviteToken, newInviteToken } from "@/lib/brains/invites";
 import { withUser } from "@/lib/db/client";
-import { brainInvites, brainRecordings, brains, mapEdits, recordings } from "@/lib/db/schema";
+import { brainInvites, brainRecordings, brains, mapEdits, recordings, summaries } from "@/lib/db/schema";
 import type { ConceptDoc, MindMapDoc } from "@/lib/maps/edit-doc";
 import { loadConceptEdits } from "@/lib/pipeline/brain-store";
 import {
   acquireMapLock,
+  currentSummaryAt,
   getMapEdit,
   getMapEditVersionDoc,
   listMapEditVersions,
@@ -224,6 +225,40 @@ describe.skipIf(!url)("suntingan peta", { timeout: 300_000 }, () => {
     expect(versions.length).toBe(Math.min(before + 1, MAX_VERSIONS));
     const copy = await getMapEditVersionDoc(url, ayu.id, baseConcept, versions[0].id);
     expect(copy).toMatchObject({ concepts: [{ nama: "Suntingan sesi" }] });
+  });
+
+  it("kembali ke versi AI tanpa suntingan sesi, atau dengan versi basi: Riwayat tidak bertambah (bagian 38)", async () => {
+    const concept = (nama: string): ConceptDoc => ({
+      clouds: [{ id: "c1", judul: "Dana" }],
+      concepts: [{ key: "k0", nama, definisi: "", cloud: "c1", origin: "ai" }],
+      relations: [],
+    });
+    const baseConcept = { ...main, kind: "concept" as const };
+    const lock = await acquireMapLock(url, ayu.id, baseConcept, { doc: concept("AI tetap"), sourceHash: "ai-4" });
+    if (!lock.ok) throw new Error("kunci gagal");
+    const before = (await listMapEditVersions(url, ayu.id, baseConcept)).length;
+    // Belum ada suntingan dalam sesi ini (peta masih versi AI): tidak ada yang perlu disalin.
+    const same = await saveMapEdit(url, ayu.id, baseConcept, { doc: concept("AI tetap"), baseVersion: lock.edit.version, asli: true });
+    if (!same.ok) throw new Error("simpan gagal");
+    expect((await listMapEditVersions(url, ayu.id, baseConcept)).length).toBe(before);
+    // Suntingan lalu kembali ke versi AI dengan nomor versi basi: ditolak, tanpa salinan.
+    const edited = await saveMapEdit(url, ayu.id, baseConcept, { doc: concept("Suntingan lain"), baseVersion: same.version });
+    if (!edited.ok) throw new Error("simpan gagal");
+    const stale = await saveMapEdit(url, ayu.id, baseConcept, { doc: concept("AI tetap"), baseVersion: same.version, asli: true });
+    expect(stale).toEqual({ ok: false, reason: "version" });
+    expect((await listMapEditVersions(url, ayu.id, baseConcept)).length).toBe(before);
+    await releaseMapLock(url, ayu.id, baseConcept);
+  });
+
+  it("waktu summary untuk segel versi AI: terbaca penyunting, tidak oleh orang luar (bagian 38)", async () => {
+    expect(await currentSummaryAt(url, ayu.id, main)).toBeNull();
+    await withUser(url, ayu.id, (tx) => tx.insert(summaries).values({ recordingId: main.recordingId, brainId: main.brainId, layers: {}, model: "uji" }));
+    const at = await currentSummaryAt(url, ayu.id, main);
+    expect(at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    // Stabil antarbaca, jadi segel yang dibuat saat render cocok saat disimpan.
+    expect(await currentSummaryAt(url, ayu.id, main)).toBe(at);
+    expect(await currentSummaryAt(url, dodi.id, main)).toBeNull();
+    await withUser(url, ayu.id, (tx) => tx.delete(summaries).where(eq(summaries.recordingId, main.recordingId)));
   });
 
   it("suntingan versi tim tidak terbaca lagi setelah rekaman dikeluarkan dari Collective Brain (migrasi 0033)", async () => {

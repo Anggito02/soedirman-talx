@@ -1239,6 +1239,8 @@ export const EN: Record<string, string> = {
     "The daily AI allowance has run out. Results so far are saved; process again once the allowance resets (usually the next day).",
   "Layanan AI sedang tidak tersedia. Hasil yang sudah ada tersimpan; proses ulang lagi beberapa saat lagi.":
     "The AI service is unavailable right now. Results so far are saved; process again in a little while.",
+  "Hanya {n} brain terbaru yang tampil di pilihan ini. Brain lain tetap ada di Beranda.":
+    "Only the {n} newest brains are shown in this list. The others are still on the Home page.",
   "Koneksi bermasalah. Perubahan disimpan lagi setelah koneksi pulih; jangan tutup halaman ini dulu.":
     "Connection problem. Changes will be saved again once the connection is back; keep this page open for now.",
   "Pemrosesan gagal. Coba lagi beberapa saat lagi.":

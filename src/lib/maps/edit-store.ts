@@ -58,6 +58,8 @@ function toEdit(kind: MapKind, row: z.infer<typeof editRow>): MapEdit | null {
   const parsed = parseMapDoc(kind, row.doc);
   if (!parsed.ok) return null;
   const locked = row.live && row.locked_by !== null;
+  // Kedua cabang sengaja sama: tiap cabang menyempitkan pasangan `kind`/`doc`, sehingga hasilnya `ParsedMapDoc` tanpa
+  // cast dan tanpa ikut membawa `ok`.
   const typed: ParsedMapDoc = parsed.kind === "mindmap" ? { kind: parsed.kind, doc: parsed.doc } : { kind: parsed.kind, doc: parsed.doc };
   return {
     ...typed,
@@ -287,6 +289,17 @@ export interface MapEditVersion {
   version: number;
   savedBy: string | null;
   savedAt: string;
+}
+
+/**
+ * Waktu summary sumber versi AI peta disusun (ISO), atau `null` bila summary tidak ada atau tidak terbaca pengguna.
+ * Dipakai untuk memeriksa segel versi AI (`src/lib/maps/ai-seal.ts`).
+ */
+export async function currentSummaryAt(databaseUrl: string, userId: string, target: MapTarget): Promise<string | null> {
+  const rows = await readAsUser(databaseUrl, userId, (q) => q`
+    select created_at from summaries where recording_id = ${target.recordingId} and brain_id = ${target.brainId}`);
+  const row = z.object({ created_at: z.coerce.date() }).safeParse(rows[0]);
+  return row.success ? row.data.created_at.toISOString() : null;
 }
 
 /** Riwayat suntingan, terbaru dulu (paling banyak MAX_VERSIONS). */

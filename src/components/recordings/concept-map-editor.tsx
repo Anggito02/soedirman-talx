@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeftRight, LocateFixed, Plus, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n/client";
 import {
@@ -343,6 +343,60 @@ function toSvg(svg: SVGSVGElement, clientX: number, clientY: number) {
   return matrix ? point.matrixTransform(matrix.inverse()) : point;
 }
 
+type LayoutNode = MapLayout["nodes"][number];
+
+interface NodeHandlers {
+  down: (e: PointerEvent<SVGGElement>, key: string) => void;
+  move: (e: PointerEvent<SVGGElement>) => void;
+  up: () => void;
+  cancel: () => void;
+  key: (e: KeyboardEvent<SVGGElement>, node: LayoutNode) => void;
+}
+
+const ConceptNode = memo(function ConceptNode({
+  node: n,
+  dx,
+  dy,
+  selected,
+  handlers,
+}: {
+  node: LayoutNode;
+  dx: number;
+  dy: number;
+  selected: boolean;
+  handlers: NodeHandlers;
+}) {
+  return (
+    <g
+      transform={`translate(${n.x + dx} ${n.y + dy})`}
+      className="cursor-grab"
+      role="button"
+      tabIndex={0}
+      aria-pressed={selected}
+      aria-label={n.nama}
+      onPointerDown={(e) => handlers.down(e, n.key)}
+      onPointerMove={handlers.move}
+      onPointerUp={handlers.up}
+      onPointerCancel={handlers.cancel}
+      onKeyDown={(e) => handlers.key(e, n)}
+    >
+      <rect
+        x={-n.w / 2}
+        y={-NODE_HEIGHT / 2}
+        width={n.w}
+        height={NODE_HEIGHT}
+        rx={NODE_HEIGHT / 2}
+        fill={selected ? "var(--kunyit)" : "var(--card)"}
+        stroke={selected ? "var(--kunyit-foreground)" : "var(--nila)"}
+        strokeWidth={1.5}
+      />
+      <text dy={5} fontSize={14} textAnchor="middle" fill={selected ? "var(--kunyit-foreground)" : "var(--nila)"}>
+        {n.shown}
+      </text>
+    </g>
+  );
+});
+
 function CanvasView({
   doc,
   aiMap,
@@ -422,6 +476,45 @@ function CanvasView({
     }
     setDrag(null);
   };
+
+  const onKey = (e: KeyboardEvent<SVGGElement>, n: LayoutNode) => {
+    const isSelected = selected === n.key;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onSelect(isSelected ? null : n.key);
+      return;
+    }
+    // Tombol panah menggeser konsep (Shift: lebih jauh), sebagai pengganti seret bagi papan ketik.
+    const step = e.shiftKey ? 50 : 10;
+    const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    const box = boxOf.get(n.cloud);
+    if (!move || !box) return;
+    e.preventDefault();
+    const x = Math.round(n.x + move[0] - box.x);
+    const y = Math.round(n.y + move[1] - box.y);
+    update((current) => updateConcept(current, n.key, { x, y }), `posisi:${n.key}`);
+  };
+  const onCancel = () => {
+    stopFrame();
+    setDrag(null);
+  };
+
+  // Simpul dimemo (`ConceptNode`): saat menggeser hanya simpul yang digeser yang digambar ulang (temuan LOW bagian 38).
+  // Penangan selalu memakai versi render terakhir lewat ref, sedangkan objek yang diteruskan ke simpul tetap sama.
+  const latest = useRef({ onPointerDown, onPointerMove, onPointerUp, onCancel, onKey });
+  useLayoutEffect(() => {
+    latest.current = { onPointerDown, onPointerMove, onPointerUp, onCancel, onKey };
+  });
+  const nodeHandlers = useMemo<NodeHandlers>(
+    () => ({
+      down: (e, key) => latest.current.onPointerDown(e, key),
+      move: (e) => latest.current.onPointerMove(e),
+      up: () => latest.current.onPointerUp(),
+      cancel: () => latest.current.onCancel(),
+      key: (e, n) => latest.current.onKey(e, n),
+    }),
+    [],
+  );
 
   const vb = layout.viewBox;
   return (
@@ -503,55 +596,7 @@ function CanvasView({
             .filter((n) => n.kind === "concept")
             .map((n) => {
               const o = offset(n.key);
-              const isSelected = selected === n.key;
-              return (
-                <g
-                  key={n.key}
-                  transform={`translate(${n.x + o.x} ${n.y + o.y})`}
-                  className="cursor-grab"
-                  role="button"
-                  tabIndex={0}
-                  aria-pressed={isSelected}
-                  aria-label={n.nama}
-                  onPointerDown={(e) => onPointerDown(e, n.key)}
-                  onPointerMove={onPointerMove}
-                  onPointerUp={onPointerUp}
-                  onPointerCancel={() => {
-                    stopFrame();
-                    setDrag(null);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      onSelect(isSelected ? null : n.key);
-                      return;
-                    }
-                    // Tombol panah menggeser konsep (Shift: lebih jauh), sebagai pengganti seret bagi papan ketik.
-                    const step = e.shiftKey ? 50 : 10;
-                    const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-                    const box = boxOf.get(n.cloud);
-                    if (!move || !box) return;
-                    e.preventDefault();
-                    const x = Math.round(n.x + move[0] - box.x);
-                    const y = Math.round(n.y + move[1] - box.y);
-                    update((current) => updateConcept(current, n.key, { x, y }), `posisi:${n.key}`);
-                  }}
-                >
-                  <rect
-                    x={-n.w / 2}
-                    y={-NODE_HEIGHT / 2}
-                    width={n.w}
-                    height={NODE_HEIGHT}
-                    rx={NODE_HEIGHT / 2}
-                    fill={isSelected ? "var(--kunyit)" : "var(--card)"}
-                    stroke={isSelected ? "var(--kunyit-foreground)" : "var(--nila)"}
-                    strokeWidth={1.5}
-                  />
-                  <text dy={5} fontSize={14} textAnchor="middle" fill={isSelected ? "var(--kunyit-foreground)" : "var(--nila)"}>
-                    {n.shown}
-                  </text>
-                </g>
-              );
+              return <ConceptNode key={n.key} node={n} dx={o.x} dy={o.y} selected={selected === n.key} handlers={nodeHandlers} />;
             })}
         </svg>
       </div>

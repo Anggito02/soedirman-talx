@@ -231,13 +231,17 @@ describe.skipIf(!url)("Collective Brain", { timeout: 120_000 }, () => {
     await withUser(url, ayu.id, (tx) =>
       tx.insert(extractions).values({ recordingId: ayuRec, partSeq: 1, title: "Bagian 2", startMs: 1000, endMs: 2000, data, model: "uji" }),
     );
-    for (const member of [bima, citra]) {
-      const found = await listExtractions(url, member.id, ayuRec);
-      // Baris bagian 0 berisi data kosong dan dilewati; bagian 1 terbaca.
-      expect(found.map((e) => e.konsep[0]?.nama)).toEqual(["Dana desa"]);
+    try {
+      for (const member of [bima, citra]) {
+        const found = await listExtractions(url, member.id, ayuRec);
+        // Baris bagian 0 berisi data kosong dan dilewati; bagian 1 terbaca.
+        expect(found.map((e) => e.konsep[0]?.nama)).toEqual(["Dana desa"]);
+      }
+      expect(await listExtractions(url, dodi.id, ayuRec)).toEqual([]);
+    } finally {
+      // Dihapus juga bila asersi gagal, supaya data uji tidak tertinggal di database bersama.
+      await withUser(url, ayu.id, (tx) => tx.delete(extractions).where(and(eq(extractions.recordingId, ayuRec), eq(extractions.partSeq, 1))));
     }
-    expect(await listExtractions(url, dodi.id, ayuRec)).toEqual([]);
-    await withUser(url, ayu.id, (tx) => tx.delete(extractions).where(and(eq(extractions.recordingId, ayuRec), eq(extractions.partSeq, 1))));
   });
 
   it("aturan 2: Main Brain dan Private Brain tetap hanya untuk pemiliknya", async () => {

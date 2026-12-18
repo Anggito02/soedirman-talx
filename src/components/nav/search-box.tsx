@@ -29,6 +29,8 @@ export function SearchBox({ label, placeholder, resetParam = "halaman" }: { labe
   if (current !== synced) {
     setSynced(current);
     if (current !== pushed) setValue(current);
+    // Perubahan dari kotak ini sudah diterapkan; perubahan berikutnya (mis. Kembali ke kata yang sama) datang dari luar.
+    setPushed(null);
   }
   const [pending, startTransition] = useTransition();
   const timer = useRef<number | undefined>(undefined);

@@ -5,6 +5,9 @@
  * cocok. Dengan begitu server tidak lagi memercayai tanda `asli` dari browser.
  *
  * Kunci HMAC diturunkan (HKDF) dari rahasia `SHARE_TOKEN_KEY`, terpisah dari kunci enkripsi token link berbagi.
+ *
+ * Segel juga terikat pada waktu summary disusun (`summaryAt`): setelah summary disusun ulang, segel versi AI lama
+ * tidak berlaku lagi, jadi versi AI lama yang dikirim ulang tercatat sebagai suntingan (temuan LOW bagian 38).
  */
 import { sourceHashOf } from "./mindmap-doc";
 import type { MapKind } from "./edit-doc";
@@ -13,6 +16,8 @@ export interface AiSealTarget {
   recordingId: string;
   brainId: string;
   kind: MapKind;
+  /** `created_at` summary sumber versi AI (ISO), dibaca server dari database saat menyegel dan saat memeriksa. */
+  summaryAt: string;
 }
 
 /** Bukti versi AI yang dikirim penyunting bersama dokumen: sidik versi AI dan segel server untuknya. */
@@ -21,7 +26,7 @@ export interface AiProof {
   segel: string;
 }
 
-const INFO = new TextEncoder().encode("soedirman-talx/map-ai-seal/v1");
+const INFO = new TextEncoder().encode("soedirman-talx/map-ai-seal/v2");
 
 function fromBase64(text: string): Uint8Array<ArrayBuffer> | null {
   try {
@@ -57,7 +62,7 @@ export async function importAiSealKey(secret: string | undefined): Promise<Crypt
 }
 
 const message = (target: AiSealTarget, hash: string) =>
-  new TextEncoder().encode([target.recordingId, target.brainId, target.kind, hash].join("|"));
+  new TextEncoder().encode([target.recordingId, target.brainId, target.kind, target.summaryAt, hash].join("|"));
 
 export async function sealAiHash(key: CryptoKey, target: AiSealTarget, hash: string): Promise<string> {
   return toBase64Url(new Uint8Array(await crypto.subtle.sign("HMAC", key, message(target, hash))));

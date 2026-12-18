@@ -3,7 +3,7 @@ import { conceptMatchSchema, extractionSchema, tasksOutputSchema } from "./schem
 
 describe("rujukan nomor dari AI", () => {
   it("nilai rusak dibuang satu per satu, bukan menggagalkan seluruh keluaran", () => {
-    expect(conceptMatchSchema.parse({ sama: [1, "2", null, "x", 1.5, 0, -1] }).sama).toEqual([1, 2]);
+    expect(conceptMatchSchema.parse({ sama: [1, "2", null, "x", 1.5, 0, -1, "0x10", "1e2", " 4 "] }).sama).toEqual([1, 2, 4]);
     const extraction = extractionSchema.parse({
       judul: "Bagian 1",
       poinKunci: [{ teks: "Dana desa naik", sumber: [0, "3", null, "x"] }],

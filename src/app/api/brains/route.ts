@@ -9,7 +9,8 @@ import { databaseUrl, jsonError, requireUser } from "@/lib/recordings/server";
 export async function GET() {
   const user = await requireUser();
   if (user instanceof Response) return user;
-  return Response.json(await listBrains(databaseUrl(), user.id), { headers: { "cache-control": "no-store" } });
+  const { items } = await listBrains(databaseUrl(), user.id);
+  return Response.json(items, { headers: { "cache-control": "no-store" } });
 }
 
 /**
