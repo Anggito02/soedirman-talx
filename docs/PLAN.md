@@ -76,8 +76,8 @@ Cloudflare. Perlu dipantau: log `[ai] kunci atau saldo DeepSeek bermasalah` (sal
 1. **Menunggu keputusan pemilik:**
    - **Bagian 38 masuk produksi 18 Desember 2026** (`main` = `c69161d`, termasuk perbaikan temuan uji produksi): segel versi AI (MEDIUM `asli`), temuan LOW
      lama, pembaruan alat pengembangan, dan perbaikan semua temuan release-gate-nya. Migrasi `0036` dan `0037` sudah
-     dijalankan. Belum diuji pemilik di browser: penyunting peta (dialog konfirmasi, "Kembalikan ke versi AI"), modal
-     Bagikan, `?halaman=999`, dan tombol Kembali di kotak cari;
+     dijalankan. Diuji di produksi 18 Desember 2026 (lulus): dialog konfirmasi penyunting peta, modal Bagikan,
+     `?halaman=999`, tombol Kembali di kotak cari, dan perpanjang kunci yang tidak lagi terkirim sesudah "lepas";
    - fase atau fitur berikutnya: **semua bagian yang disepakati sudah di produksi**, dan belum ada fase baru. Fitur
      baru dibahas lewat tanya jawab dulu, ditulis di PLAN, baru dikerjakan. Pemilik akan membahasnya nanti.
 
