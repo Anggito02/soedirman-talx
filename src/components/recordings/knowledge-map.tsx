@@ -540,12 +540,15 @@ const ConceptCards = memo(function ConceptCards({
 export function KnowledgeMap({
   map,
   kind = "recording",
-  header,
+  note,
+  action,
 }: {
   map: RecordingMap;
   kind?: "recording" | "brain";
-  /** Keterangan "Disunting …" dan tombol "Sunting" (docs/PLAN.md bagian 35). */
-  header?: ReactNode;
+  /** Keterangan "Disunting …" (docs/PLAN.md bagian 35). */
+  note?: ReactNode;
+  /** Tombol "Sunting"; tampil satu kelompok dengan PNG dan PDF, sama seperti di mind map. */
+  action?: ReactNode;
 }) {
   const t = useT();
   const [open, setOpen] = useState<ReadonlySet<string>>(() => initialOpenClouds(map));
@@ -662,9 +665,12 @@ export function KnowledgeMap({
   return (
     <figure id={figureId} className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
-        {header}
-        <div className="-mb-1 flex justify-end">
-          <MapDownload source={{ kind: "svg", containerId: figureId }} filename={kind === "brain" ? "peta-brain" : "peta-konsep"} />
+        <div className="-mb-1 flex flex-wrap items-center justify-between gap-2">
+          {note ? <p className="text-sm text-muted-foreground">{note}</p> : null}
+          <div className="ml-auto flex flex-wrap items-center gap-1">
+            {action}
+            <MapDownload source={{ kind: "svg", containerId: figureId }} filename={kind === "brain" ? "peta-brain" : "peta-konsep"} />
+          </div>
         </div>
         <p className="text-sm text-muted-foreground">
           <span className="hidden sm:inline">{t("Seret latar untuk menggeser, Ctrl + gulir untuk memperbesar.")} </span>

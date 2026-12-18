@@ -130,24 +130,23 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
       : edit.by
         ? t("Disunting {nama}, {waktu}.", { nama: edit.by, waktu: formatDateTime(edit.at, t) })
         : t("Disunting manusia, {waktu}.", { waktu: formatDateTime(edit.at, t) });
-  const conceptHeader =
-    conceptEdit || (editTarget && conceptAiDoc && rich) ? (
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">{conceptEdit ? editedNote(conceptEdit) : null}</p>
-        {editTarget && conceptAiDoc && conceptAiHash && rich && (
-          <ConceptMapEditor
-            recordingId={editTarget.recordingId}
-            brainId={editTarget.brainId}
-            aiDoc={conceptAiDoc}
-            aiMap={rich}
-            sourceHash={conceptAiHash}
-            aiSeal={conceptAiSeal}
-            canTakeOver={editTarget.canTakeOver}
-          />
-        )}
-      </div>
+  const conceptAction =
+    editTarget && conceptAiDoc && conceptAiHash && rich ? (
+      <ConceptMapEditor
+        recordingId={editTarget.recordingId}
+        brainId={editTarget.brainId}
+        aiDoc={conceptAiDoc}
+        aiMap={rich}
+        sourceHash={conceptAiHash}
+        aiSeal={conceptAiSeal}
+        canTakeOver={editTarget.canTakeOver}
+      />
     ) : undefined;
-  const editedConcepts = shownConcepts ? <KnowledgeMap map={shownConcepts} header={conceptHeader} /> : <ConceptMap peta={layers.peta} />;
+  const editedConcepts = shownConcepts ? (
+    <KnowledgeMap map={shownConcepts} note={conceptEdit ? editedNote(conceptEdit) : undefined} action={conceptAction} />
+  ) : (
+    <ConceptMap peta={layers.peta} />
+  );
   const conceptMap =
     rich && conceptAiDoc && conceptEdit?.sourceHash && conceptAiHash && conceptEdit.sourceHash !== conceptAiHash ? (
       <AiVersionNotice
