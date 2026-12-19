@@ -82,12 +82,12 @@ const LONG_AI_STEP: WorkflowStepConfig = { ...AI_STEP, timeout: "30 minutes" };
 
 /** Bahasa yang tidak didukung Deepgram tetap memakai Whisper, tanpa label pembicara (bagian 19). */
 const WHISPER_ONLY_LANGUAGES = new Set(["jv", "su"]);
-/** Pembicara yang ucapannya sesedikit ini tidak dirangkum tersendiri. */
 /** Potongan standalone yang ditranskripsi bersamaan, dan jatah nomor pembicara per potongan. */
 const TRANSCRIBE_CONCURRENCY = 4;
 const SPEAKER_STRIDE = 100;
 /** Batas pembicara yang dirangkum per rekaman. */
 const MAX_SUMMARIZED_SPEAKERS = 8;
+/** Pembicara yang ucapannya sesedikit ini tidak dirangkum tersendiri. */
 const MIN_SPEAKER_WORDS = 25;
 /** Ucapan satu pembicara dipotong sepanjang ini sebelum dirangkum, supaya instruksi tidak terlalu panjang. */
 const MAX_SPEAKER_WORDS = 7_000;

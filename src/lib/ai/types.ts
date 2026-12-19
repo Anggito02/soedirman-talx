@@ -65,15 +65,6 @@ export interface JsonGenerator {
   generate<T>(request: JsonRequest<T>): Promise<JsonResult<T>>;
 }
 
-export interface SummarizeInput {
-  system: string;
-  prompt: string;
-}
-
-export interface Summarizer {
-  summarize(input: SummarizeInput): Promise<string>;
-}
-
 export interface SpeechInput {
   /** Teks yang dibacakan persis apa adanya. */
   text: string;

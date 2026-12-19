@@ -59,7 +59,6 @@ const BRAIN_COLUMNS = `b.id, b.type, b.name, b.topic, b.description,
   b.owner_id = current_setting('app.user_id', true) as creator,
   1 + (select count(*) from brain_members m where m.brain_id = b.id) as member_count`;
 
-/** Brain pengguna: miliknya dan Collective Brain tempat ia anggota. Main Brain lebih dulu, lalu yang terbaru. */
 /**
  * Batas brain di pilihan brain (halaman rekaman, Kelola Link, rekam, unggah). Daftar lengkap ada di Beranda yang
  * berhalaman; batas ini menjaga kueri dan halaman tetap ringan bila satu pengguna punya sangat banyak brain.

@@ -6,8 +6,6 @@ import {
   type JsonGenerator,
   type JsonRequest,
   type JsonResult,
-  type SummarizeInput,
-  type Summarizer,
   type TranscribeInput,
   type Transcriber,
   type Transcription,
@@ -278,24 +276,6 @@ export class WorkersAiJsonGenerator implements JsonGenerator {
         }
       },
       240_000,
-    );
-  }
-}
-
-export class WorkersAiSummarizer implements Summarizer {
-  constructor(private readonly ai: AiRunner, private readonly model: string = WORKERS_AI_MODELS.summarize) {}
-
-  summarize(input: SummarizeInput): Promise<string> {
-    return callModel(
-      this.ai,
-      this.model,
-      {
-        messages: [
-          { role: "system", content: input.system },
-          { role: "user", content: input.prompt },
-        ],
-      },
-      mapTextOutput,
     );
   }
 }

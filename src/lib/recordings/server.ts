@@ -19,7 +19,7 @@ export async function requireUser(): Promise<SessionUser | Response> {
   return user ?? jsonError(401, "Silakan masuk dulu.");
 }
 
-export { chunkKey, chunkPrefix, recapKey } from "./keys";
+export { chunkKey, chunkPrefix } from "./keys";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

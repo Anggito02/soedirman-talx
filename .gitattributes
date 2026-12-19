@@ -1,0 +1,7 @@
+# Semua berkas teks disimpan dan dibuka dengan akhir baris LF, di Windows maupun di CI.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.woff2 binary
+package-lock.json linguist-generated
+db/migrations/meta/** linguist-generated

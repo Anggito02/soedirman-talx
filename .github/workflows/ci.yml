@@ -1,0 +1,32 @@
+name: Pemeriksaan
+
+# Tanpa rahasia: tes database dan tes browser dijalankan di laptop (docs/PLAN.md bagian 39).
+on:
+  push:
+    branches: [main, fase-1]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  periksa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      # Build lebih dulu: tipe Cloudflare yang dipakai pemeriksaan tipe dibuat di sini.
+      - run: npm run build
+      - run: npm run check
+      - run: npm audit --omit=dev --audit-level=high

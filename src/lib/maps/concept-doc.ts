@@ -1,4 +1,4 @@
-import { OTHER_CLOUD, type RecordingMap } from "@/lib/recordings/recording-map";
+import type { RecordingMap } from "@/lib/recordings/recording-map";
 import type { ConceptDoc } from "./edit-doc";
 
 /**
@@ -155,9 +155,6 @@ export function clearPositions(doc: ConceptDoc): ConceptDoc {
     concepts: doc.concepts.map(withoutPosition),
   };
 }
-
-/** Awan "Lain-lain" bawaan AI tetap boleh dipakai; id-nya dipertahankan. */
-export const isOtherCloud = (id: string) => id === OTHER_CLOUD;
 
 /** Mengganti teks yang bisa dibaca (judul awan, nama dan definisi konsep, label hubungan) lewat `fn`. */
 export function mapConceptDocText(doc: ConceptDoc, fn: (text: string) => string): ConceptDoc {

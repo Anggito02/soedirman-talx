@@ -44,9 +44,7 @@ export const recordingMapSchema = z.object({
   center: z.string().nullable(),
 });
 export type RecordingMap = z.infer<typeof recordingMapSchema>;
-export type MapConcept = RecordingMap["concepts"][number];
 export type MapRelation = RecordingMap["relations"][number];
-export type MapCloud = RecordingMap["clouds"][number];
 
 /** Awan untuk konsep yang tidak beririsan dengan topik mana pun. */
 export const OTHER_CLOUD = "lain";
