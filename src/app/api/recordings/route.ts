@@ -4,6 +4,8 @@ import { getAccount } from "@/lib/account/bootstrap";
 import { withUser } from "@/lib/db/client";
 import { eq, sql } from "drizzle-orm";
 import { brainRecordings, profiles, recordings } from "@/lib/db/schema";
+import { recordingQuotaExceeded } from "@/lib/quota/route";
+import { takeRecordingQuota } from "@/lib/quota/store";
 import { databaseUrl, jsonError, requireUser } from "@/lib/recordings/server";
 
 const createSchema = z.object({
@@ -40,6 +42,7 @@ export async function POST(request: Request) {
   const account = await getAccount(db, user);
   const layout = decideLayout(input.layout, input.languageHint ?? null);
   const id = await withUser(db, user.id, async (tx) => {
+    if (!(await takeRecordingQuota(tx, user.id))) return null;
     // Summary langsung diminta hanya bila "Buat summary otomatis" menyala (docs/PLAN.md bagian 29). Kolomnya selalu
     // diisi di sini, karena bawaan kolom (now()) hanya untuk rekaman dari kode lama.
     const [profile] = await tx.select({ autoSummary: profiles.autoSummary }).from(profiles).where(eq(profiles.id, user.id));
@@ -79,5 +82,6 @@ export async function POST(request: Request) {
     }
     return row.id;
   });
+  if (id === null) return recordingQuotaExceeded();
   return Response.json({ id, layout }, { status: 201 });
 }

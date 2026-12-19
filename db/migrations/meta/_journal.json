@@ -267,6 +267,13 @@
       "when": 1797568348201,
       "tag": "0037_relations_brain_support",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797664791865,
+      "tag": "0038_daily_usage_fk_indexes",
+      "breakpoints": true
     }
   ]
 }

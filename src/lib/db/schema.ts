@@ -4,6 +4,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -489,6 +490,7 @@ export const usageLog = pgTable(
   },
   (t) => [
     index("usage_log_owner_created_idx").on(t.ownerId, t.createdAt),
+    index("usage_log_recording_idx").on(t.recordingId),
     pgPolicy("usage_log_owner", {
       for: "all",
       using: sql`owner_id = ${currentUser}`,
@@ -626,6 +628,8 @@ export const feedback = pgTable(
     check("feedback_one_target", sql`(recording_id is null) <> (brain_id is null)`),
     uniqueIndex("feedback_owner_recording_idx").on(t.ownerId, t.recordingId).where(sql`recording_id is not null`),
     uniqueIndex("feedback_owner_brain_idx").on(t.ownerId, t.brainId).where(sql`brain_id is not null`),
+    index("feedback_recording_idx").on(t.recordingId),
+    index("feedback_brain_idx").on(t.brainId),
     pgPolicy("feedback_owner", {
       for: "all",
       using: sql`owner_id = ${currentUser}`,
@@ -659,7 +663,6 @@ export const concepts = pgTable(
   },
   (t) => [
     uniqueIndex("concepts_brain_name_idx").on(t.brainId, sql`lower(${t.name})`),
-    index("concepts_embedding_idx").using("hnsw", t.embedding.op("vector_cosine_ops")),
     pgPolicy("concepts_read", { for: "select", using: canReadBrain(t.brainId) }),
     pgPolicy("concepts_write", { for: "insert", withCheck: canEditBrain(t.brainId) }),
     pgPolicy("concepts_update", { for: "update", using: canEditBrain(t.brainId), withCheck: canEditBrain(t.brainId) }),
@@ -719,6 +722,9 @@ export const relations = pgTable(
   (t) => [
     uniqueIndex("relations_unique_idx").on(t.brainId, t.fromConcept, t.toConcept, sql`lower(${t.label})`),
     index("relations_brain_idx").on(t.brainId),
+    // Menghapus konsep ikut menghapus hubungannya dari kedua arah.
+    index("relations_from_idx").on(t.fromConcept),
+    index("relations_to_idx").on(t.toConcept),
     // Bacaan hubungan tersimpan terbatas, yang paling sering disebut lebih dulu (src/lib/concepts/store.ts).
     index("relations_brain_support_idx").on(t.brainId, t.support.desc().nullsFirst(), t.fromConcept, t.toConcept),
     pgPolicy("relations_read", { for: "select", using: canReadBrain(t.brainId) }),
@@ -832,6 +838,7 @@ export const linkSuggestions = pgTable(
   (t) => [
     uniqueIndex("link_suggestions_recording_brain_idx").on(t.recordingId, t.brainId),
     index("link_suggestions_owner_idx").on(t.ownerId, t.status),
+    index("link_suggestions_brain_idx").on(t.brainId),
     pgPolicy("link_suggestions_owner", {
       for: "all",
       using: sql`owner_id = ${currentUser}`,
@@ -880,6 +887,7 @@ export const shareLinks = pgTable(
   (t) => [
     uniqueIndex("share_links_token_idx").on(t.tokenHash),
     index("share_links_recording_idx").on(t.recordingId),
+    index("share_links_brain_idx").on(t.brainId),
     index("share_links_expires_idx").on(t.expiresAt),
     check("share_links_token_hash_valid", sql`token_hash ~ '^[0-9a-f]{64}$'`),
     check(
@@ -999,6 +1007,34 @@ export const mapEditVersions = pgTable(
     pgPolicy("map_edit_versions_delete", {
       for: "delete",
       using: sql`exists (select 1 from map_edits e where e.id = ${t.editId} and ${writeMapEdit(sql`e.recording_id`, sql`e.brain_id`)})`,
+    }),
+  ],
+).enableRLS();
+
+/**
+ * Hitungan pemakaian per pengguna per hari untuk batas harian (docs/PLAN.md bagian 39). Ditulis hanya lewat
+ * `src/lib/quota/store.ts`. Tidak bisa dihapus pengguna, dan tidak berkurang saat rekaman dihapus.
+ */
+export const dailyUsage = pgTable(
+  "daily_usage",
+  {
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    /** Tanggal menurut waktu Jakarta. */
+    day: date("day").notNull(),
+    recordings: integer("recordings").notNull().default(0),
+    aiRequests: integer("ai_requests").notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.ownerId, t.day] }),
+    check("daily_usage_counts_valid", sql`recordings >= 0 and ai_requests >= 0`),
+    pgPolicy("daily_usage_read", { for: "select", using: sql`owner_id = ${currentUser}` }),
+    pgPolicy("daily_usage_insert", { for: "insert", withCheck: sql`owner_id = ${currentUser}` }),
+    pgPolicy("daily_usage_update", {
+      for: "update",
+      using: sql`owner_id = ${currentUser}`,
+      withCheck: sql`owner_id = ${currentUser}`,
     }),
   ],
 ).enableRLS();

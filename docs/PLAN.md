@@ -2415,3 +2415,45 @@ merge ke main").
   sebelum melepas kunci, dan putaran perpanjang memeriksa tanda itu tepat sebelum dan sesudah memanggil server.
 - **Dibiarkan:** catatan kinerja tanpa perubahan (urutan kunci cache awan, biaya segel per render di bawah 1 ms).
   Penerusan `resummaryPending` oleh rute retry diuji lewat tes penanda di `main-brain-optional`.
+
+## 39. Perapian codebase, keamanan, dan efisiensi database (19 Desember 2026)
+
+Hasil pemeriksaan codebase atas permintaan pemilik. Pemilik menyetujui paket A sampai D, batas hariannya, dan
+penghapusan indeks `concepts_embedding_idx`. Tidak ada framework, ORM, atau layanan baru.
+
+### A. Keamanan
+
+- **Batas harian per pengguna** (memenuhi janji bagian 12), hari dihitung menurut waktu Jakarta:
+  - 10 rekaman baru, dihitung saat rekaman dibuat. Rekaman yang sudah dibuat selalu boleh diselesaikan, jadi orang yang
+    sedang merekam tidak pernah ditolak di akhir. Menghapus rekaman tidak mengembalikan jatah;
+  - 5 jam audio, dihitung dari catatan transkripsi di `usage_log`, bukan dari angka kiriman browser. Setelah lewat,
+    rekaman baru ditolak sampai besok;
+  - 20 permintaan AI tambahan: susun ulang summary, rekap, proses ulang, bagian khusus, saran koneksi, summary brain,
+    dan summary versi brain. "Buat summary" pertama sebuah rekaman tidak dihitung, karena sudah dibatasi jatah rekaman.
+  - Hitungan ada di tabel `daily_usage` (RLS, satu baris per pengguna per hari) dengan satu pernyataan atomik, jadi
+    permintaan serentak tidak bisa melewati batas. Angkanya di `src/lib/quota/limits.ts`.
+- **Header keamanan** di semua balasan Worker (`src/lib/security/headers.ts`): HSTS, `nosniff`, larangan dibingkai,
+  `Referrer-Policy`, dan `Permissions-Policy` (hanya mikrofon). CSP: aturan yang pasti aman ditegakkan
+  (`frame-ancestors`, `base-uri`, `object-src`, `form-action`); kebijakan lengkap masih mode lapor.
+
+### B. Database
+
+- Bacaan murni memakai `readAsUser` (HTTP), bukan `withUser` (WebSocket).
+- `withUser` menyetel peran dan identitas dalam satu pernyataan, hemat satu perjalanan ke database.
+- Baris rekaman dan potongan audio tidak lagi dibaca dua kali di halaman rekaman.
+- Indeks baru untuk kunci asing yang dipakai saat menghapus rekaman, brain, dan konsep. Indeks HNSW
+  `concepts_embedding_idx` dihapus: pencarian konsep selalu dihitung persis per brain, jadi indeksnya tidak pernah
+  terpakai.
+- **Tidak dikerjakan:** menggabung banyak kueri halaman menjadi satu permintaan. Diukur, hasilnya tidak lebih cepat.
+
+### C. Kerapian dan git
+
+- Kode dan paket yang tidak dipakai dihapus; versi `latest` di `package.json` diganti versi pasti.
+- `README.md`, `.gitattributes` (akhir baris LF), dan CI GitHub Actions (`npm run check` dan build) tanpa rahasia.
+
+### D. Arsitektur
+
+- Rute API hanya memeriksa masukan dan menyusun balasan; kueri ada di `src/lib/<bidang>/store.ts`.
+- Pemeriksaan login rute API ada di satu tempat (`userRoute` di `src/lib/api/route.ts`).
+- `workflow.ts`, `RecordingBody`, dan `Recorder` dipecah menurut tanggung jawab tanpa mengubah perilaku. Nama langkah
+  Workflow tidak diubah, supaya pemrosesan yang sedang berjalan saat deploy tetap bisa dilanjutkan.

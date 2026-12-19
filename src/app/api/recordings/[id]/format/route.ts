@@ -1,10 +1,8 @@
 import { env } from "cloudflare:workers";
-import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { textGenerator } from "@/lib/ai/text";
 import { AiProviderError } from "@/lib/ai/workers-ai";
-import { readAsUser, withUser } from "@/lib/db/client";
-import { recordings } from "@/lib/db/schema";
+import { readAsUser } from "@/lib/db/client";
 import {
   buildKhusus,
   claimKhusus,
@@ -19,6 +17,8 @@ import {
 } from "@/lib/pipeline/format";
 import { summarySchema } from "@/lib/pipeline/schemas";
 import { loadExtractions, loadJob, loadSegmentSeqs, logUsage } from "@/lib/pipeline/store";
+import { aiQuotaExceeded } from "@/lib/quota/route";
+import { takeAiQuota } from "@/lib/quota/store";
 import { databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
 
 type Context = { params: Promise<{ id: string }> };
@@ -38,12 +38,12 @@ export async function POST(_request: Request, { params }: Context) {
   const db = databaseUrl();
 
   try {
-    const [rec] = await withUser(db, user.id, (tx) =>
-      tx
-        .select({ status: recordings.status })
-        .from(recordings)
-        .where(and(eq(recordings.id, id), eq(recordings.ownerId, user.id))),
+    const statusRows = await readAsUser(
+      db,
+      user.id,
+      (sql) => sql`select status from recordings where id = ${id} and owner_id = ${user.id}`,
     );
+    const rec = z.array(z.object({ status: z.string() })).parse(statusRows)[0];
     if (!rec) return jsonError(404, "Rekaman tidak ditemukan.");
     if (rec.status !== "done") return jsonError(409, "Rekaman ini belum selesai diproses.");
 
@@ -64,6 +64,7 @@ export async function POST(_request: Request, { params }: Context) {
       return jsonError(429, "Percobaan sebelumnya belum menemukan bahan mind map. Coba lagi sekitar 10 menit lagi.");
     }
 
+    if (!(await takeAiQuota(db, user.id))) return aiQuotaExceeded();
     if (!(await claimKhusus(db, user.id, target))) {
       return jsonError(409, "Bagian khusus sedang disusun. Muat ulang halaman sebentar lagi.");
     }

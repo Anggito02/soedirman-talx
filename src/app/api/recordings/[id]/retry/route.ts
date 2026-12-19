@@ -1,6 +1,7 @@
 import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { withUser } from "@/lib/db/client";
 import { recordings } from "@/lib/db/schema";
+import { withAiQuota } from "@/lib/quota/route";
 import { WORKING_STATUSES } from "@/lib/recordings/status";
 import { databaseUrl, isUuid, jsonError, requireUser, startPipeline } from "@/lib/recordings/server";
 
@@ -19,7 +20,11 @@ export async function POST(_request: Request, { params }: Context) {
   if (user instanceof Response) return user;
   const { id } = await params;
   if (!isUuid(id)) return jsonError(404, "Rekaman tidak ditemukan.");
-  const updated = await withUser(databaseUrl(), user.id, (tx) =>
+  return withAiQuota(databaseUrl(), user.id, () => retry(id, user.id));
+}
+
+async function retry(id: string, userId: string): Promise<Response> {
+  const updated = await withUser(databaseUrl(), userId, (tx) =>
     tx
       .update(recordings)
       .set({ status: "queued", progress: "Menunggu giliran", error: null })
@@ -39,6 +44,6 @@ export async function POST(_request: Request, { params }: Context) {
   );
   if (updated.length === 0) return jsonError(409, "Hanya rekaman yang gagal atau macet yang bisa diproses ulang.");
   // Susun ulang summary yang gagal di tengah dilanjutkan sebagai susun ulang (docs/PLAN.md bagian 38).
-  await startPipeline(id, user.id, { resummarize: updated[0].resummaryPending });
+  await startPipeline(id, userId, { resummarize: updated[0].resummaryPending });
   return Response.json({ status: "queued" }, { status: 202 });
 }

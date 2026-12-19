@@ -4,6 +4,7 @@ import { z } from "zod";
 import { readAsUser, withUser } from "@/lib/db/client";
 import { brainSummaries } from "@/lib/db/schema";
 import { loadBrainMembership, updateBrainSummary } from "@/lib/pipeline/brain-store";
+import { withAiQuota } from "@/lib/quota/route";
 import { databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
 
 type Context = { params: Promise<{ id: string }> };
@@ -47,8 +48,12 @@ export async function POST(_request: Request, { params }: Context) {
     return jsonError(409, "Belum ada rekaman yang selesai diproses di brain ini.");
   }
 
+  return withAiQuota(db, user.id, () => startBrainSummary(db, user.id, id));
+}
+
+async function startBrainSummary(db: string, userId: string, id: string): Promise<Response> {
   // Klaim atomik: hanya satu permintaan yang menang bila dua klik datang bersamaan.
-  const claimed = await withUser(db, user.id, (tx) =>
+  const claimed = await withUser(db, userId, (tx) =>
     tx
       .insert(brainSummaries)
       .values({ brainId: id, status: "processing" })
@@ -62,10 +67,10 @@ export async function POST(_request: Request, { params }: Context) {
   if (claimed.length === 0) return jsonError(409, "Ringkasan sedang disusun.");
 
   try {
-    await env.BRAIN.create({ id: `${id}-brain-${Date.now()}`, params: { brainId: id, ownerId: user.id } });
+    await env.BRAIN.create({ id: `${id}-brain-${Date.now()}`, params: { brainId: id, ownerId: userId } });
   } catch {
     // Tanpa ini status "processing" macet dan tombol terkunci sampai batas waktu.
-    await updateBrainSummary(db, user.id, id, { status: "failed", error: "Penyusunan tidak bisa dimulai. Coba lagi." });
+    await updateBrainSummary(db, userId, id, { status: "failed", error: "Penyusunan tidak bisa dimulai. Coba lagi." });
     return jsonError(502, "Penyusunan tidak bisa dimulai. Coba lagi.");
   }
   return Response.json({ status: "processing" }, { status: 202 });

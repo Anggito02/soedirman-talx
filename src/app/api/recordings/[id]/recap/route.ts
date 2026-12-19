@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { readAsUser, withUser } from "@/lib/db/client";
 import { recaps } from "@/lib/db/schema";
+import { withAiQuota } from "@/lib/quota/route";
 import { databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
 
 type Context = { params: Promise<{ id: string }> };
@@ -74,12 +75,14 @@ export async function POST(_request: Request, { params }: Context) {
     Date.now() - state.recap_updated_at.getTime() < STALE_MS;
   if (busy) return jsonError(409, "Rekap sedang dibuat.");
 
-  await withUser(db, user.id, (tx) =>
-    tx
-      .insert(recaps)
-      .values({ recordingId: id, status: "processing" })
-      .onConflictDoUpdate({ target: recaps.recordingId, set: { status: "processing", error: null } }),
-  );
-  await env.RECAP.create({ id: `${id}-rekap-${Date.now()}`, params: { recordingId: id, ownerId: user.id } });
-  return Response.json({ status: "processing" }, { status: 202 });
+  return withAiQuota(db, user.id, async () => {
+    await withUser(db, user.id, (tx) =>
+      tx
+        .insert(recaps)
+        .values({ recordingId: id, status: "processing" })
+        .onConflictDoUpdate({ target: recaps.recordingId, set: { status: "processing", error: null } }),
+    );
+    await env.RECAP.create({ id: `${id}-rekap-${Date.now()}`, params: { recordingId: id, ownerId: user.id } });
+    return Response.json({ status: "processing" }, { status: 202 });
+  });
 }

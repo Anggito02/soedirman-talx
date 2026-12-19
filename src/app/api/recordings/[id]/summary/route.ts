@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { withAiQuota } from "@/lib/quota/route";
 import { requestResummary, requestSummary, undoQueued } from "@/lib/recordings/summary-request";
 import { databaseUrl, isUuid, jsonError, requireUser, startPipeline } from "@/lib/recordings/server";
 
@@ -28,20 +29,22 @@ export async function POST(request: Request, { params }: Context) {
   if (!isUuid(id)) return jsonError(404, "Rekaman tidak ditemukan.");
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return jsonError(400, "Jenis sesi tidak dikenal.");
-  if (parsed.data.ulang) {
-    const outcome = await requestResummary(databaseUrl(), user.id, id);
-    if (outcome === "jeda") {
-      return jsonError(429, "Summary rekaman ini baru saja disusun. Coba susun ulang lagi sekitar 10 menit lagi.");
-    }
-    if (outcome !== "antre") {
-      return jsonError(409, "Summary rekaman ini tidak perlu disusun ulang, atau sedang diproses.");
-    }
-    return start(id, user.id, "done", { resummarize: true });
-  }
+  if (parsed.data.ulang) return withAiQuota(databaseUrl(), user.id, () => resummarize(id, user.id));
   if (!(await requestSummary(databaseUrl(), user.id, id, parsed.data))) {
     return jsonError(409, "Summary rekaman ini sudah diminta atau transkripnya belum siap.");
   }
   return start(id, user.id, "transcribed");
+}
+
+async function resummarize(id: string, userId: string): Promise<Response> {
+  const outcome = await requestResummary(databaseUrl(), userId, id);
+  if (outcome === "jeda") {
+    return jsonError(429, "Summary rekaman ini baru saja disusun. Coba susun ulang lagi sekitar 10 menit lagi.");
+  }
+  if (outcome !== "antre") {
+    return jsonError(409, "Summary rekaman ini tidak perlu disusun ulang, atau sedang diproses.");
+  }
+  return start(id, userId, "done", { resummarize: true });
 }
 
 async function start(id: string, userId: string, previous: "transcribed" | "done", options: { resummarize?: boolean } = {}) {

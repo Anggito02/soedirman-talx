@@ -6,6 +6,8 @@ import { aiSuggestDeps } from "@/lib/connections/ai";
 import { listSuggestions } from "@/lib/connections/store";
 import { suggestConnections } from "@/lib/connections/suggest";
 import { readAsUser } from "@/lib/db/client";
+import { aiQuotaExceeded } from "@/lib/quota/route";
+import { takeAiQuota } from "@/lib/quota/store";
 import { databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
 
 type Context = { params: Promise<{ id: string }> };
@@ -30,6 +32,7 @@ export async function POST(_request: Request, { params }: Context) {
   const own = ownRow.safeParse(rows[0]);
   if (!own.success) return jsonError(404, "Rekaman tidak ditemukan.");
   if (own.data.status !== "done") return jsonError(409, "Saran koneksi bisa dicari setelah rekaman selesai diproses.");
+  if (!(await takeAiQuota(db, user.id))) return aiQuotaExceeded();
   try {
     const result = await suggestConnections(db, user.id, id, aiSuggestDeps(aiRunner(env.AI), textGenerator(env), db, user.id, id));
     return Response.json({ ...result, suggestions: await listSuggestions(db, user.id, id) });

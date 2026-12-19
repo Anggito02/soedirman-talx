@@ -1581,4 +1581,9 @@ export const EN: Record<string, string> = {
     "Drag a concept, or select it with Tab and use the arrow keys, to move it. Click a concept to change its name, definition, or cloud.",
   "Tutup tanpa menyimpan":
     "Close without saving",
+  // Bagian 39: batas harian.
+  "Batas hari ini sudah tercapai: 10 rekaman atau 5 jam audio per hari. Coba lagi besok.":
+    "You have reached today's limit: 10 recordings or 5 hours of audio per day. Try again tomorrow.",
+  "Batas hari ini sudah tercapai: 20 permintaan AI tambahan per hari. Coba lagi besok.":
+    "You have reached today's limit: 20 extra AI requests per day. Try again tomorrow.",
 };

@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { readAsUser, withUser } from "@/lib/db/client";
 import { brainRecordings } from "@/lib/db/schema";
-import { startBrainVersion } from "@/lib/brains/versions";
+import { requestBrainVersion } from "@/lib/brains/versions";
 import { databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
 
 type Context = { params: Promise<{ id: string; recordingId: string }> };
@@ -42,8 +42,8 @@ export async function PUT(_request: Request, { params }: Context) {
     );
     const target = targetRow.safeParse(rows[0]);
     if (target.success && target.data.type === "collective" && target.data.status === "done") {
-      // Gagal memulai tidak membatalkan keanggotaan; status gagalnya tercatat dan bisa diulang dari halaman rekaman.
-      await startBrainVersion(db, user.id, id, recordingId);
+      // Gagal memulai atau jatah harian habis tidak membatalkan keanggotaan; versinya bisa disusun dari halaman rekaman.
+      await requestBrainVersion(db, user.id, id, recordingId);
     }
   }
   return new Response(null, { status: 204 });

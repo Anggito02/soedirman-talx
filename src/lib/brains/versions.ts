@@ -1,7 +1,9 @@
 import { env } from "cloudflare:workers";
 import { sql } from "drizzle-orm";
-import { withUser } from "@/lib/db/client";
+import { z } from "zod";
+import { readAsUser, withUser } from "@/lib/db/client";
 import { summaryJobs } from "@/lib/db/schema";
+import { returnAiQuota, takeAiQuota } from "@/lib/quota/store";
 import { updateSummaryJob } from "@/lib/pipeline/brain-recording";
 
 /**
@@ -16,6 +18,19 @@ const STALE_MS = 35 * 60_000;
 const COOLDOWN_MS = 60_000;
 
 export type StartResult = "started" | "busy" | "cooldown" | "failed";
+
+/** Penyusunan atas permintaan pengguna: memakai satu jatah harian, yang kembali bila penyusunannya tidak jadi dimulai. */
+export async function requestBrainVersion(
+  databaseUrl: string,
+  userId: string,
+  brainId: string,
+  recordingId: string,
+): Promise<StartResult | "quota"> {
+  if (!(await takeAiQuota(databaseUrl, userId))) return "quota";
+  const result = await startBrainVersion(databaseUrl, userId, brainId, recordingId);
+  if (result !== "started") await returnAiQuota(databaseUrl, userId);
+  return result;
+}
 
 export async function startBrainVersion(
   databaseUrl: string,
@@ -37,12 +52,12 @@ export async function startBrainVersion(
       .returning({ status: summaryJobs.status }),
   );
   if (claimed.length === 0) {
-    const [current] = await withUser(databaseUrl, userId, (tx) =>
-      tx
-        .select({ status: summaryJobs.status })
-        .from(summaryJobs)
-        .where(sql`${summaryJobs.brainId} = ${brainId} and ${summaryJobs.recordingId} = ${recordingId}`),
+    const rows = await readAsUser(
+      databaseUrl,
+      userId,
+      (q) => q`select status from summary_jobs where brain_id = ${brainId} and recording_id = ${recordingId}`,
     );
+    const current = z.array(z.object({ status: z.string() })).parse(rows)[0];
     return current?.status === "processing" ? "busy" : "cooldown";
   }
   try {

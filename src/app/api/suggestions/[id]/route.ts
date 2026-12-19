@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { readAsUser } from "@/lib/db/client";
-import { startBrainVersion } from "@/lib/brains/versions";
+import { requestBrainVersion } from "@/lib/brains/versions";
 import { decideSuggestion } from "@/lib/connections/store";
 import { databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
 
@@ -51,7 +51,7 @@ export async function PATCH(request: Request, { params }: Context) {
   );
   const target = targetRow.safeParse(rows[0]);
   if (target.success && target.data.type === "collective" && target.data.status === "done") {
-    await startBrainVersion(db, user.id, decided.brainId, decided.recordingId);
+    await requestBrainVersion(db, user.id, decided.brainId, decided.recordingId);
   }
   return Response.json({ status: "accepted", brainId: decided.brainId });
 }
