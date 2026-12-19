@@ -1,8 +1,9 @@
 import { env } from "cloudflare:workers";
-import { z } from "zod";
+import { userRoute } from "@/lib/api/route";
+import { isUuid, jsonError } from "@/lib/api/server";
 import { textGenerator } from "@/lib/ai/text";
 import { AiProviderError } from "@/lib/ai/workers-ai";
-import { readAsUser } from "@/lib/db/client";
+import { readOwnRecording } from "@/lib/recordings/store";
 import {
   buildKhusus,
   claimKhusus,
@@ -11,6 +12,7 @@ import {
   inRetryCooldown,
   keepOldContent,
   needsKhususUpgrade,
+  readSummaryLayers,
   releaseKhusus,
   releaseKhususWithCooldown,
   saveKhusus,
@@ -19,9 +21,6 @@ import { summarySchema } from "@/lib/pipeline/schemas";
 import { loadExtractions, loadJob, loadSegmentSeqs, logUsage } from "@/lib/pipeline/store";
 import { aiQuotaExceeded } from "@/lib/quota/route";
 import { takeAiQuota } from "@/lib/quota/store";
-import { databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
-
-type Context = { params: Promise<{ id: string }> };
 
 /**
  * Menyusun bagian khusus per jenis sesi untuk rekaman yang diproses sebelum fitur ini ada (docs/PLAN.md bagian 23),
@@ -30,37 +29,24 @@ type Context = { params: Promise<{ id: string }> };
  * memproses ulang audio.
  * Satu panggilan AI di permintaan ini; klaim atomik sebelumnya mencegah panggilan ganda dari permintaan serentak.
  */
-export async function POST(_request: Request, { params }: Context) {
-  const user = await requireUser();
-  if (user instanceof Response) return user;
-  const { id } = await params;
+export const POST = userRoute<{ id: string }>(async ({ params, user, db }) => {
+  const { id } = params;
   if (!isUuid(id)) return jsonError(404, "Rekaman tidak ditemukan.");
-  const db = databaseUrl();
 
   try {
-    const statusRows = await readAsUser(
-      db,
-      user.id,
-      (sql) => sql`select status from recordings where id = ${id} and owner_id = ${user.id}`,
-    );
-    const rec = z.array(z.object({ status: z.string() })).parse(statusRows)[0];
+    const rec = await readOwnRecording(db, user.id, id);
     if (!rec) return jsonError(404, "Rekaman tidak ditemukan.");
     if (rec.status !== "done") return jsonError(409, "Rekaman ini belum selesai diproses.");
 
     const job = await loadJob(db, user.id, id);
     if (!hasFormat(job.sessionType)) return jsonError(409, "Jenis sesi ini tidak punya bagian khusus.");
     const target = { recordingId: id, brainId: job.mainBrainId };
-    const rows = await readAsUser(
-      db,
-      user.id,
-      (sql) => sql`select layers from summaries where recording_id = ${id} and brain_id = ${job.mainBrainId}`,
-    );
-    const row = z.array(z.object({ layers: z.unknown() })).parse(rows)[0];
-    const parsed = row ? summarySchema.safeParse(row.layers) : null;
-    if (!parsed?.success) return jsonError(409, "Summary rekaman ini belum ada.");
+    const layers = await readSummaryLayers(db, user.id, target);
+    const parsed = summarySchema.safeParse(layers);
+    if (!parsed.success) return jsonError(409, "Summary rekaman ini belum ada.");
     if (parsed.data.khusus && !needsKhususUpgrade(parsed.data.khusus)) return jsonError(409, "Bagian khusus rekaman ini sudah ada.");
     // Jeda setelah percobaan tanpa hasil (docs/PLAN.md bagian 33); klaim atomik di bawah juga memeriksanya.
-    if (inRetryCooldown(row?.layers)) {
+    if (inRetryCooldown(layers)) {
       return jsonError(429, "Percobaan sebelumnya belum menemukan bahan mind map. Coba lagi sekitar 10 menit lagi.");
     }
 
@@ -106,4 +92,4 @@ export async function POST(_request: Request, { params }: Context) {
     }
     return jsonError(503, "Bagian khusus gagal disusun. Coba lagi beberapa saat lagi.");
   }
-}
+});

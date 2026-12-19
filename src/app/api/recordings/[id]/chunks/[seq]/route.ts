@@ -1,20 +1,16 @@
 import { env } from "cloudflare:workers";
-import { z } from "zod";
-import { readAsUser, withUser } from "@/lib/db/client";
-import { recordingChunks } from "@/lib/db/schema";
+import { userRoute } from "@/lib/api/route";
+import { isUuid, jsonError } from "@/lib/api/server";
+import { chunkKey } from "@/lib/recordings/server";
+import { readOwnRecording, saveChunk } from "@/lib/recordings/store";
 import { KIND_MIME, MAX_CHUNK_BYTES, MAX_DURATION_MS, sniffAudioKind } from "@/lib/recordings/limits";
-import { chunkKey, databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
-
-type Context = { params: Promise<{ id: string; seq: string }> };
 
 /**
  * Mengunggah satu potongan audio. Aman diulang: potongan dengan nomor yang sama ditimpa, sehingga
  * browser bisa mengirim ulang potongan yang gagal tanpa membuat duplikat.
  */
-export async function PUT(request: Request, { params }: Context) {
-  const user = await requireUser();
-  if (user instanceof Response) return user;
-  const { id, seq: seqText } = await params;
+export const PUT = userRoute<{ id: string; seq: string }>(async ({ request, params, user, db }) => {
+  const { id, seq: seqText } = params;
   const seq = Number(seqText);
   if (!isUuid(id) || !Number.isInteger(seq) || seq < 0 || seq > 500) return jsonError(404, "Potongan tidak dikenal.");
 
@@ -34,14 +30,8 @@ export async function PUT(request: Request, { params }: Context) {
   if (!Number.isFinite(declared) || declared <= 0) return jsonError(411, "Ukuran potongan tidak diketahui.");
   if (declared > MAX_CHUNK_BYTES) return jsonError(413, "Potongan terlalu besar.");
 
-  const db = databaseUrl();
   // Hanya pemilik: anggota Collective Brain bisa membaca rekaman, tetapi tidak boleh menitipkan audio ke R2.
-  const rows = await readAsUser(
-    db,
-    user.id,
-    (sql) => sql`select status, layout from recordings where id = ${id} and owner_id = ${user.id}`,
-  );
-  const rec = z.array(z.object({ status: z.string(), layout: z.string() })).parse(rows)[0];
+  const rec = await readOwnRecording(db, user.id, id);
   if (!rec) return jsonError(404, "Rekaman tidak ditemukan.");
   if (rec.status !== "uploading") return jsonError(409, "Rekaman ini sudah selesai di-upload.");
 
@@ -58,14 +48,6 @@ export async function PUT(request: Request, { params }: Context) {
 
   const key = chunkKey(user.id, id, seq);
   await env.AUDIO.put(key, body, { httpMetadata: { contentType: mimeType } });
-  await withUser(db, user.id, (tx) =>
-    tx
-      .insert(recordingChunks)
-      .values({ recordingId: id, seq, r2Key: key, mimeType, sizeBytes: body.byteLength, startMs, endMs })
-      .onConflictDoUpdate({
-        target: [recordingChunks.recordingId, recordingChunks.seq],
-        set: { r2Key: key, mimeType, sizeBytes: body.byteLength, startMs, endMs, transcribedAt: null },
-      }),
-  );
+  await saveChunk(db, user.id, id, { seq, r2Key: key, mimeType, sizeBytes: body.byteLength, startMs, endMs });
   return new Response(null, { status: 204 });
-}
+});

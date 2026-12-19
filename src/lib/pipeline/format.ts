@@ -256,6 +256,16 @@ export async function claimKhusus(databaseUrl: string, userId: string, target: T
   return claimed.length > 0;
 }
 
+/** Semua lapis summary itu apa adanya (belum divalidasi), atau `undefined` bila belum ada. */
+export async function readSummaryLayers(databaseUrl: string, userId: string, target: Target): Promise<unknown> {
+  const rows = await readAsUser(
+    databaseUrl,
+    userId,
+    (q) => q`select layers from summaries where recording_id = ${target.recordingId} and brain_id = ${target.brainId}`,
+  );
+  return z.array(z.object({ layers: z.unknown() })).parse(rows)[0]?.layers;
+}
+
 /** Bagian khusus yang sudah tersimpan untuk summary itu, atau `null`. */
 export async function loadKhusus(databaseUrl: string, userId: string, target: Target): Promise<Khusus | null> {
   const rows = await readAsUser(

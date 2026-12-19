@@ -1,31 +1,8 @@
 import { env } from "cloudflare:workers";
-import { getSessionUser, type SessionUser } from "@/lib/auth/server";
 
-/** Kebutuhan bersama rute API rekaman. Hanya untuk kode server. */
-
-export function databaseUrl(): string {
-  const url = env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL belum diisi");
-  return url;
-}
-
-export function jsonError(status: number, message: string): Response {
-  return Response.json({ error: message }, { status, headers: { "cache-control": "no-store" } });
-}
-
-/** Pengguna dari sesi server, atau balasan 401 yang siap dikembalikan. */
-export async function requireUser(): Promise<SessionUser | Response> {
-  const user = await getSessionUser();
-  return user ?? jsonError(401, "Silakan masuk dulu.");
-}
+/** Kebutuhan server khusus rekaman. Yang dipakai semua rute ada di `@/lib/api/server`. */
 
 export { chunkKey, chunkPrefix } from "./keys";
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export function isUuid(value: string): boolean {
-  return UUID.test(value);
-}
 
 /** Memulai alur pemrosesan untuk satu rekaman; `resummarize` menyusun ulang summary dasar (docs/PLAN.md bagian 30). */
 export async function startPipeline(recordingId: string, ownerId: string, options: { resummarize?: boolean } = {}): Promise<string> {

@@ -1,42 +1,27 @@
-import { and, eq } from "drizzle-orm";
-import { withUser } from "@/lib/db/client";
-import { glossaryTerms } from "@/lib/db/schema";
+import { parseBody, userRoute } from "@/lib/api/route";
+import { isUuid, jsonError } from "@/lib/api/server";
 import { updateTermSchema } from "@/lib/glossary/schemas";
-import { databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
-
-type Context = { params: Promise<{ id: string; termId: string }> };
+import { deleteTerm, updateTerm } from "@/lib/glossary/store";
 
 /** Mengubah istilah, ejaan lain, arti, atau bahasa. */
-export async function PATCH(request: Request, { params }: Context) {
-  const user = await requireUser();
-  if (user instanceof Response) return user;
-  const { id, termId } = await params;
+export const PATCH = userRoute<{ id: string; termId: string }>(async ({ request, params, user, db }) => {
+  const { id, termId } = params;
   if (!isUuid(id) || !isUuid(termId)) return jsonError(404, "Istilah tidak ditemukan.");
-  const parsed = updateTermSchema.safeParse(await request.json().catch(() => null));
+  const parsed = await parseBody(request, updateTermSchema);
   if (!parsed.success) return jsonError(400, parsed.error.issues[0]?.message ?? "Data istilah tidak valid.");
-  const updated = await withUser(databaseUrl(), user.id, (tx) =>
-    tx
-      .update(glossaryTerms)
-      .set({ ...parsed.data, updatedAt: new Date() })
-      .where(and(eq(glossaryTerms.id, termId), eq(glossaryTerms.brainId, id)))
-      .returning({ id: glossaryTerms.id }),
-  ).catch(() => null);
-  if (updated === null) return jsonError(409, "Istilah ini sudah ada di kamus.");
-  if (updated.length === 0) return jsonError(404, "Istilah tidak ditemukan.");
+  let updated: boolean;
+  try {
+    updated = await updateTerm(db, user.id, id, termId, parsed.data);
+  } catch {
+    return jsonError(409, "Istilah ini sudah ada di kamus.");
+  }
+  if (!updated) return jsonError(404, "Istilah tidak ditemukan.");
   return Response.json({ id: termId });
-}
+});
 
-export async function DELETE(_request: Request, { params }: Context) {
-  const user = await requireUser();
-  if (user instanceof Response) return user;
-  const { id, termId } = await params;
+export const DELETE = userRoute<{ id: string; termId: string }>(async ({ params, user, db }) => {
+  const { id, termId } = params;
   if (!isUuid(id) || !isUuid(termId)) return jsonError(404, "Istilah tidak ditemukan.");
-  const deleted = await withUser(databaseUrl(), user.id, (tx) =>
-    tx
-      .delete(glossaryTerms)
-      .where(and(eq(glossaryTerms.id, termId), eq(glossaryTerms.brainId, id)))
-      .returning({ id: glossaryTerms.id }),
-  );
-  if (deleted.length === 0) return jsonError(404, "Istilah tidak ditemukan.");
+  if (!(await deleteTerm(db, user.id, id, termId))) return jsonError(404, "Istilah tidak ditemukan.");
   return new Response(null, { status: 204 });
-}
+});

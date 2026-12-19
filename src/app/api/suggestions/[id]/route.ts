@@ -1,13 +1,10 @@
 import { z } from "zod";
-import { readAsUser } from "@/lib/db/client";
-import { requestBrainVersion } from "@/lib/brains/versions";
+import { parseBody, userRoute } from "@/lib/api/route";
+import { isUuid, jsonError } from "@/lib/api/server";
+import { buildVersionAfterJoin } from "@/lib/brains/versions";
 import { decideSuggestion } from "@/lib/connections/store";
-import { databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
-
-type Context = { params: Promise<{ id: string }> };
 
 const decisionSchema = z.object({ status: z.enum(["accepted", "rejected"]) });
-const targetRow = z.object({ type: z.enum(["main", "private", "collective"]), status: z.string() });
 
 /** Galat Row Level Security dari Postgres (kode 42501), juga bila dibungkus galat Drizzle. */
 function isAccessDenied(cause: unknown): boolean {
@@ -24,14 +21,11 @@ function isAccessDenied(cause: unknown): boolean {
  * dengan perubahan status (aturan 4 tetap dijaga Row Level Security); untuk Collective Brain, versi timnya langsung
  * disusun. Penolakan disimpan supaya tidak disarankan lagi.
  */
-export async function PATCH(request: Request, { params }: Context) {
-  const user = await requireUser();
-  if (user instanceof Response) return user;
-  const { id } = await params;
+export const PATCH = userRoute<{ id: string }>(async ({ request, params, user, db }) => {
+  const { id } = params;
   if (!isUuid(id)) return jsonError(404, "Saran tidak ditemukan.");
-  const parsed = decisionSchema.safeParse(await request.json().catch(() => null));
+  const parsed = await parseBody(request, decisionSchema);
   if (!parsed.success) return jsonError(400, "Pilih terima atau tolak.");
-  const db = databaseUrl();
 
   let decided: { recordingId: string; brainId: string } | null;
   try {
@@ -44,14 +38,6 @@ export async function PATCH(request: Request, { params }: Context) {
   if (!decided) return jsonError(404, "Saran tidak ditemukan atau sudah diputuskan.");
   if (parsed.data.status === "rejected") return Response.json({ status: "rejected" });
 
-  const rows = await readAsUser(
-    db,
-    user.id,
-    (q) => q`select b.type, r.status from brains b, recordings r where b.id = ${decided.brainId} and r.id = ${decided.recordingId}`,
-  );
-  const target = targetRow.safeParse(rows[0]);
-  if (target.success && target.data.type === "collective" && target.data.status === "done") {
-    await requestBrainVersion(db, user.id, decided.brainId, decided.recordingId);
-  }
+  await buildVersionAfterJoin(db, user.id, decided.brainId, decided.recordingId);
   return Response.json({ status: "accepted", brainId: decided.brainId });
-}
+});

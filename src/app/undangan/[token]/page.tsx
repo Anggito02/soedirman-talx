@@ -1,30 +1,19 @@
 import { env } from "cloudflare:workers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { JoinBrainButton } from "@/components/brains/join-brain-button";
 import { getAccount } from "@/lib/account/bootstrap";
 import { safeNextPath } from "@/lib/auth/next-path";
 import { getSessionUser } from "@/lib/auth/server";
 import { ROLE_LABEL, ROLE_NOTE } from "@/lib/brains/labels";
-import { readAsUser } from "@/lib/db/client";
+import { peekInvite, type InvitePreview } from "@/lib/brains/queries";
 import { getT } from "@/lib/i18n/server";
-
 
 export async function generateMetadata() {
   const t = await getT();
   return { title: `${t("Undangan")} — Soedirman-Talx` };
 }
-
-const inviteRow = z.object({
-  brain_id: z.string(),
-  brain_name: z.string(),
-  role: z.enum(["owner", "editor", "viewer"]),
-  inviter: z.string(),
-  valid: z.boolean(),
-  member: z.boolean(),
-});
 
 /**
  * Halaman tautan undangan Collective Brain. Tamu diarahkan masuk lebih dulu lalu kembali ke sini; pengguna yang sudah
@@ -39,11 +28,10 @@ export default async function UndanganPage({ params }: { params: Promise<{ token
   const databaseUrl = env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL belum diisi");
 
-  let invite: z.infer<typeof inviteRow> | null = null;
+  let invite: InvitePreview | null = null;
   if (path) {
     await getAccount(databaseUrl, user);
-    const rows = await readAsUser(databaseUrl, user.id, (sql) => sql`select * from peek_brain_invite(${token})`);
-    invite = inviteRow.safeParse(rows[0]).data ?? null;
+    invite = await peekInvite(databaseUrl, user.id, token);
   }
 
   return (

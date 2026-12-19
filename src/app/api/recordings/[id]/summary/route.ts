@@ -1,9 +1,9 @@
 import { z } from "zod";
+import { parseBody, userRoute } from "@/lib/api/route";
+import { databaseUrl, isUuid, jsonError } from "@/lib/api/server";
+import { startPipeline } from "@/lib/recordings/server";
 import { withAiQuota } from "@/lib/quota/route";
 import { requestResummary, requestSummary, undoQueued } from "@/lib/recordings/summary-request";
-import { databaseUrl, isUuid, jsonError, requireUser, startPipeline } from "@/lib/recordings/server";
-
-type Context = { params: Promise<{ id: string }> };
 
 const bodySchema = z.object({
   sessionType: z.enum(["learning", "interview", "meeting", "other"]).optional(),
@@ -22,19 +22,17 @@ const bodySchema = z.object({
  *
  * Bila rantai gagal dimulai, status rekaman dikembalikan (bagian 36), jadi tombolnya bisa diklik lagi.
  */
-export async function POST(request: Request, { params }: Context) {
-  const user = await requireUser();
-  if (user instanceof Response) return user;
-  const { id } = await params;
+export const POST = userRoute<{ id: string }>(async ({ request, params, user, db }) => {
+  const { id } = params;
   if (!isUuid(id)) return jsonError(404, "Rekaman tidak ditemukan.");
-  const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
+  const parsed = await parseBody(request, bodySchema, {});
   if (!parsed.success) return jsonError(400, "Jenis sesi tidak dikenal.");
-  if (parsed.data.ulang) return withAiQuota(databaseUrl(), user.id, () => resummarize(id, user.id));
-  if (!(await requestSummary(databaseUrl(), user.id, id, parsed.data))) {
+  if (parsed.data.ulang) return withAiQuota(db, user.id, () => resummarize(id, user.id));
+  if (!(await requestSummary(db, user.id, id, parsed.data))) {
     return jsonError(409, "Summary rekaman ini sudah diminta atau transkripnya belum siap.");
   }
   return start(id, user.id, "transcribed");
-}
+});
 
 async function resummarize(id: string, userId: string): Promise<Response> {
   const outcome = await requestResummary(databaseUrl(), userId, id);

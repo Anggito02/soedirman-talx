@@ -1,11 +1,9 @@
-import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { getAccount } from "@/lib/account/bootstrap";
-import { withUser } from "@/lib/db/client";
-import { profiles } from "@/lib/db/schema";
+import { parseBody, userRoute } from "@/lib/api/route";
+import { jsonError } from "@/lib/api/server";
+import { getAccount, saveLocale } from "@/lib/account/bootstrap";
 import { getLocale } from "@/lib/i18n/server";
 import { LOCALE_COOKIE, LOCALE_MAX_AGE, LOCALES, readLocale, type Locale } from "@/lib/i18n/locales";
-import { databaseUrl, jsonError, requireUser } from "@/lib/recordings/server";
 
 const bodySchema = z.object({ locale: z.enum(LOCALES).optional() });
 
@@ -23,22 +21,11 @@ function withLocaleCookie(locale: Locale): Response {
  * ini. Tanpa `locale` (dipanggil setelah masuk): menyamakan cookie perangkat ini dengan pilihan di profil, atau
  * menyimpan bahasa perangkat ke profil bila akun belum pernah memilih.
  */
-export async function POST(request: Request) {
-  const user = await requireUser();
-  if (user instanceof Response) return user;
-  const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
+export const POST = userRoute(async ({ request, user, db }) => {
+  const parsed = await parseBody(request, bodySchema, {});
   if (!parsed.success) return jsonError(400, "Bahasa tidak dikenal.");
-  const db = databaseUrl();
   await getAccount(db, user);
-  // Satu UPDATE: pilihan baru menimpa; tanpa pilihan, bahasa di profil dipertahankan dan bahasa perangkat hanya
-  // mengisi bila profil belum punya. Dua perangkat yang menyimpan bersamaan tidak saling menimpa diam-diam.
   const device = await getLocale();
-  const [row] = await withUser(db, user.id, (tx) =>
-    tx
-      .update(profiles)
-      .set({ locale: parsed.data.locale ?? sql`coalesce(${profiles.locale}, ${device})` })
-      .where(eq(profiles.id, user.id))
-      .returning({ locale: profiles.locale }),
-  );
-  return withLocaleCookie(readLocale(row?.locale) ?? parsed.data.locale ?? device);
-}
+  const saved = await saveLocale(db, user.id, parsed.data.locale, device);
+  return withLocaleCookie(readLocale(saved) ?? parsed.data.locale ?? device);
+});

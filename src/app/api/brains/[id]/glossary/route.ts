@@ -1,36 +1,28 @@
-import { withUser } from "@/lib/db/client";
-import { glossaryTerms } from "@/lib/db/schema";
+import { parseBody, userRoute } from "@/lib/api/route";
+import { isUuid, jsonError, jsonNoStore } from "@/lib/api/server";
 import { listGlossary } from "@/lib/glossary/queries";
 import { createTermSchema } from "@/lib/glossary/schemas";
-import { databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
-
-type Context = { params: Promise<{ id: string }> };
+import { addTerm } from "@/lib/glossary/store";
 
 /** Daftar istilah sebuah brain. */
-export async function GET(_request: Request, { params }: Context) {
-  const user = await requireUser();
-  if (user instanceof Response) return user;
-  const { id } = await params;
+export const GET = userRoute<{ id: string }>(async ({ params, user, db }) => {
+  const { id } = params;
   if (!isUuid(id)) return jsonError(404, "Brain tidak ditemukan.");
-  return Response.json(await listGlossary(databaseUrl(), user.id, id), { headers: { "cache-control": "no-store" } });
-}
+  return jsonNoStore(await listGlossary(db, user.id, id));
+});
 
 /** Menambah istilah. Brain milik orang lain ditolak oleh Row Level Security. */
-export async function POST(request: Request, { params }: Context) {
-  const user = await requireUser();
-  if (user instanceof Response) return user;
-  const { id } = await params;
+export const POST = userRoute<{ id: string }>(async ({ request, params, user, db }) => {
+  const { id } = params;
   if (!isUuid(id)) return jsonError(404, "Brain tidak ditemukan.");
-  const parsed = createTermSchema.safeParse(await request.json().catch(() => null));
+  const parsed = await parseBody(request, createTermSchema);
   if (!parsed.success) return jsonError(400, parsed.error.issues[0]?.message ?? "Data istilah tidak valid.");
-  const created = await withUser(databaseUrl(), user.id, (tx) =>
-    tx
-      .insert(glossaryTerms)
-      .values({ brainId: id, ...parsed.data })
-      .onConflictDoNothing()
-      .returning({ id: glossaryTerms.id }),
-  ).catch(() => null);
-  if (created === null) return jsonError(404, "Brain tidak ditemukan.");
-  if (created.length === 0) return jsonError(409, "Istilah ini sudah ada di kamus.");
-  return Response.json({ id: created[0].id }, { status: 201 });
-}
+  let termId: string | null;
+  try {
+    termId = await addTerm(db, user.id, id, parsed.data);
+  } catch {
+    return jsonError(404, "Brain tidak ditemukan.");
+  }
+  if (termId === null) return jsonError(409, "Istilah ini sudah ada di kamus.");
+  return Response.json({ id: termId }, { status: 201 });
+});

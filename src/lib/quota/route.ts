@@ -1,4 +1,4 @@
-import { jsonError } from "@/lib/recordings/server";
+import { jsonError } from "@/lib/api/server";
 import { returnAiQuota, takeAiQuota } from "./store";
 
 /** Batas harian di rute API (docs/PLAN.md bagian 39). Hanya untuk kode server. */

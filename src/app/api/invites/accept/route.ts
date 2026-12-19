@@ -1,13 +1,11 @@
-import { sql } from "drizzle-orm";
-import { z } from "zod";
 import { getAccount } from "@/lib/account/bootstrap";
-import { withUser } from "@/lib/db/client";
 import { acceptInviteSchema } from "@/lib/brains/schemas";
-import { databaseUrl, jsonError, requireUser } from "@/lib/recordings/server";
+import { acceptInvite } from "@/lib/brains/store";
+import { databaseUrl, jsonError, requireUser } from "@/lib/api/server";
 
 /**
- * Menerima tautan undangan Collective Brain: pengguna yang masuk menjadi anggota dengan peran undangan. Lewat fungsi
- * database `accept_brain_invite` karena calon anggota belum bisa membaca brain-nya. Aman diulang.
+ * Menerima tautan undangan Collective Brain: pengguna yang masuk menjadi anggota dengan peran undangan. Aman diulang.
+ * Tidak memakai `userRoute`, karena formulir tanpa JavaScript dialihkan ke halaman masuk, bukan dibalas 401.
  */
 export async function POST(request: Request) {
   // Formulir biasa (tombol ditekan sebelum JavaScript halaman siap) dibalas dengan pengalihan, bukan JSON.
@@ -23,13 +21,9 @@ export async function POST(request: Request) {
   // Profil harus ada lebih dulu (pengguna yang baru mendaftar langsung membuka tautan undangan).
   await getAccount(db, user);
   try {
-    const rows = await withUser(db, user.id, async (tx) => {
-      const result = await tx.execute(sql`select accept_brain_invite(${parsed.data.token}) as brain_id`);
-      return result.rows;
-    });
-    const row = z.object({ brain_id: z.string() }).parse(rows[0]);
-    if (fromForm) return Response.redirect(new URL(`/brain/${row.brain_id}`, request.url), 303);
-    return Response.json({ brainId: row.brain_id });
+    const brainId = await acceptInvite(db, user.id, parsed.data.token);
+    if (fromForm) return Response.redirect(new URL(`/brain/${brainId}`, request.url), 303);
+    return Response.json({ brainId });
   } catch {
     if (fromForm) return Response.redirect(new URL(`/undangan/${parsed.data.token}`, request.url), 303);
     return jsonError(404, "Undangan tidak berlaku lagi. Minta link baru ke pemilik brain.");

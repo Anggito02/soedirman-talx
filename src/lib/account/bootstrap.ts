@@ -101,3 +101,19 @@ export async function ensureAccount(databaseUrl: string, user: { id: string; nam
     };
   });
 }
+
+/**
+ * Menyimpan bahasa akun dalam satu UPDATE: pilihan baru menimpa; tanpa pilihan, bahasa di profil dipertahankan dan
+ * bahasa perangkat hanya mengisi bila profil belum punya. Dua perangkat yang menyimpan bersamaan tidak saling menimpa
+ * diam-diam. @returns bahasa yang tersimpan di profil.
+ */
+export async function saveLocale(databaseUrl: string, userId: string, chosen: string | undefined, device: string): Promise<string | null> {
+  const [row] = await withUser(databaseUrl, userId, (tx) =>
+    tx
+      .update(profiles)
+      .set({ locale: chosen ?? sql`coalesce(${profiles.locale}, ${device})` })
+      .where(eq(profiles.id, userId))
+      .returning({ locale: profiles.locale }),
+  );
+  return row?.locale ?? null;
+}

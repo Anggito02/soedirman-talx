@@ -204,3 +204,33 @@ export async function loadConceptEdits(
   }
   return result;
 }
+
+const summaryStatusRow = z.object({ status: z.enum(["processing", "done", "failed"]), error: z.string().nullable() });
+
+/** Status summary brain untuk dipantau halaman brain; `null` bila belum pernah disusun. */
+export async function readBrainSummaryStatus(databaseUrl: string, userId: string, brainId: string) {
+  const rows = await readAsUser(databaseUrl, userId, (sql) => sql`select status, error from brain_summaries where brain_id = ${brainId}`);
+  return summaryStatusRow.safeParse(rows[0]).data ?? null;
+}
+
+/**
+ * Summary yang "sedang disusun" selama ini dianggap macet (lebih lama dari waktu terburuk workflow, sekitar 31 menit)
+ * dan boleh dimulai ulang.
+ */
+const STALE_MS = 40 * 60_000;
+
+/** Klaim atomik penyusunan summary brain: hanya satu permintaan yang menang bila dua klik datang bersamaan. */
+export async function claimBrainSummary(databaseUrl: string, userId: string, brainId: string): Promise<boolean> {
+  const claimed = await withUser(databaseUrl, userId, (tx) =>
+    tx
+      .insert(brainSummaries)
+      .values({ brainId, status: "processing" })
+      .onConflictDoUpdate({
+        target: brainSummaries.brainId,
+        set: { status: "processing", error: null, updatedAt: new Date() },
+        setWhere: sql`${brainSummaries.status} <> 'processing' or ${brainSummaries.updatedAt} < ${new Date(Date.now() - STALE_MS)}`,
+      })
+      .returning({ brainId: brainSummaries.brainId }),
+  );
+  return claimed.length > 0;
+}

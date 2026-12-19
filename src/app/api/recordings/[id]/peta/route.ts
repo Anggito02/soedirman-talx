@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { userRoute } from "@/lib/api/route";
+import { isUuid, jsonError } from "@/lib/api/server";
 import { isSealedAiDoc } from "@/lib/maps/ai-seal";
 import { aiSealKey } from "@/lib/maps/ai-seal-key";
 import { MAP_KINDS } from "@/lib/maps/edit-doc";
@@ -13,9 +15,6 @@ import {
   takeOverMapLock,
   type MapTarget,
 } from "@/lib/maps/edit-store";
-import { databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
-
-type Context = { params: Promise<{ id: string }> };
 
 /**
  * Menyunting mind map dan peta konsep (docs/PLAN.md bagian 35). Satu rute untuk semua aksi, dibedakan `aksi`. Hak akses
@@ -45,10 +44,8 @@ const bodySchema = z.discriminatedUnion("aksi", [
   z.object({ aksi: z.literal("buka-versi"), ...target, versiId: z.uuid() }),
 ]);
 
-export async function POST(request: Request, { params }: Context) {
-  const user = await requireUser();
-  if (user instanceof Response) return user;
-  const { id } = await params;
+export const POST = userRoute<{ id: string }>(async ({ request, params, user, db }) => {
+  const { id } = params;
   if (!isUuid(id)) return jsonError(404, "Rekaman tidak ditemukan.");
   const text = await request.text().catch(() => "");
   if (text.length > 400_000) return jsonError(413, "Peta terlalu besar untuk disimpan.");
@@ -61,7 +58,6 @@ export async function POST(request: Request, { params }: Context) {
   const parsed = bodySchema.safeParse(raw);
   if (!parsed.success) return jsonError(400, "Permintaan menyunting peta tidak sah.");
   const body = parsed.data;
-  const db = databaseUrl();
   const where: MapTarget = { recordingId: id, brainId: body.brainId, kind: body.kind };
   const noStore = { headers: { "cache-control": "no-store" } };
 
@@ -102,4 +98,4 @@ export async function POST(request: Request, { params }: Context) {
       return doc ? Response.json({ doc }, noStore) : jsonError(404, "Versi ini tidak ditemukan.");
     }
   }
-}
+});

@@ -2453,7 +2453,11 @@ penghapusan indeks `concepts_embedding_idx`. Tidak ada framework, ORM, atau laya
 
 ### D. Arsitektur
 
-- Rute API hanya memeriksa masukan dan menyusun balasan; kueri ada di `src/lib/<bidang>/store.ts`.
+- Rute API hanya memeriksa masukan dan menyusun balasan; kueri ada di `src/lib/<bidang>/store.ts`. Aturan lint menolak
+  impor `lib/db` di `src/app/api/`.
 - Pemeriksaan login rute API ada di satu tempat (`userRoute` di `src/lib/api/route.ts`).
 - `workflow.ts`, `RecordingBody`, dan `Recorder` dipecah menurut tanggung jawab tanpa mengubah perilaku. Nama langkah
-  Workflow tidak diubah, supaya pemrosesan yang sedang berjalan saat deploy tetap bisa dilanjutkan.
+  Workflow tidak diubah, supaya pemrosesan yang sedang berjalan saat deploy tetap bisa dilanjutkan:
+  - tahap pemrosesan di `src/lib/pipeline/stages/`; `workflow.ts` hanya memilih unit berikutnya;
+  - pemotongan audio di `src/lib/recordings/capture-session.ts`, tanpa React, dengan tes;
+  - keadaan perekam di `use-recorder.ts`, antrean unggah di `use-chunk-uploads.ts`.

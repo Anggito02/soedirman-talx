@@ -71,3 +71,34 @@ export async function startBrainVersion(
   }
   return "started";
 }
+
+const targetRow = z.object({ type: z.enum(["main", "private", "collective"]), status: z.string() });
+
+/**
+ * Setelah rekaman masuk ke sebuah brain: untuk Collective Brain, summary versi brain itu langsung disusun bila rekaman
+ * sudah selesai diproses (aturan 7: tanpa konteks pribadi). Gagal memulai atau jatah harian habis tidak membatalkan
+ * keanggotaan; versinya bisa disusun dari halaman rekaman.
+ */
+export async function buildVersionAfterJoin(databaseUrl: string, userId: string, brainId: string, recordingId: string): Promise<void> {
+  const rows = await readAsUser(
+    databaseUrl,
+    userId,
+    (q) => q`select b.type, r.status from brains b, recordings r where b.id = ${brainId} and r.id = ${recordingId}`,
+  );
+  const target = targetRow.safeParse(rows[0]);
+  if (target.success && target.data.type === "collective" && target.data.status === "done") {
+    await requestBrainVersion(databaseUrl, userId, brainId, recordingId);
+  }
+}
+
+const versionRow = z.object({ status: z.enum(["processing", "done", "failed"]), error: z.string().nullable() });
+
+/** Status penyusunan summary rekaman versi brain, untuk dipantau halaman rekaman; `null` bila belum pernah disusun. */
+export async function readVersionStatus(databaseUrl: string, userId: string, brainId: string, recordingId: string) {
+  const rows = await readAsUser(
+    databaseUrl,
+    userId,
+    (q) => q`select status, error from summary_jobs where brain_id = ${brainId} and recording_id = ${recordingId}`,
+  );
+  return versionRow.safeParse(rows[0]).data ?? null;
+}

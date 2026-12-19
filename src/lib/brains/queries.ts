@@ -350,3 +350,20 @@ export async function getSummaryPrefs(databaseUrl: string, userId: string, brain
   if (rows.length === 0) return null;
   return readPrefs(z.object({ summary_prefs: z.unknown() }).safeParse(rows[0]).data?.summary_prefs);
 }
+
+const invitePreviewRow = z.object({
+  brain_id: z.string(),
+  brain_name: z.string(),
+  role: z.enum(["owner", "editor", "viewer"]),
+  inviter: z.string(),
+  valid: z.boolean(),
+  member: z.boolean(),
+});
+
+export type InvitePreview = z.infer<typeof invitePreviewRow>;
+
+/** Brain dan peran yang ditawarkan sebuah tautan undangan; `null` bila tautannya tidak dikenal. */
+export async function peekInvite(databaseUrl: string, userId: string, token: string): Promise<InvitePreview | null> {
+  const rows = await readAsUser(databaseUrl, userId, (sql) => sql`select * from peek_brain_invite(${token})`);
+  return invitePreviewRow.safeParse(rows[0]).data ?? null;
+}

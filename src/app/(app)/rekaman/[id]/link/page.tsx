@@ -6,7 +6,7 @@ import { ShareLinksManager } from "@/components/recordings/share-links-manager";
 import { requirePageUser } from "@/lib/auth/page";
 import { brainIdsOfRecording, listBrains } from "@/lib/brains/queries";
 import { getT } from "@/lib/i18n/server";
-import { isUuid } from "@/lib/recordings/server";
+import { isUuid } from "@/lib/api/server";
 import { shareOptionsFor, type ShareOption } from "@/lib/share/options";
 import { getShareContext, listShareLinks } from "@/lib/share/store";
 

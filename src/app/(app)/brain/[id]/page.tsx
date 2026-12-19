@@ -27,7 +27,7 @@ import { getT } from "@/lib/i18n/server";
 import { hrefWith, pageParam, queryParam } from "@/lib/paging";
 import { formatDate, formatDuration } from "@/lib/recordings/format";
 import { SESSION_LABEL } from "@/lib/recordings/queries";
-import { isUuid } from "@/lib/recordings/server";
+import { isUuid } from "@/lib/api/server";
 
 export async function generateMetadata() {
   const t = await getT();
