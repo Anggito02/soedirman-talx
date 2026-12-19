@@ -10,7 +10,7 @@ berubah di tengah jalan, ubah dokumen ini dulu, baru kodenya.
 
 ---
 
-## 0. Status terkini (10 Desember 2026)
+## 0. Status terkini (19 Desember 2026)
 
 Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menutup pekerjaan.
 
@@ -74,6 +74,9 @@ Cloudflare. Perlu dipantau: log `[ai] kunci atau saldo DeepSeek bermasalah` (sal
 
 **Belum selesai, urut prioritas:**
 1. **Menunggu keputusan pemilik:**
+   - **Bagian 39 (paket A sampai D) selesai di `fase-1`, belum di-merge.** Release-gate 19 Desember 2026: GO dengan
+     catatan, 3 MEDIUM dan 14 LOW (`docs/RELEASE_REPORT.md`). Pemilik memutuskan temuan mana yang diperbaiki sebelum
+     merge. Migrasi `0038` sudah dijalankan;
    - **Bagian 38 masuk produksi 18 Desember 2026** (`main` = `3b071e3` sejak 19 Desember 2026, termasuk perbaikan temuan uji produksi, `src/proxy.ts`, dan tombol peta konsep yang disatukan): segel versi AI (MEDIUM `asli`), temuan LOW
      lama, pembaruan alat pengembangan, dan perbaikan semua temuan release-gate-nya. Migrasi `0036` dan `0037` sudah
      dijalankan. Diuji di produksi 18 Desember 2026 (lulus): dialog konfirmasi penyunting peta, modal Bagikan,

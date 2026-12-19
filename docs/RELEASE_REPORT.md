@@ -1,107 +1,88 @@
 # Release Report — Soedirman-Talx
 
-- **Tanggal:** 11 Desember 2026
-- **Cakupan:** bagian 38 (commit `7a3f1f3` di `fase-1`): segel versi AI (MEDIUM `asli`), temuan LOW lama, dan
-  pembaruan alat pengembangan. Dibandingkan dengan `a3f6a1d` (produksi: `main` = `3e86945`).
-- **Vonis:** **GO dengan catatan** (0 CRITICAL, 0 HIGH, 1 MEDIUM, 10 LOW)
+- **Tanggal:** 19 Desember 2026
+- **Cakupan:** bagian 39 paket A sampai D (commit `08ac418` di `fase-1`): batas harian, header keamanan, efisiensi
+  database, kerapian, dan pemecahan berkas besar. Dibandingkan dengan `3b071e3` (produksi).
+- **Vonis:** **GO dengan catatan** (0 CRITICAL, 0 HIGH, 3 MEDIUM, 14 LOW)
 
 ## Tahap 1 — Kesehatan build
 
 | Pemeriksaan | Hasil |
 |---|---|
-| `npm run check` (tipe, lint, unit) | Lulus: 320 tes (141 tes DB dilewati di sini) |
+| `npm run check` (tipe, lint, unit) | Lulus: 327 tes (148 tes DB dilewati di sini) |
 | `npm run build` | Lulus ("Build complete") |
-| `npm run test:db` | Lulus: 141 tes (dijalankan sebelum commit; tes DB tidak berubah sesudahnya) |
+| `npm run test:db` | Lulus: 148 tes (17 berkas) |
 | `npx playwright test` | Lulus: 14 tes |
-| `npm audit --omit=dev` | 0 critical, 0 high, 14 moderate (sebelumnya 1 critical, 5 high) |
+| `npm audit --omit=dev` | 0 critical, 0 high, 14 moderate |
 | `git ls-files` rahasia | Bersih (hanya `.env.example`) |
 
-Migrasi `0036_resummary_pending` (hanya menambah kolom) **sudah berlaku di database produksi bersama**. Kode produksi
-lama tetap berjalan karena kolomnya punya nilai bawaan.
+Uji browser di server lokal dengan akun pemilik (tanpa menulis data): Beranda, Rekam, Upload, Pengaturan, halaman
+rekaman, Kelola Link, brain, dan undangan tampil. Perekam diuji dengan suara buatan dan server tiruan: kuota ditolak,
+rekam, jeda, lanjut, selesai, gagal unggah, dan unggah ulang.
+
+**Belum diuji:** audio di lokal (berkasnya ada di R2 produksi), pemrosesan rekaman sungguhan lewat workflow yang sudah
+dipecah (memakai jatah AI), CI di GitHub (baru berjalan setelah push), dan laporan CSP di build produksi.
+
+Migrasi `0038` (tabel `daily_usage`, 7 indeks, hapus `concepts_embedding_idx`) **sudah berlaku di database produksi
+bersama**. Kode produksi lama tetap berjalan.
 
 ## Tahap 2 — Review
 
 | Agent | Vonis |
 |---|---|
-| code-reviewer | AMAN (1 LOW) |
-| security-reviewer | AMAN (1 LOW) |
-| performance-optimizer | AMAN (4 catatan LOW) |
-| typescript-reviewer | ADA TEMUAN (1 MEDIUM, 3 LOW) |
-| react-reviewer | ADA TEMUAN (2 LOW, salah satunya sama dengan MEDIUM di atas) |
-| database-reviewer | AMAN (3 LOW) |
+| code-reviewer | 1 LOW; tidak ada regresi workflow, rute, atau kuota |
+| security-reviewer | 1 MEDIUM, 4 LOW |
+| performance-optimizer | 1 MEDIUM (lama), 4 LOW |
+| typescript-reviewer | 1 MEDIUM, 2 LOW |
+| react-reviewer | AMAN (3 LOW); perilaku perekam setara versi lama |
+| database-reviewer | 1 MEDIUM (sama dengan security-reviewer), 4 LOW |
 
-Yang diverifikasi aman, antara lain:
-- Segel versi AI: kunci HKDF terpisah dari kunci token link, segel terikat ke rekaman, brain, dan jenis peta,
-  verifikasi berwaktu konstan, dan sidik dokumen dihitung ulang di server.
-- Tanpa kunci, peta selalu dianggap suntingan (gagal aman).
-- Segel tidak sampai ke pembaca, link berbagi, atau orang luar.
-- Snapshot Riwayat berjalan di satu transaksi dengan `FOR UPDATE`.
-- Alur `resummary_pending` aman diulang.
-- Tidak ada cast atau `any` baru.
+Temuan yang sama digabung. Satu temuan security-reviewer gugur setelah dicek: `withAiQuota` mengembalikan jatah saat
+gagal, tetapi keempat rute pemakainya hanya memulai proses di belakang dan tidak memanggil AI di permintaan itu.
+
+## Temuan
 
 ### MEDIUM
 
-1. **`useConfirm`: promise bisa menggantung** — `src/components/ui/confirm-dialog.tsx:29-52`
-   - Dampak: `confirm()` yang dipanggil lagi saat dialog terbuka menimpa `resolve` lama. Hal yang sama terjadi bila
-     komponen dilepas saat dialog terbuka, atau dialog ditutup browser tanpa lewat tombol. Pemanggil yang menunggu
-     tidak pernah lanjut, sehingga satu handler klik hilang. Tidak ada kebocoran data atau aksi ganda.
-     react-reviewer menilainya LOW.
-   - Saran: simpan `resolve` di ref; selesaikan yang lama dengan `false` sebelum yang baru; tambahkan
-     `onClose={() => answer(false)}` dan pembersihan saat dilepas.
+1. **Batas 5 jam audio per hari bisa terlewati** (baru) — `src/lib/quota/store.ts:18-24`
+   - Audio baru dihitung setelah ditranskripsi, dan hanya diperiksa saat rekaman dibuat. Pengguna bisa membuat 10
+     rekaman dulu lalu mengisi masing-masing sampai 4 jam: paling buruk 40 jam sehari.
+   - Saran: periksa lagi jumlah audio hari ini di awal transkripsi, atau hitung juga durasi rekaman yang belum selesai
+     diproses saat membuat rekaman baru.
+2. **Baris database yang bentuknya salah tampil sebagai "tidak ditemukan"** (sebagian baru) —
+   `src/lib/recordings/store.ts:139,151`, `src/lib/pipeline/brain-store.ts:213`, `src/lib/brains/versions.ts:103`,
+   `src/lib/brains/queries.ts`
+   - `safeParse(rows[0]).data ?? null` menyembunyikan galat kode; penyebabnya jadi sulit dilacak.
+   - Saran: `null` hanya bila tidak ada baris; baris yang gagal skema melempar galat.
+3. **Transkrip 3 jam dirender utuh, satu komponen klien per segmen** (lama) —
+   `src/components/recordings/transcript-section.tsx`
+   - Ribuan segmen ikut dimuat walau transkripnya tertutup, sehingga halaman berat di HP.
+   - Saran: muat transkrip saat dibuka. Ini pekerjaan tersendiri.
 
 ### LOW
 
-1. **Segel tidak terikat versi summary** — `src/lib/maps/ai-seal.ts:62-75`
-   - Dampak: penyunting sah bisa mengirim ulang versi AI lama beserta segelnya. Petanya lalu tercatat sebagai "versi
-     AI", padahal summary-nya sudah lebih baru. Hanya pada peta yang memang boleh ia sunting.
-   - Saran: masukkan id atau versi summary ke pesan HMAC, atau terima risikonya.
-2. **`aiRunner` melempar secara sinkron** — `src/lib/ai/workers-ai.ts:34-39`, `text.ts:17`
-   - Dampak: galat sinkron binding tidak menjadi rejection. `textGenerator` melempar saat dibuat bila binding `AI`
-     tidak ada.
-   - Saran: bungkus dengan `async`.
-3. **`numberList` menerima `"0x10"` atau `"1e2"`** — `src/lib/pipeline/schemas.ts:30-37`
-   - Dampak: rujukan sumber bisa salah tanpa terdeteksi, meski kasusnya langka.
-   - Saran: untuk string, terima hanya `/^\d+$/`.
-4. **Ternary identik di `toEdit`** — `src/lib/maps/edit-store.ts:61`
-   - Dampak: hanya untuk mempersempit tipe, jadi membingungkan pembaca.
-   - Saran: beri komentar, atau sederhanakan.
-5. **Kotak cari tidak ikut berubah saat Kembali ke kata yang sama dengan pencarian terakhir** —
-   `src/components/nav/search-box.tsx:26-32`
-   - Saran: kosongkan `pushed` setelah perubahan URL diterapkan.
-6. **Urutan hubungan tersimpan tanpa indeks pendukung** — `src/lib/concepts/store.ts`
-   - Dampak: Postgres mengurutkan semua hubungan satu brain sebelum `limit 2000`.
-   - Saran: indeks `(brain_id, support desc)` bila brain sangat besar.
-7. **`listBrains` dipotong di 300 tanpa pemberitahuan** — `src/lib/brains/queries.ts`
-   - Saran: tampilkan catatan bahwa daftar dipotong, atau sediakan pencarian di pilihan brain.
-8. **Celah tes DB** — `tests/db/map-edits.test.ts`, `main-brain-optional.test.ts`, `collective.test.ts`
-   - Belum ada tes untuk: segel `asli` tanpa suntingan, `baseVersion` basi, dan penerusan `resummaryPending` di
-     retry.
-   - Pembersihan data di `collective.test.ts` tidak memakai `finally`.
-9. **Seret konsep tetap menggambar ulang seluruh kanvas sekali per bingkai** — `concept-map-editor.tsx:384-398`
-   - Saran: biarkan, kecuali terasa berat di HP.
-10. **Catatan kecil kinerja:** urutan kunci cache awan, dan biaya segel per render (di bawah 1 ms). Biarkan.
+Baru:
+1. Jatah AI tetap terpakai bila "bagian khusus" ditolak karena sedang disusun atau belum ada bahan —
+   `src/app/api/recordings/[id]/format/route.ts:53-60`.
+2. Jatah yang dikembalikan lewat tengah malam tidak kembali ke hari asalnya — `src/lib/quota/store.ts`.
+3. Policy `daily_usage` mengizinkan pemilik mengubah hitungannya sendiri. Tidak ada jalur aplikasi ke sana.
+4. Tidak ada tes `insertRecording` yang menolak rekaman ke-11.
+5. Jatah AI membuka satu koneksi WebSocket tambahan per permintaan.
+6. Bila `session.stop()` gagal, perekam macet di "menyimpan". Saat ini tidak bisa terjadi.
+7. Mengganti bahasa saat merekam: pesan galat setelah batas durasi memakai bahasa lama.
 
-## Tindak lanjut (18 Desember 2026)
-
-Atas izin pemilik, MEDIUM (commit `b33a4ba`) dan semua LOW diperbaiki; rinciannya di `docs/PLAN.md` bagian 38
-("Perbaikan temuan release-gate bagian 38"). Catatan kinerja butir 10 dibiarkan.
-
-| Pemeriksaan ulang | Hasil |
-|---|---|
-| `npm run check` | Lulus: 321 tes |
-| `npm run build` | Lulus |
-| `npm run test:db` | Lulus: 144 tes |
-| `npx playwright test` | Lulus: 14 tes |
-| Review ulang code-reviewer | AMAN |
-
-Migrasi `0037_relations_brain_support` (hanya menambah indeks) sudah berlaku di database produksi bersama.
+Lama:
+8. Rute JSON tidak memeriksa `Origin`; perlindungan CSRF bergantung pada cookie `SameSite` — `src/lib/api/route.ts`.
+9. Log keluaran AI yang tidak sesuai di `src/lib/ai/workers-ai.ts:274` bisa memuat potongan balasan model. DeepSeek
+   sudah aman.
+10. Aliran audio tidak dibatalkan bila Deepgram menolak lebih dulu — `src/lib/pipeline/stages/transcribe.ts`.
+11. Wake lock lama bisa tertimpa tanpa dilepas — `src/components/recordings/use-wake-lock.ts`.
+12. Langkah "potong-bagian" dan "baca-ekstraksi" ikut berjalan di instance transkripsi yang tidak memakainya.
+13. `loadPipelineState` memindai semua segmen rekaman di setiap instance.
+14. Empat transkripsi paralel menulis kemajuan ke baris `recordings` yang sama.
 
 ## Langkah berikutnya
 
-1. Pemilik memutuskan apakah MEDIUM `useConfirm`, dan LOW mana pun, diperbaiki sebelum merge.
-2. Uji di browser setelah pemilik login:
-   - penyunting peta: simpan, "Kembalikan ke versi AI", dan dialog konfirmasi;
-   - modal Bagikan;
-   - `?halaman=999`;
-   - tombol Kembali di kotak cari.
-3. Merge ke `main` (`git push origin HEAD:main`) hanya dengan izin eksplisit pemilik.
+1. Pemilik memutuskan temuan mana yang diperbaiki sebelum merge. Rekomendasi: MEDIUM 1, MEDIUM 2, dan LOW 1, karena
+   ketiganya kecil dan menyangkut kode baru. MEDIUM 3 dikerjakan terpisah.
+2. Setelah itu merge ke `main` (fast-forward), lalu uji satu rekaman pendek di produksi.
