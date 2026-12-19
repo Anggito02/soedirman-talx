@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
-import { and, eq } from "drizzle-orm";
-import { withUser } from "@/lib/db/client";
-import { recordingChunks, recordings } from "@/lib/db/schema";
+import { z } from "zod";
+import { readAsUser, withUser } from "@/lib/db/client";
+import { recordingChunks } from "@/lib/db/schema";
 import { KIND_MIME, MAX_CHUNK_BYTES, MAX_DURATION_MS, sniffAudioKind } from "@/lib/recordings/limits";
 import { chunkKey, databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
 
@@ -35,13 +35,13 @@ export async function PUT(request: Request, { params }: Context) {
   if (declared > MAX_CHUNK_BYTES) return jsonError(413, "Potongan terlalu besar.");
 
   const db = databaseUrl();
-  const [rec] = await withUser(db, user.id, (tx) =>
-    // Hanya pemilik: anggota Collective Brain bisa membaca rekaman, tetapi tidak boleh menitipkan audio ke R2.
-    tx
-      .select({ status: recordings.status, layout: recordings.layout })
-      .from(recordings)
-      .where(and(eq(recordings.id, id), eq(recordings.ownerId, user.id))),
+  // Hanya pemilik: anggota Collective Brain bisa membaca rekaman, tetapi tidak boleh menitipkan audio ke R2.
+  const rows = await readAsUser(
+    db,
+    user.id,
+    (sql) => sql`select status, layout from recordings where id = ${id} and owner_id = ${user.id}`,
   );
+  const rec = z.array(z.object({ status: z.string(), layout: z.string() })).parse(rows)[0];
   if (!rec) return jsonError(404, "Rekaman tidak ditemukan.");
   if (rec.status !== "uploading") return jsonError(409, "Rekaman ini sudah selesai di-upload.");
 

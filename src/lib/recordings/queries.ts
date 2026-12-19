@@ -78,17 +78,15 @@ export async function listRecordings(
   };
 }
 
-const detailRow = listRow.extend({
+const headerRow = listRow.extend({
   progress: z.string().nullable(),
   error: z.string().nullable(),
   source: z.enum(["recorded", "uploaded"]),
   original_filename: z.string().nullable(),
   layout: z.enum(["standalone", "stream"]),
-  transcriber: z.string().nullable(),
   mine: z.boolean(),
+  has_summary: z.boolean(),
 });
-
-const headerRow = detailRow.omit({ transcriber: true }).extend({ has_summary: z.boolean() });
 
 export interface RecordingHeader {
   id: string;
@@ -109,7 +107,7 @@ export interface RecordingHeader {
 
 /**
  * Data ringan untuk bagian atas halaman rekaman, tanpa transkrip (docs/PLAN.md bagian 32): judul, status, keterangan,
- * dan ada-tidaknya summary. Isi lengkap dimuat terpisah lewat `getRecordingDetail`.
+ * dan ada-tidaknya summary. Isi lengkap dimuat terpisah lewat `getRecordingContent`.
  */
 export async function getRecordingHeader(databaseUrl: string, userId: string, recordingId: string): Promise<RecordingHeader | null> {
   const rows = await readAsUser(
@@ -184,18 +182,14 @@ const qualitySchema = z
   .nullable();
 const summaryRow = z.object({ layers: z.unknown(), quality: z.unknown(), created_at: z.coerce.date() });
 
-export interface RecordingDetail {
-  recording: RecordingListItem & {
-    progress: string | null;
-    error: string | null;
-    source: "recorded" | "uploaded";
-    originalFilename: string | null;
-    layout: "standalone" | "stream";
-    transcriber: string | null;
-    /** Rekaman milik pengguna; selain itu dibaca sebagai anggota Collective Brain (hanya baca). */
-    mine: boolean;
-  };
-  chunks: Array<{ seq: number; startMs: number; endMs: number | null }>;
+export interface RecordingChunk {
+  seq: number;
+  startMs: number;
+  endMs: number | null;
+}
+
+/** Isi rekaman selain baris rekamannya sendiri (`getRecordingHeader`) dan potongan audionya (`listChunks`). */
+export interface RecordingContent {
   segments: Array<{
     seq: number;
     startMs: number;
@@ -210,7 +204,7 @@ export interface RecordingDetail {
 }
 
 /** Potongan audio rekaman untuk pemutar, dimuat bersama bagian atas halaman (docs/PLAN.md bagian 32). */
-export async function listChunks(databaseUrl: string, userId: string, recordingId: string): Promise<RecordingDetail["chunks"]> {
+export async function listChunks(databaseUrl: string, userId: string, recordingId: string): Promise<RecordingChunk[]> {
   const rows = await readAsUser(
     databaseUrl,
     userId,
@@ -241,24 +235,9 @@ export async function listExtractions(databaseUrl: string, userId: string, recor
     });
 }
 
-export async function getRecordingDetail(
-  databaseUrl: string,
-  userId: string,
-  recordingId: string,
-): Promise<RecordingDetail | null> {
-  const [recRows, chunkRows, segmentRows, summaryRows, speakerRows, recapRows] = await Promise.all([
-    readAsUser(
-      databaseUrl,
-      userId,
-      (sql) => sql`select id, title, status, session_type, duration_ms, recorded_at, progress, error, source, original_filename,
-                          layout, transcriber, owner_id = current_setting('app.user_id', true) as mine
-                   from recordings where id = ${recordingId}`,
-    ),
-    readAsUser(
-      databaseUrl,
-      userId,
-      (sql) => sql`select seq, start_ms, end_ms from recording_chunks where recording_id = ${recordingId} order by seq`,
-    ),
+/** Transkrip, summary dasar, pembicara, dan rekap. Yang tidak boleh dibaca pengguna kosong (Row Level Security). */
+export async function getRecordingContent(databaseUrl: string, userId: string, recordingId: string): Promise<RecordingContent> {
+  const [segmentRows, summaryRows, speakerRows, recapRows] = await Promise.all([
     readAsUser(
       databaseUrl,
       userId,
@@ -286,30 +265,9 @@ export async function getRecordingDetail(
                    where recording_id = ${recordingId}`,
     ),
   ]);
-  if (recRows.length === 0) return null;
-  const r = detailRow.parse(recRows[0]);
   const summary = summaryRows[0] ? summaryRow.parse(summaryRows[0]) : null;
   const layers = summary ? summarySchema.safeParse(summary.layers) : null;
   return {
-    recording: {
-      id: r.id,
-      title: r.title,
-      status: r.status,
-      sessionType: r.session_type,
-      durationMs: r.duration_ms,
-      recordedAt: r.recorded_at.toISOString(),
-      progress: r.progress,
-      error: r.error,
-      source: r.source,
-      originalFilename: r.original_filename,
-      layout: r.layout,
-      transcriber: r.transcriber,
-      mine: r.mine,
-    },
-    chunks: z
-      .array(chunkRow)
-      .parse(chunkRows)
-      .map((c) => ({ seq: c.seq, startMs: c.start_ms, endMs: c.end_ms })),
     segments: z
       .array(segmentRow)
       .parse(segmentRows)

@@ -31,7 +31,7 @@ import { getT } from "@/lib/i18n/server";
 import { hasFormat, needsKhususUpgrade } from "@/lib/pipeline/format";
 import type { SpeakerSummary, SummaryLayers } from "@/lib/pipeline/schemas";
 import { formatDate, formatDuration } from "@/lib/recordings/format";
-import { getBrainVersion, getRecordingDetail, getRecordingHeader, listChunks, listExtractions, SESSION_LABEL, type RecordingHeader } from "@/lib/recordings/queries";
+import { getBrainVersion, getRecordingContent, getRecordingHeader, listChunks, listExtractions, SESSION_LABEL, type RecordingContent, type RecordingHeader } from "@/lib/recordings/queries";
 import { recordingMapFor } from "@/lib/recordings/recording-map";
 import { isUuid } from "@/lib/recordings/server";
 import { nameLayers, namesOf, speakerColor, speakerName, withSpeakerNames, type SpeakerNames } from "@/lib/recordings/speakers";
@@ -50,7 +50,7 @@ type Props = {
 
 /** Kartu per orang. Label yang diberi nama sama digabung menjadi satu kartu. */
 function speakerCards(
-  detail: NonNullable<Awaited<ReturnType<typeof getRecordingDetail>>>,
+  detail: RecordingContent,
   names: SpeakerNames,
   timeOf: (sumber: number[]) => number | null,
   t: Translate,
@@ -182,6 +182,7 @@ export default async function RekamanPage({ params, searchParams }: Props) {
           recording={recording}
           versionBrains={versionBrains}
           selectedBrain={selectedBrain}
+          chunkCount={chunks.length}
           shareable={shareable}
           shareOptions={shareOptions}
           focusSeq={focusSeq}
@@ -212,9 +213,10 @@ export default async function RekamanPage({ params, searchParams }: Props) {
 /** Isi halaman rekaman yang butuh transkrip lengkap: saran koneksi, rekap, summary, pembicara, dan transkrip. */
 async function RecordingBody({
   me,
-  recording: header,
+  recording,
   versionBrains,
   selectedBrain,
+  chunkCount,
   shareable,
   shareOptions,
   focusSeq,
@@ -225,6 +227,7 @@ async function RecordingBody({
   recording: RecordingHeader;
   versionBrains: BrainItem[];
   selectedBrain: BrainItem | null;
+  chunkCount: number;
   shareable: boolean;
   shareOptions: ShareOption[];
   focusSeq: number | null;
@@ -234,26 +237,25 @@ async function RecordingBody({
   mainBrainId: string | null;
 }) {
   const t = await getT();
-  const owner = header.mine;
+  const owner = recording.mine;
   const [detail, ownFeedback, suggestions, version, extractions, baseEdit, versionEdit, baseConcept, versionConcept] = await Promise.all([
-    getRecordingDetail(me.databaseUrl, me.id, header.id),
-    getRecordingFeedback(me.databaseUrl, me.id, header.id),
-    listSuggestions(me.databaseUrl, me.id, header.id),
-    selectedBrain ? getBrainVersion(me.databaseUrl, me.id, header.id, selectedBrain.id) : null,
-    listExtractions(me.databaseUrl, me.id, header.id),
+    getRecordingContent(me.databaseUrl, me.id, recording.id),
+    getRecordingFeedback(me.databaseUrl, me.id, recording.id),
+    listSuggestions(me.databaseUrl, me.id, recording.id),
+    selectedBrain ? getBrainVersion(me.databaseUrl, me.id, recording.id, selectedBrain.id) : null,
+    listExtractions(me.databaseUrl, me.id, recording.id),
     // Suntingan peta per versi summary (docs/PLAN.md bagian 35), hanya untuk versi yang sedang ditampilkan.
-    owner && mainBrainId && !selectedBrain ? getMapEdit(me.databaseUrl, me.id, { recordingId: header.id, brainId: mainBrainId, kind: "mindmap" }) : null,
-    selectedBrain ? getMapEdit(me.databaseUrl, me.id, { recordingId: header.id, brainId: selectedBrain.id, kind: "mindmap" }) : null,
-    owner && mainBrainId && !selectedBrain ? getMapEdit(me.databaseUrl, me.id, { recordingId: header.id, brainId: mainBrainId, kind: "concept" }) : null,
-    selectedBrain ? getMapEdit(me.databaseUrl, me.id, { recordingId: header.id, brainId: selectedBrain.id, kind: "concept" }) : null,
+    owner && mainBrainId && !selectedBrain ? getMapEdit(me.databaseUrl, me.id, { recordingId: recording.id, brainId: mainBrainId, kind: "mindmap" }) : null,
+    selectedBrain ? getMapEdit(me.databaseUrl, me.id, { recordingId: recording.id, brainId: selectedBrain.id, kind: "mindmap" }) : null,
+    owner && mainBrainId && !selectedBrain ? getMapEdit(me.databaseUrl, me.id, { recordingId: recording.id, brainId: mainBrainId, kind: "concept" }) : null,
+    selectedBrain ? getMapEdit(me.databaseUrl, me.id, { recordingId: recording.id, brainId: selectedBrain.id, kind: "concept" }) : null,
   ]);
   // Hanya suntingan yang pernah disimpan; baris yang dibuat saat penyunting dibuka tanpa perubahan bukan suntingan.
   const editedView = (edit: typeof baseEdit) =>
     edit?.editedAt && edit.kind === "mindmap" ? { doc: edit.doc, by: edit.editedBy, at: edit.editedAt, sourceHash: edit.sourceHash, version: edit.version } : null;
   const conceptView = (edit: typeof baseConcept) =>
     edit?.editedAt && edit.kind === "concept" ? { doc: edit.doc, by: edit.editedBy, at: edit.editedAt, sourceHash: edit.sourceHash, version: edit.version } : null;
-  if (!detail) return null;
-  const { recording, chunks, segments, summary, speakers, recap } = detail;
+  const { segments, summary, speakers, recap } = detail;
   const baseReady = owner ? summary !== null : recording.status === "done";
   /** Ikon share di summary dan peta, bila versi yang sedang dibaca boleh dibagikan. */
   const shareIcons = (brainId: string | null): { inti: ReactNode; peta: ReactNode } | undefined =>
@@ -389,7 +391,7 @@ async function RecordingBody({
           cards={cards}
           summarizing={summarizing}
           awaitingSummary={recording.status === "transcribed"}
-          splitAcrossFiles={recording.layout === "standalone" && chunks.length > 1}
+          splitAcrossFiles={recording.layout === "standalone" && chunkCount > 1}
           editable={owner}
         />
       </Section>

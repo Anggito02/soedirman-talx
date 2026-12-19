@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { AiUsage, JsonGenerator } from "@/lib/ai/types";
-import { withUser } from "@/lib/db/client";
+import { readAsUser, withUser } from "@/lib/db/client";
 import { summaries } from "@/lib/db/schema";
 import { keepSupported } from "./postprocess";
 import { formatPrompt, type FormatSessionType, type SessionType } from "./prompts";
@@ -258,13 +258,13 @@ export async function claimKhusus(databaseUrl: string, userId: string, target: T
 
 /** Bagian khusus yang sudah tersimpan untuk summary itu, atau `null`. */
 export async function loadKhusus(databaseUrl: string, userId: string, target: Target): Promise<Khusus | null> {
-  const [row] = await withUser(databaseUrl, userId, (tx) =>
-    tx
-      .select({ khusus: sql<unknown>`${summaries.layers} -> 'khusus'` })
-      .from(summaries)
-      .where(sameSummary(target)),
+  const rows = await readAsUser(
+    databaseUrl,
+    userId,
+    (q) => q`select layers -> 'khusus' as khusus from summaries
+             where recording_id = ${target.recordingId} and brain_id = ${target.brainId}`,
   );
-  const parsed = khususSchema.safeParse(row?.khusus);
+  const parsed = khususSchema.safeParse(z.array(z.object({ khusus: z.unknown() })).parse(rows)[0]?.khusus);
   return parsed.success ? parsed.data : null;
 }
 

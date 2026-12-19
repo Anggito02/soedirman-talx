@@ -1,7 +1,6 @@
 import { env } from "cloudflare:workers";
-import { and, eq } from "drizzle-orm";
-import { withUser } from "@/lib/db/client";
-import { recordingChunks } from "@/lib/db/schema";
+import { z } from "zod";
+import { readAsUser } from "@/lib/db/client";
 import { parseRange } from "@/lib/recordings/range";
 import { databaseUrl, isUuid, jsonError, requireUser } from "@/lib/recordings/server";
 
@@ -16,12 +15,13 @@ export async function GET(request: Request, { params }: Context) {
   if (!isUuid(id) || !Number.isInteger(seq) || seq < 0) return jsonError(404, "Audio tidak ditemukan.");
 
   // Hak akses dari Row Level Security: baris potongan hanya terlihat oleh pemilik rekamannya.
-  const [chunk] = await withUser(databaseUrl(), user.id, (tx) =>
-    tx
-      .select({ key: recordingChunks.r2Key, mime: recordingChunks.mimeType, size: recordingChunks.sizeBytes })
-      .from(recordingChunks)
-      .where(and(eq(recordingChunks.recordingId, id), eq(recordingChunks.seq, seq))),
+  const rows = await readAsUser(
+    databaseUrl(),
+    user.id,
+    (sql) => sql`select r2_key as key, mime_type as mime, size_bytes as size
+                 from recording_chunks where recording_id = ${id} and seq = ${seq}`,
   );
+  const chunk = z.array(z.object({ key: z.string(), mime: z.string(), size: z.coerce.number() })).parse(rows)[0];
   if (!chunk) return jsonError(404, "Audio tidak ditemukan.");
 
   const range = parseRange(request.headers.get("range"), chunk.size);

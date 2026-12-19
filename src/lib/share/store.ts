@@ -4,7 +4,7 @@ import { hashInviteToken, newInviteToken } from "@/lib/brains/invites";
 import { callAsAnonymous, readAsUser, withUser } from "@/lib/db/client";
 import { shareLinks } from "@/lib/db/schema";
 import type { SummaryLayers } from "@/lib/pipeline/schemas";
-import { getBrainVersion, getRecordingDetail, listExtractions } from "@/lib/recordings/queries";
+import { getBrainVersion, getRecordingContent, getRecordingHeader, listExtractions } from "@/lib/recordings/queries";
 import { recordingMapFor } from "@/lib/recordings/recording-map";
 import type { CreatedShareLink, ShareLinkItem } from "./api";
 import { MAX_ACTIVE_LINKS, SHARE_DURATIONS, SHARE_TOKEN_PATTERN, type ShareDuration } from "./durations";
@@ -45,15 +45,16 @@ export async function createShareLink(
   tokenKey: CryptoKey | null,
 ): Promise<CreatedShareLink> {
   if (!tokenKey) throw new ShareError("Link berbagi belum bisa dibuat karena kunci server belum diatur.", 503);
-  const detail = await getRecordingDetail(db, userId, input.recordingId);
-  if (!detail) throw new ShareError("Rekaman tidak ditemukan.", 404);
-  if (detail.recording.status !== "done") throw new ShareError("Rekaman ini belum selesai diproses.", 409);
+  const recording = await getRecordingHeader(db, userId, input.recordingId);
+  if (!recording) throw new ShareError("Rekaman tidak ditemukan.", 404);
+  if (recording.status !== "done") throw new ShareError("Rekaman ini belum selesai diproses.", 409);
 
+  const detail = await getRecordingContent(db, userId, input.recordingId);
   let layers: SummaryLayers | null;
   let brainName: string | null = null;
   if (input.brainId === null) {
     // Summary dasar hanya oleh pemilik rekaman (aturan 9); anggota Collective Brain tidak punya versi ini.
-    if (!detail.recording.mine) throw new ShareError("Hanya pemilik rekaman yang bisa membagikan summary dasarnya.", 403);
+    if (!recording.mine) throw new ShareError("Hanya pemilik rekaman yang bisa membagikan summary dasarnya.", 403);
     layers = detail.summary?.layers ?? null;
   } else {
     const rows = await readAsUser(db, userId, (sql) => sql`select name, type from brains where id = ${input.brainId}`);
@@ -67,10 +68,10 @@ export async function createShareLink(
 
   const extractions = await listExtractions(db, userId, input.recordingId);
   const snapshotInput = {
-    title: detail.recording.title,
-    sessionType: detail.recording.sessionType,
-    recordedAt: detail.recording.recordedAt,
-    durationMs: detail.recording.durationMs,
+    title: recording.title,
+    sessionType: recording.sessionType,
+    recordedAt: recording.recordedAt,
+    durationMs: recording.durationMs,
     brainName,
     layers,
     segments: detail.segments,

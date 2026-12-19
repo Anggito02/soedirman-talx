@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, gte, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AiUsage } from "@/lib/ai/types";
 import { readAsUser, withUser, type UserTransaction } from "@/lib/db/client";
@@ -221,14 +221,15 @@ export async function loadExtractions(
   ownerId: string,
   recordingId: string,
 ): Promise<Array<{ partSeq: number; startMs: number; data: Extraction }>> {
-  const rows = await withUser(databaseUrl, ownerId, (tx) =>
-    tx
-      .select({ partSeq: extractions.partSeq, startMs: extractions.startMs, data: extractions.data })
-      .from(extractions)
-      .where(eq(extractions.recordingId, recordingId))
-      .orderBy(asc(extractions.partSeq)),
+  const rows = await readAsUser(
+    databaseUrl,
+    ownerId,
+    (q) => q`select part_seq, start_ms, data from extractions where recording_id = ${recordingId} order by part_seq`,
   );
-  return rows.map((r) => ({ ...r, data: extractionSchema.parse(r.data) }));
+  return z
+    .array(z.object({ part_seq: z.number(), start_ms: z.number(), data: extractionSchema }))
+    .parse(rows)
+    .map((r) => ({ partSeq: r.part_seq, startMs: r.start_ms, data: r.data }));
 }
 
 /**
@@ -254,15 +255,7 @@ export async function loadExtractionsOf(databaseUrl: string, userId: string, rec
 /** Hapus ekstraksi lama di luar jumlah bagian sekarang (bila transkrip berubah lalu diproses ulang). */
 export async function pruneExtractions(databaseUrl: string, ownerId: string, recordingId: string, partCount: number) {
   await withUser(databaseUrl, ownerId, async (tx) => {
-    const rows = await tx
-      .select({ partSeq: extractions.partSeq })
-      .from(extractions)
-      .where(eq(extractions.recordingId, recordingId));
-    for (const r of rows.filter((r) => r.partSeq >= partCount)) {
-      await tx
-        .delete(extractions)
-        .where(and(eq(extractions.recordingId, recordingId), eq(extractions.partSeq, r.partSeq)));
-    }
+    await tx.delete(extractions).where(and(eq(extractions.recordingId, recordingId), gte(extractions.partSeq, partCount)));
   });
 }
 
@@ -489,13 +482,12 @@ export async function loadSpeakers(
   ownerId: string,
   recordingId: string,
 ): Promise<Array<{ speaker: number; name: string | null; summary: unknown }>> {
-  return withUser(databaseUrl, ownerId, (tx) =>
-    tx
-      .select({ speaker: recordingSpeakers.speaker, name: recordingSpeakers.name, summary: recordingSpeakers.summary })
-      .from(recordingSpeakers)
-      .where(eq(recordingSpeakers.recordingId, recordingId))
-      .orderBy(asc(recordingSpeakers.speaker)),
+  const rows = await readAsUser(
+    databaseUrl,
+    ownerId,
+    (q) => q`select speaker, name, summary from recording_speakers where recording_id = ${recordingId} order by speaker`,
   );
+  return z.array(z.object({ speaker: z.number(), name: z.string().nullable(), summary: z.unknown() })).parse(rows);
 }
 
 export async function saveSpeakerSummary(

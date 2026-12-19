@@ -60,8 +60,8 @@ export async function withUser<T>(
     const db = drizzle(pool, { schema });
     return await db.transaction(async (tx) => {
       // Peran koneksi adalah pemilik database dan melewati RLS; `app_user` tidak.
-      await tx.execute(sql`set local role app_user`);
-      await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
+      // `set_config('role', …, true)` sama dengan `set local role`; digabung supaya hemat satu perjalanan ke database.
+      await tx.execute(sql`select set_config('role', 'app_user', true), set_config('app.user_id', ${userId}, true)`);
       return fn(tx);
     });
   } finally {
