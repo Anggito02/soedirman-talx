@@ -1584,6 +1584,8 @@ export const EN: Record<string, string> = {
   // Bagian 39: batas harian.
   "Batas hari ini sudah tercapai: 10 rekaman atau 5 jam audio per hari. Coba lagi besok.":
     "You have reached today's limit: 10 recordings or 5 hours of audio per day. Try again tomorrow.",
+  "Batas 5 jam audio per hari sudah tercapai. Rekaman tersimpan; proses ulang lagi besok.":
+    "The daily limit of 5 hours of audio has been reached. Your recording is saved; process it again tomorrow.",
   "Batas hari ini sudah tercapai: 20 permintaan AI tambahan per hari. Coba lagi besok.":
     "You have reached today's limit: 20 extra AI requests per day. Try again tomorrow.",
 };

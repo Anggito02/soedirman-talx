@@ -1,7 +1,9 @@
 import { neon } from "@neondatabase/serverless";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readAsUser, withUser } from "@/lib/db/client";
-import { dailyUsage, profiles, usageLog } from "@/lib/db/schema";
+import { dailyUsage, profiles, recordings, usageLog } from "@/lib/db/schema";
+import { startTranscription } from "@/lib/pipeline/store";
 import { DAILY_AI_REQUESTS, DAILY_AUDIO_MS, DAILY_RECORDINGS } from "@/lib/quota/limits";
 import { returnAiQuota, takeAiQuota, takeRecordingQuota } from "@/lib/quota/store";
 
@@ -11,16 +13,17 @@ const run = `quota-${Date.now()}`;
 const alice = `${run}-alice`;
 const budi = `${run}-budi`;
 const citra = `${run}-citra`;
+const dewi = `${run}-dewi`;
 
 const takeRecording = (id: string) => withUser(url, id, (tx) => takeRecordingQuota(tx, id));
 
 describe.skipIf(!url)("batas harian", () => {
   beforeAll(async () => {
-    for (const id of [alice, budi, citra]) await withUser(url, id, (tx) => tx.insert(profiles).values({ id, name: id }));
+    for (const id of [alice, budi, citra, dewi]) await withUser(url, id, (tx) => tx.insert(profiles).values({ id, name: id }));
   });
   afterAll(async () => {
     const sql = neon(url);
-    await sql`delete from profiles where id in (${alice}, ${budi}, ${citra})`;
+    await sql`delete from profiles where id in (${alice}, ${budi}, ${citra}, ${dewi})`;
   });
 
   it("permintaan AI serentak tidak bisa melewati batas, dan jatah bisa dikembalikan", async () => {
@@ -55,6 +58,53 @@ describe.skipIf(!url)("batas harian", () => {
     expect(await takeRecording(citra)).toBe(true);
     await log(DAILY_AUDIO_MS, new Date());
     expect(await takeRecording(citra)).toBe(false);
+  });
+
+  it("rekaman yang dibuat lebih dulu tidak bisa melewati lima jam audio saat mulai ditranskripsi", async () => {
+    const HOUR = 60 * 60_000;
+    const ids = (
+      await withUser(url, dewi, (tx) =>
+        tx
+          .insert(recordings)
+          .values(
+            Array.from({ length: 4 }, () => ({
+              ownerId: dewi,
+              title: "uji",
+              sessionType: "meeting" as const,
+              source: "recorded" as const,
+              status: "queued" as const,
+              durationMs: 4 * HOUR,
+            })),
+          )
+          .returning({ id: recordings.id }),
+      )
+    ).map((r) => r.id);
+    const start = (id: string, checkQuota = true) => startTranscription(url, dewi, id, "uji", { checkQuota });
+    const setStatus = (id: string, status: "queued" | "failed") =>
+      withUser(url, dewi, (tx) => tx.update(recordings).set({ status }).where(eq(recordings.id, id)));
+
+    // Yang kedua masih boleh (4 jam sebelumnya di bawah batas); sisanya tidak, walau semuanya mulai bersamaan.
+    const started = await Promise.all(ids.map((id) => start(id)));
+    expect(started.filter(Boolean)).toHaveLength(2);
+    const [first, second] = ids.filter((_, i) => started[i]);
+    const refused = ids[started.indexOf(false)];
+    const rows = await withUser(url, dewi, (tx) => tx.select({ status: recordings.status }).from(recordings).where(eq(recordings.id, refused)));
+    expect(rows).toEqual([{ status: "queued" }]);
+
+    // Rekaman yang sudah berjalan tetap diselesaikan.
+    expect(await start(refused, false)).toBe(true);
+    await setStatus(refused, "failed");
+
+    // Langkah yang diulang tidak menghitung dirinya sendiri, dan audio yang sudah tercatat tidak dihitung dua kali.
+    expect(await start(first)).toBe(true);
+    const log = (audioMs: number) =>
+      withUser(url, dewi, (tx) =>
+        tx.insert(usageLog).values({ ownerId: dewi, recordingId: second, stage: "transkripsi", model: "uji", audioMs }),
+      );
+    await log(4 * HOUR);
+    expect(await start(first)).toBe(true);
+    await log(HOUR);
+    expect(await start(first)).toBe(false);
   });
 
   it("pengguna lain tidak bisa membaca, menulis, atau menghapus hitungannya", async () => {

@@ -1,20 +1,14 @@
 import { and, count, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { readAsUser, withUser } from "@/lib/db/client";
+import { firstRow } from "@/lib/db/rows";
 import { brainRecordings, profiles, recordingChunks, recordings, recordingSpeakers } from "@/lib/db/schema";
 import { dropBrainSummariesFor } from "@/lib/pipeline/brain-store";
 import { takeRecordingQuota } from "@/lib/quota/store";
 import type { SessionTypeValue } from "./limits";
-import { WORKING_STATUSES } from "./status";
+import { STALE_MINUTES, WORKING_STATUSES } from "./status";
 
 /** Kueri rekaman untuk rute API, atas nama pengguna (Row Level Security). Pembacaan untuk halaman ada di `queries.ts`. */
-
-/**
- * Rekaman yang masih "diproses" tetapi tidak berubah selama ini dianggap macet (docs/PLAN.md bagian 26). Harus lebih
- * lama dari langkah terpanjang yang tidak memperbarui rekaman: transkripsi satu berkas boleh berjalan 30 menit per
- * percobaan. Kalau lebih pendek, rekaman yang masih diproses tampil macet, dan "Proses ulang" menjalankan rantai kedua.
- */
-const STALE_MINUTES = 45;
 
 export interface CreateRecordingInput {
   title: string;
@@ -136,7 +130,7 @@ export async function readProgress(databaseUrl: string, userId: string, recordin
                           and updated_at < now() - make_interval(mins => ${STALE_MINUTES}) as stale
                  from recordings where id = ${recordingId}`,
   );
-  return progressRow.safeParse(rows[0]).data ?? null;
+  return firstRow(progressRow, rows);
 }
 
 const ownRow = z.object({ status: z.string(), layout: z.string() });
@@ -148,7 +142,7 @@ export async function readOwnRecording(databaseUrl: string, userId: string, reco
     userId,
     (sql) => sql`select status, layout from recordings where id = ${recordingId} and owner_id = ${userId}`,
   );
-  return ownRow.safeParse(rows[0]).data ?? null;
+  return firstRow(ownRow, rows);
 }
 
 /** Menghapus baris rekaman dan semua turunannya di database. `false` bila rekaman tidak ada atau bukan miliknya. */

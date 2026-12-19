@@ -19,7 +19,7 @@ import {
 } from "@/lib/pipeline/format";
 import { summarySchema } from "@/lib/pipeline/schemas";
 import { loadExtractions, loadJob, loadSegmentSeqs, logUsage } from "@/lib/pipeline/store";
-import { aiQuotaExceeded } from "@/lib/quota/route";
+import { aiQuotaExceeded, giveBackAiQuota } from "@/lib/quota/route";
 import { takeAiQuota } from "@/lib/quota/store";
 
 /**
@@ -52,12 +52,14 @@ export const POST = userRoute<{ id: string }>(async ({ params, user, db }) => {
 
     if (!(await takeAiQuota(db, user.id))) return aiQuotaExceeded();
     if (!(await claimKhusus(db, user.id, target))) {
+      await giveBackAiQuota(db, user.id);
       return jsonError(409, "Bagian khusus sedang disusun. Muat ulang halaman sebentar lagi.");
     }
     try {
       const [extracted, validSeqs] = await Promise.all([loadExtractions(db, user.id, id), loadSegmentSeqs(db, user.id, id)]);
       if (extracted.length === 0) {
         await releaseKhusus(db, user.id, target);
+        await giveBackAiQuota(db, user.id);
         return jsonError(409, "Rekaman ini belum selesai diproses.");
       }
       const built = await buildKhusus(textGenerator(env), {

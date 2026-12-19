@@ -11,6 +11,13 @@ export function recordingQuotaExceeded(): Response {
   return jsonError(429, "Batas hari ini sudah tercapai: 10 rekaman atau 5 jam audio per hari. Coba lagi besok.");
 }
 
+/** Mengembalikan jatah yang tidak jadi dipakai; kegagalannya hanya dicatat, tidak mengubah balasan. */
+export async function giveBackAiQuota(databaseUrl: string, userId: string): Promise<void> {
+  await returnAiQuota(databaseUrl, userId).catch((cause: unknown) =>
+    console.error("jatah harian gagal dikembalikan", { error: cause instanceof Error ? cause.name : "unknown" }),
+  );
+}
+
 /**
  * Menjalankan pekerjaan yang memulai proses AI di belakang dengan satu jatah harian. Jatah kembali bila pekerjaannya
  * ditolak atau gagal dimulai. Jangan dipakai untuk rute yang memanggil AI di permintaan itu juga: kegagalannya sudah
@@ -23,10 +30,6 @@ export async function withAiQuota(databaseUrl: string, userId: string, work: () 
     response = await work();
     return response;
   } finally {
-    if (!response?.ok) {
-      await returnAiQuota(databaseUrl, userId).catch((cause: unknown) =>
-        console.error("jatah harian gagal dikembalikan", { error: cause instanceof Error ? cause.name : "unknown" }),
-      );
-    }
+    if (!response?.ok) await giveBackAiQuota(databaseUrl, userId);
   }
 }

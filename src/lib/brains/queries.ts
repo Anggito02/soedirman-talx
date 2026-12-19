@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { readAsUser } from "@/lib/db/client";
+import { firstRow } from "@/lib/db/rows";
 import { RECORDING_STATUSES } from "@/lib/recordings/status";
 import { BRAINS_PER_PAGE, likePattern, offsetOf, pageCount, RECORDINGS_PER_PAGE, type Page } from "@/lib/paging";
 import { loadBrainMembership } from "@/lib/pipeline/brain-store";
@@ -185,10 +186,10 @@ export async function getBrain(databaseUrl: string, userId: string, brainId: str
                    order by created_at desc`,
     ),
   ]);
-  const row = brainRow.safeParse(brainRows[0]);
-  if (!row.success) return null;
+  const row = firstRow(brainRow, brainRows);
+  if (!row) return null;
   return {
-    ...toItem(row.data),
+    ...toItem(row),
     people: z
       .array(personRow)
       .parse(peopleRows)
@@ -323,20 +324,20 @@ export async function getBrainSummary(databaseUrl: string, userId: string, brain
     ),
     loadBrainMembership(databaseUrl, userId, brainId),
   ]);
-  const row = summaryRow.safeParse(rows[0]);
-  if (!row.success) return null;
-  const layers = brainSummarySchema.safeParse(row.data.layers);
+  const row = firstRow(summaryRow, rows);
+  if (!row) return null;
+  const layers = brainSummarySchema.safeParse(row.layers);
   const current = source?.recordingIds ?? [];
-  const stored = row.data.recording_ids;
+  const stored = row.recording_ids;
   const sameMembers = current.length === stored.length && current.every((id) => stored.includes(id));
-  const newer = Boolean(source?.sourceAt && row.data.source_at && source.sourceAt > row.data.source_at);
+  const newer = Boolean(source?.sourceAt && row.source_at && source.sourceAt > row.source_at);
   return {
-    status: row.data.status,
-    error: row.data.error,
+    status: row.status,
+    error: row.error,
     layers: layers.success ? layers.data : null,
     recordingIds: stored,
-    outdated: row.data.status === "done" && (!sameMembers || newer),
-    updatedAt: row.data.updated_at.toISOString(),
+    outdated: row.status === "done" && (!sameMembers || newer),
+    updatedAt: row.updated_at.toISOString(),
   };
 }
 
@@ -365,5 +366,5 @@ export type InvitePreview = z.infer<typeof invitePreviewRow>;
 /** Brain dan peran yang ditawarkan sebuah tautan undangan; `null` bila tautannya tidak dikenal. */
 export async function peekInvite(databaseUrl: string, userId: string, token: string): Promise<InvitePreview | null> {
   const rows = await readAsUser(databaseUrl, userId, (sql) => sql`select * from peek_brain_invite(${token})`);
-  return invitePreviewRow.safeParse(rows[0]).data ?? null;
+  return firstRow(invitePreviewRow, rows);
 }

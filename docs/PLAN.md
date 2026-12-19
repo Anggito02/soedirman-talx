@@ -74,8 +74,8 @@ Cloudflare. Perlu dipantau: log `[ai] kunci atau saldo DeepSeek bermasalah` (sal
 
 **Belum selesai, urut prioritas:**
 1. **Menunggu keputusan pemilik:**
-   - **Bagian 39 (paket A sampai D) selesai di `fase-1`, belum di-merge.** Release-gate 19 Desember 2026: GO dengan
-     catatan, 3 MEDIUM dan 14 LOW (`docs/RELEASE_REPORT.md`). Pemilik memutuskan temuan mana yang diperbaiki sebelum
+   - **Bagian 39 (paket A sampai D) selesai di `fase-1`, belum di-merge.** Release-gate 20 Desember 2026: GO dengan
+     catatan, 2 MEDIUM dan 16 LOW (`docs/RELEASE_REPORT.md`), setelah 2 MEDIUM dan 1 LOW diperbaiki. Menunggu izin
      merge. Migrasi `0038` sudah dijalankan;
    - **Bagian 38 masuk produksi 18 Desember 2026** (`main` = `3b071e3` sejak 19 Desember 2026, termasuk perbaikan temuan uji produksi, `src/proxy.ts`, dan tombol peta konsep yang disatukan): segel versi AI (MEDIUM `asli`), temuan LOW
      lama, pembaruan alat pengembangan, dan perbaikan semua temuan release-gate-nya. Migrasi `0036` dan `0037` sudah
@@ -2427,10 +2427,13 @@ penghapusan indeks `concepts_embedding_idx`. Tidak ada framework, ORM, atau laya
 ### A. Keamanan
 
 - **Batas harian per pengguna** (memenuhi janji bagian 12), hari dihitung menurut waktu Jakarta:
-  - 10 rekaman baru, dihitung saat rekaman dibuat. Rekaman yang sudah dibuat selalu boleh diselesaikan, jadi orang yang
-    sedang merekam tidak pernah ditolak di akhir. Menghapus rekaman tidak mengembalikan jatah;
-  - 5 jam audio, dihitung dari catatan transkripsi di `usage_log`, bukan dari angka kiriman browser. Setelah lewat,
-    rekaman baru ditolak sampai besok;
+  - 10 rekaman baru, dihitung saat rekaman dibuat. Rekaman yang sudah dibuat selalu boleh diselesaikan dan disimpan, jadi
+    orang yang sedang merekam tidak pernah ditolak di akhir. Menghapus rekaman tidak mengembalikan jatah;
+  - 5 jam audio, dihitung dari catatan transkripsi di `usage_log`. Setelah lewat, rekaman baru ditolak sampai besok.
+    Batas ini diperiksa sekali lagi tepat sebelum transkripsi dimulai (20 Desember 2026), karena beberapa rekaman bisa
+    dibuat lebih dulu. Di pemeriksaan itu, rekaman lain yang sedang ditranskripsi ikut dihitung menurut durasinya. Yang
+    melewati batas ditandai gagal dengan pesan yang jelas; audionya tetap tersimpan dan bisa diproses ulang besok.
+    Rekaman yang transkripsinya sudah mulai selalu diselesaikan;
   - 20 permintaan AI tambahan: susun ulang summary, rekap, proses ulang, bagian khusus, saran koneksi, summary brain,
     dan summary versi brain. "Buat summary" pertama sebuah rekaman tidak dihitung, karena sudah dibatasi jatah rekaman.
   - Hitungan ada di tabel `daily_usage` (RLS, satu baris per pengguna per hari) dengan satu pernyataan atomik, jadi
@@ -2442,6 +2445,8 @@ penghapusan indeks `concepts_embedding_idx`. Tidak ada framework, ORM, atau laya
 ### B. Database
 
 - Bacaan murni memakai `readAsUser` (HTTP), bukan `withUser` (WebSocket).
+- Satu baris dibaca lewat `firstRow` (`src/lib/db/rows.ts`): `null` hanya bila barisnya tidak ada. Baris yang bentuknya
+  salah melempar galat, tidak tampil sebagai "tidak ditemukan".
 - `withUser` menyetel peran dan identitas dalam satu pernyataan, hemat satu perjalanan ke database.
 - Baris rekaman dan potongan audio tidak lagi dibaca dua kali di halaman rekaman.
 - Indeks baru untuk kunci asing yang dipakai saat menghapus rekaman, brain, dan konsep. Indeks HNSW

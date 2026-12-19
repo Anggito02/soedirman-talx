@@ -13,6 +13,7 @@ import {
   transcriptSegments,
   usageLog,
 } from "@/lib/db/schema";
+import { hasAudioQuota } from "@/lib/quota/store";
 import { glossaryHints } from "@/lib/glossary/store";
 import { readPrefs, type SummaryPrefs } from "@/lib/prefs/schemas";
 import type { PlacedSegment, SegmentRef } from "./parts";
@@ -505,6 +506,23 @@ export async function saveSpeakerSummary(
   );
 }
 
-export async function setTranscriber(databaseUrl: string, ownerId: string, recordingId: string, transcriber: string) {
-  await withUser(databaseUrl, ownerId, (tx) => tx.update(recordings).set({ transcriber }).where(eq(recordings.id, recordingId)));
+/**
+ * Menandai rekaman mulai ditranskripsi. `false`, tanpa mengubah apa pun, bila `checkQuota` dan batas audio harian sudah
+ * tercapai (docs/PLAN.md bagian 39).
+ */
+export async function startTranscription(
+  databaseUrl: string,
+  ownerId: string,
+  recordingId: string,
+  transcriber: string,
+  { checkQuota }: { checkQuota: boolean },
+): Promise<boolean> {
+  return withUser(databaseUrl, ownerId, async (tx) => {
+    if (checkQuota && !(await hasAudioQuota(tx, ownerId, recordingId))) return false;
+    await tx
+      .update(recordings)
+      .set({ transcriber, status: "transcribing", progress: "Mentranskripsi", error: null })
+      .where(eq(recordings.id, recordingId));
+    return true;
+  });
 }

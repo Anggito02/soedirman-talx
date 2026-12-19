@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { readAsUser, withUser, type UserTransaction } from "@/lib/db/client";
+import { firstRow } from "@/lib/db/rows";
 import { brains, brainSummaries } from "@/lib/db/schema";
 import type { BrainSourceRecording } from "./prompts";
 import { DEFAULT_PREFS, readPrefs, type SummaryPrefs } from "@/lib/prefs/schemas";
@@ -99,8 +100,8 @@ export async function loadBrainSource(databaseUrl: string, ownerId: string, brai
       (sql) => sql`select summary_prefs from brains where owner_id = ${ownerId} and type = 'main'`,
     ),
   ]);
-  const brain = brainRow.safeParse(brainRows[0]);
-  if (!brain.success) return null;
+  const brain = firstRow(brainRow, brainRows);
+  if (!brain) return null;
   const recordings = z
     .array(recordingRow)
     .parse(recordingRows)
@@ -112,7 +113,7 @@ export async function loadBrainSource(databaseUrl: string, ownerId: string, brai
     })
     .reverse();
   const latest = recordings.reduce<Date | null>((max, r) => (max && max > r.summaryAt ? max : r.summaryAt), null);
-  const { type, ...info } = brain.data;
+  const { type, ...info } = brain;
   return {
     ...info,
     recordings: recordings.map((r) => ({ id: r.id, title: r.title, recordedOn: r.recordedOn, layers: r.layers })),
@@ -210,7 +211,7 @@ const summaryStatusRow = z.object({ status: z.enum(["processing", "done", "faile
 /** Status summary brain untuk dipantau halaman brain; `null` bila belum pernah disusun. */
 export async function readBrainSummaryStatus(databaseUrl: string, userId: string, brainId: string) {
   const rows = await readAsUser(databaseUrl, userId, (sql) => sql`select status, error from brain_summaries where brain_id = ${brainId}`);
-  return summaryStatusRow.safeParse(rows[0]).data ?? null;
+  return firstRow(summaryStatusRow, rows);
 }
 
 /**

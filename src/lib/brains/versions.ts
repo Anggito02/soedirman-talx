@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { readAsUser, withUser } from "@/lib/db/client";
+import { firstRow } from "@/lib/db/rows";
 import { summaryJobs } from "@/lib/db/schema";
 import { returnAiQuota, takeAiQuota } from "@/lib/quota/store";
 import { updateSummaryJob } from "@/lib/pipeline/brain-recording";
@@ -85,8 +86,8 @@ export async function buildVersionAfterJoin(databaseUrl: string, userId: string,
     userId,
     (q) => q`select b.type, r.status from brains b, recordings r where b.id = ${brainId} and r.id = ${recordingId}`,
   );
-  const target = targetRow.safeParse(rows[0]);
-  if (target.success && target.data.type === "collective" && target.data.status === "done") {
+  const target = firstRow(targetRow, rows);
+  if (target?.type === "collective" && target.status === "done") {
     await requestBrainVersion(databaseUrl, userId, brainId, recordingId);
   }
 }
@@ -100,5 +101,5 @@ export async function readVersionStatus(databaseUrl: string, userId: string, bra
     userId,
     (q) => q`select status, error from summary_jobs where brain_id = ${brainId} and recording_id = ${recordingId}`,
   );
-  return versionRow.safeParse(rows[0]).data ?? null;
+  return firstRow(versionRow, rows);
 }

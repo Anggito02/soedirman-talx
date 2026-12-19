@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { readAsUser } from "@/lib/db/client";
+import { firstRow } from "@/lib/db/rows";
 import { likePattern, offsetOf, pageCount, RECORDINGS_PER_PAGE, type Page } from "@/lib/paging";
 import { RECORDING_STATUSES, type RecordingStatus } from "@/lib/recordings/status";
 import { extractionSchema, speakerSummarySchema, summarySchema, type Extraction, type SpeakerSummary, type SummaryLayers } from "@/lib/pipeline/schemas";
@@ -354,10 +355,10 @@ export async function getBrainVersion(
       (sql) => sql`select status, error from summary_jobs where recording_id = ${recordingId} and brain_id = ${brainId}`,
     ),
   ]);
-  const row = versionRow.safeParse(summaryRows[0]);
-  const layers = row.success ? summarySchema.safeParse(row.data.layers) : null;
+  const row = firstRow(versionRow, summaryRows);
+  const layers = row ? summarySchema.safeParse(row.layers) : null;
   return {
-    summary: row.success && layers?.success ? { layers: layers.data, createdAt: row.data.created_at.toISOString() } : null,
-    job: jobRow.safeParse(jobRows[0]).data ?? null,
+    summary: row && layers?.success ? { layers: layers.data, createdAt: row.created_at.toISOString() } : null,
+    job: firstRow(jobRow, jobRows),
   };
 }

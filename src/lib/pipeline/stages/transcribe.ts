@@ -11,7 +11,7 @@ import {
   recordSpeakers,
   replaceTranscript,
   saveChunkSegments,
-  setTranscriber,
+  startTranscription,
   updateRecording,
   type Job,
 } from "../store";
@@ -50,12 +50,17 @@ function concatenatedAudio(
 export async function transcribe(ctx: StageContext, unit: TranscribeUnit): Promise<void> {
   const { step, db, ownerId, recordingId, params, job, state, handOff } = ctx;
   const { model } = transcriptionChoice(ctx.env, job);
-  await step.do("pilih-transkripsi", DB_STEP, async () => {
-    await setTranscriber(db, ownerId, recordingId, model);
-    await updateRecording(db, ownerId, recordingId, { status: "transcribing", progress: "Mentranskripsi", error: null });
-  });
-  let durationMs: number;
   let chunksDone = params.chunksDone ?? [];
+  // Batas audio harian hanya diperiksa di awal: rekaman yang sudah mulai ditranskripsi selalu diselesaikan.
+  const checkQuota = chunksDone.length === 0 && state.transcribedChunks.length === 0;
+  const started = await step.do("pilih-transkripsi", DB_STEP, () =>
+    startTranscription(db, ownerId, recordingId, model, { checkQuota }),
+  );
+  // Dibandingkan dengan `false`: hasil langkah ini kosong di instance yang dimulai oleh kode sebelum batas ini ada.
+  if (started === false) {
+    throw new UserFacingError("Batas 5 jam audio per hari sudah tercapai. Rekaman tersimpan; proses ulang lagi besok.");
+  }
+  let durationMs: number;
   if (unit.kind === "transcribe-stream") {
     durationMs = await transcribeStream(ctx);
   } else {
