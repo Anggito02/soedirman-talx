@@ -16,6 +16,7 @@ export const POST = userRoute<{ id: string }>(async ({ request, params, user, db
 
   const outcome = await finishUpload(db, user.id, id, parsed.data.durationMs ?? null);
   if (outcome === "empty") return jsonError(409, "Belum ada audio yang di-upload.");
+  if (outcome === "too-large") return jsonError(413, "Total audio rekaman ini terlalu besar.");
   if (outcome === "not-uploading") return jsonError(409, "Rekaman ini sudah diproses atau tidak ditemukan.");
   await startPipeline(id, user.id);
   return Response.json({ status: "queued" }, { status: 202 });

@@ -8,6 +8,7 @@ import type { Translate } from "@/lib/i18n/locales";
 /** Teks progres tetap dari alur pemrosesan; didaftarkan supaya tes kamus memeriksa terjemahannya. */
 export const PROGRESS_LABEL = [
   "Menunggu giliran",
+  "Menunggu rekaman lain selesai ditranskripsi",
   "Mentranskripsi",
   "Mentranskripsi dan mengenali pembicara",
   "Menyusun ringkasan",

@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { withUser, type UserTransaction } from "@/lib/db/client";
+import { MAX_DURATION_MS } from "@/lib/recordings/limits";
 import { STALE_MINUTES } from "@/lib/recordings/status";
 import { DAILY_AI_REQUESTS, DAILY_AUDIO_MS, DAILY_RECORDINGS } from "./limits";
 
@@ -19,24 +20,38 @@ const transcribedToday = (userId: string) => sql`(
 
 const msRow = z.object({ ms: z.number() });
 
+/** `wait`: rekaman lain milik pengguna ini masih ditranskripsi. `quota`: batas audio hari ini sudah tercapai. */
+export type TranscriptionTurn = "start" | "wait" | "quota" | "gone";
+
+const turnRow = z.object({ own: z.string().nullable(), busy: z.boolean(), ms: z.number() });
+
 /**
- * Memeriksa batas audio sekali lagi tepat sebelum sebuah rekaman ditranskripsi, karena beberapa rekaman bisa dibuat
- * lebih dulu selagi belum ada audio yang tercatat. Rekaman lain yang sedang ditranskripsi ikut dihitung sebesar sisa
- * audionya yang belum tercatat; yang macet dilewati. Durasi yang tidak diketahui ditaksir dari ukurannya (128 kbps).
- * Kunci per pengguna bertahan sampai transaksi selesai, jadi pemanggil harus menandai rekamannya "transcribing" di
- * transaksi yang sama supaya rekaman yang mulai bersamaan saling terhitung.
+ * Giliran transkripsi: satu rekaman sekaligus per pengguna, supaya batas audio cukup memakai lama audio yang sudah
+ * tercatat, bukan durasi kiriman browser. Rekaman yang sudah "transcribing" melanjutkan gilirannya, kecuali audio hari
+ * ini melebihi batas ditambah satu rekaman terpanjang; itu hanya terjadi bila durasi kiriman browser dipalsukan.
+ * Rekaman lain yang macet dilewati. Kunci per pengguna bertahan sampai transaksi selesai, jadi pemanggil harus menandai
+ * rekamannya "transcribing" di transaksi yang sama.
+ *
+ * @param resumed sebagian audionya sudah ditranskripsi sebelumnya: boleh diselesaikan walau batasnya tercapai.
  */
-export async function hasAudioQuota(tx: UserTransaction, userId: string, recordingId: string): Promise<boolean> {
+export async function takeTranscriptionTurn(
+  tx: UserTransaction,
+  userId: string,
+  recordingId: string,
+  { resumed }: { resumed: boolean },
+): Promise<TranscriptionTurn> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`audio-quota:${userId}`}, 0))`);
-  const used = await tx.execute(sql`
-    select ${transcribedToday(userId)} + coalesce(sum(greatest(
-      coalesce(r.duration_ms, (select sum(c.size_bytes) / 16 from recording_chunks c where c.recording_id = r.id), 0)
-        - coalesce((select sum(u.audio_ms) from usage_log u where u.recording_id = r.id and u.stage = 'transkripsi'), 0),
-      0)), 0)::float8 as ms
-    from recordings r
-    where r.owner_id = ${userId} and r.id <> ${recordingId} and r.status = 'transcribing'
-      and r.updated_at >= now() - make_interval(mins => ${STALE_MINUTES})`);
-  return msRow.parse(used.rows[0]).ms < DAILY_AUDIO_MS;
+  const result = await tx.execute(sql`
+    select (select status::text from recordings where id = ${recordingId} and owner_id = ${userId}) as own,
+           exists (select 1 from recordings
+                   where owner_id = ${userId} and id <> ${recordingId} and status = 'transcribing'
+                     and updated_at >= now() - make_interval(mins => ${STALE_MINUTES})) as busy,
+           ${transcribedToday(userId)} as ms`);
+  const { own, busy, ms } = turnRow.parse(result.rows[0]);
+  if (own === null) return "gone";
+  if (own !== "transcribing" && busy) return "wait";
+  const limit = own === "transcribing" || resumed ? DAILY_AUDIO_MS + MAX_DURATION_MS : DAILY_AUDIO_MS;
+  return ms < limit ? "start" : "quota";
 }
 
 /**

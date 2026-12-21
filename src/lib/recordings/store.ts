@@ -5,7 +5,7 @@ import { firstRow } from "@/lib/db/rows";
 import { brainRecordings, profiles, recordingChunks, recordings, recordingSpeakers } from "@/lib/db/schema";
 import { dropBrainSummariesFor } from "@/lib/pipeline/brain-store";
 import { takeRecordingQuota } from "@/lib/quota/store";
-import type { SessionTypeValue } from "./limits";
+import { MAX_FILE_BYTES, type SessionTypeValue } from "./limits";
 import { STALE_MINUTES, WORKING_STATUSES } from "./status";
 
 /** Kueri rekaman untuk rute API, atas nama pengguna (Row Level Security). Pembacaan untuk halaman ada di `queries.ts`. */
@@ -75,13 +75,15 @@ export async function finishUpload(
   userId: string,
   recordingId: string,
   durationMs: number | null,
-): Promise<"empty" | "started" | "not-uploading"> {
+): Promise<"empty" | "too-large" | "started" | "not-uploading"> {
   return withUser(databaseUrl, userId, async (tx) => {
-    const [{ chunks }] = await tx
-      .select({ chunks: count() })
+    const [{ chunks, bytes }] = await tx
+      .select({ chunks: count(), bytes: sql<number>`coalesce(sum(${recordingChunks.sizeBytes}), 0)::float8`.mapWith(Number) })
       .from(recordingChunks)
       .where(eq(recordingChunks.recordingId, recordingId));
     if (chunks === 0) return "empty";
+    // Tidak pernah tercapai lewat aplikasi (4 jam audio paling besar ±250 MB); menahan unggahan yang dibuat sendiri.
+    if (bytes > MAX_FILE_BYTES) return "too-large";
     const updated = await tx
       .update(recordings)
       .set({ status: "queued", progress: "Menunggu giliran", error: null, ...(durationMs ? { durationMs } : {}) })

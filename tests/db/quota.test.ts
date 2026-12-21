@@ -1,9 +1,10 @@
 import { neon } from "@neondatabase/serverless";
-import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readAsUser, withUser } from "@/lib/db/client";
 import { dailyUsage, profiles, recordings, usageLog } from "@/lib/db/schema";
-import { startTranscription } from "@/lib/pipeline/store";
+import { startTranscription, WAITING_TURN } from "@/lib/pipeline/store";
+import { MAX_DURATION_MS } from "@/lib/recordings/limits";
+import { STALE_MINUTES } from "@/lib/recordings/status";
 import { DAILY_AI_REQUESTS, DAILY_AUDIO_MS, DAILY_RECORDINGS } from "@/lib/quota/limits";
 import { returnAiQuota, takeAiQuota, takeRecordingQuota } from "@/lib/quota/store";
 
@@ -14,16 +15,19 @@ const alice = `${run}-alice`;
 const budi = `${run}-budi`;
 const citra = `${run}-citra`;
 const dewi = `${run}-dewi`;
+const eko = `${run}-eko`;
+const fitri = `${run}-fitri`;
 
 const takeRecording = (id: string) => withUser(url, id, (tx) => takeRecordingQuota(tx, id));
 
-describe.skipIf(!url)("batas harian", () => {
+// Tiap tes memakai penggunanya sendiri, jadi boleh berjalan bersamaan.
+describe.skipIf(!url).concurrent("batas harian", () => {
   beforeAll(async () => {
-    for (const id of [alice, budi, citra, dewi]) await withUser(url, id, (tx) => tx.insert(profiles).values({ id, name: id }));
+    for (const id of [alice, budi, citra, dewi, eko, fitri]) await withUser(url, id, (tx) => tx.insert(profiles).values({ id, name: id }));
   });
   afterAll(async () => {
     const sql = neon(url);
-    await sql`delete from profiles where id in (${alice}, ${budi}, ${citra}, ${dewi})`;
+    await sql`delete from profiles where id in (${alice}, ${budi}, ${citra}, ${dewi}, ${eko}, ${fitri})`;
   });
 
   it("permintaan AI serentak tidak bisa melewati batas, dan jatah bisa dikembalikan", async () => {
@@ -60,51 +64,58 @@ describe.skipIf(!url)("batas harian", () => {
     expect(await takeRecording(citra)).toBe(false);
   });
 
-  it("rekaman yang dibuat lebih dulu tidak bisa melewati lima jam audio saat mulai ditranskripsi", async () => {
-    const HOUR = 60 * 60_000;
-    const ids = (
-      await withUser(url, dewi, (tx) =>
-        tx
+  describe("giliran transkripsi", () => {
+    // Durasi palsu: browser mengaku satu detik. Batasnya harus memakai audio yang tercatat.
+    const seed = (owner: string, statuses: ("queued" | "transcribing")[], updatedAt = new Date()) =>
+      withUser(url, owner, async (tx) => {
+        const rows = await tx
           .insert(recordings)
           .values(
-            Array.from({ length: 4 }, () => ({
-              ownerId: dewi,
+            statuses.map((status) => ({
+              ownerId: owner,
               title: "uji",
               sessionType: "meeting" as const,
               source: "recorded" as const,
-              status: "queued" as const,
-              durationMs: 4 * HOUR,
+              durationMs: 1000,
+              status,
+              updatedAt,
             })),
           )
-          .returning({ id: recordings.id }),
-      )
-    ).map((r) => r.id);
-    const start = (id: string, checkQuota = true) => startTranscription(url, dewi, id, "uji", { checkQuota });
-    const setStatus = (id: string, status: "queued" | "failed") =>
-      withUser(url, dewi, (tx) => tx.update(recordings).set({ status }).where(eq(recordings.id, id)));
+          .returning({ id: recordings.id });
+        return rows.map((r) => r.id);
+      });
+    const start = (owner: string, id: string, resumed = false) => startTranscription(url, owner, id, "uji", { resumed });
+    const log = (owner: string, audioMs: number) =>
+      withUser(url, owner, (tx) => tx.insert(usageLog).values({ ownerId: owner, stage: "transkripsi", model: "uji", audioMs }));
 
-    // Yang kedua masih boleh (4 jam sebelumnya di bawah batas); sisanya tidak, walau semuanya mulai bersamaan.
-    const started = await Promise.all(ids.map((id) => start(id)));
-    expect(started.filter(Boolean)).toHaveLength(2);
-    const [first, second] = ids.filter((_, i) => started[i]);
-    const refused = ids[started.indexOf(false)];
-    const rows = await withUser(url, dewi, (tx) => tx.select({ status: recordings.status }).from(recordings).where(eq(recordings.id, refused)));
-    expect(rows).toEqual([{ status: "queued" }]);
-
-    // Rekaman yang sudah berjalan tetap diselesaikan.
-    expect(await start(refused, false)).toBe(true);
-    await setStatus(refused, "failed");
-
-    // Langkah yang diulang tidak menghitung dirinya sendiri, dan audio yang sudah tercatat tidak dihitung dua kali.
-    expect(await start(first)).toBe(true);
-    const log = (audioMs: number) =>
-      withUser(url, dewi, (tx) =>
-        tx.insert(usageLog).values({ ownerId: dewi, recordingId: second, stage: "transkripsi", model: "uji", audioMs }),
+    it("rekaman yang mulai bersamaan: tepat satu yang jalan, sisanya menunggu", async () => {
+      const ids = await seed(dewi, ["queued", "queued", "queued"]);
+      const turns = await Promise.all(ids.map((id) => start(dewi, id)));
+      expect([...turns].sort()).toEqual(["start", "wait", "wait"]);
+      const rows = await withUser(url, dewi, (tx) =>
+        tx.select({ id: recordings.id, status: recordings.status, progress: recordings.progress }).from(recordings),
       );
-    await log(4 * HOUR);
-    expect(await start(first)).toBe(true);
-    await log(HOUR);
-    expect(await start(first)).toBe(false);
+      expect(rows.find((r) => r.id === ids[turns.indexOf("wait")])).toMatchObject({ status: "queued", progress: WAITING_TURN });
+      // Langkah yang diulang dan instance lanjutan tidak kehilangan gilirannya.
+      expect(await start(dewi, ids[turns.indexOf("start")])).toBe("start");
+    });
+
+    it("sesudah lima jam audio: rekaman baru ditolak, yang sudah mulai diselesaikan sampai batas atasnya", async () => {
+      const [fresh, partial] = await seed(eko, ["queued", "queued"]);
+      await log(eko, DAILY_AUDIO_MS);
+      expect(await start(eko, fresh)).toBe("quota");
+      expect(await start(eko, partial, true)).toBe("start");
+      expect(await start(eko, partial)).toBe("start");
+      await log(eko, MAX_DURATION_MS);
+      expect(await start(eko, partial)).toBe("quota");
+    });
+
+    it("rekaman lain yang macet tidak menahan giliran, dan rekaman yang sudah dihapus tidak ditranskripsi", async () => {
+      await seed(fitri, ["transcribing"], new Date(Date.now() - (STALE_MINUTES + 1) * 60_000));
+      const [next] = await seed(fitri, ["queued"]);
+      expect(await start(fitri, next)).toBe("start");
+      expect(await start(fitri, crypto.randomUUID())).toBe("gone");
+    });
   });
 
   it("pengguna lain tidak bisa membaca, menulis, atau menghapus hitungannya", async () => {

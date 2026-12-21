@@ -1,6 +1,7 @@
 import { DeepgramTranscriber } from "@/lib/ai/deepgram";
 import type { Transcriber } from "@/lib/ai/types";
 import { WorkersAiTranscriber } from "@/lib/ai/workers-ai";
+import type { TranscriptionTurn } from "@/lib/quota/store";
 import type { Unit } from "../chain";
 import { placeChunkSegments, placeStreamSegments, splitIntoParts } from "../parts";
 import {
@@ -20,6 +21,9 @@ import { AI_STEP, DB_STEP, LONG_AI_STEP, transcriptionChoice, UserFacingError, t
 /** Potongan standalone yang ditranskripsi bersamaan, dan jatah nomor pembicara per potongan. */
 const TRANSCRIBE_CONCURRENCY = 4;
 const SPEAKER_STRIDE = 100;
+/** Pemeriksaan giliran per instance (tiap pemeriksaan satu permintaan ke database), dan jedanya. */
+const TURN_CHECKS_PER_HOP = 10;
+const TURN_CHECK_EVERY = "1 minute";
 
 type TranscribeUnit = Extract<Unit, { kind: "transcribe-stream" | "transcribe-chunks" }>;
 
@@ -46,20 +50,37 @@ function concatenatedAudio(
   return { stream: readable as ReadableStream<Uint8Array>, done };
 }
 
+/**
+ * Menunggu giliran transkripsi: satu rekaman sekaligus per pengguna (docs/PLAN.md bagian 39). `false` bila instance ini
+ * sempat menunggu: penantian atau transkripsinya dilanjutkan instance baru dengan jatah permintaan yang segar.
+ */
+async function waitForTurn({ step, db, ownerId, recordingId, state }: StageContext, model: string): Promise<boolean> {
+  const resumed = state.transcribedChunks.length > 0;
+  for (let attempt = 0; attempt < TURN_CHECKS_PER_HOP; attempt++) {
+    if (attempt > 0) await step.sleep(`tunggu-giliran-${attempt}`, TURN_CHECK_EVERY);
+    // Instance yang dimulai kode lama bisa menyimpan hasil lain: kosong atau `true` berarti mulai, `false` berarti batas
+    // tercapai.
+    const turn = (await step.do(attempt === 0 ? "pilih-transkripsi" : `pilih-transkripsi-${attempt}`, DB_STEP, () =>
+      startTranscription(db, ownerId, recordingId, model, { resumed }),
+    )) as TranscriptionTurn | boolean | undefined;
+    if (turn === "gone") throw new UserFacingError("Rekaman tidak ditemukan.");
+    if (turn === "quota" || turn === false) {
+      throw new UserFacingError("Batas 5 jam audio per hari sudah tercapai. Rekaman tersimpan; proses ulang lagi besok.");
+    }
+    if (turn !== "wait") return attempt === 0;
+  }
+  return false;
+}
+
 /** Tahap 1 sampai 3: transkripsi, pemisahan pembicara, dan pemeriksaan bahwa ada ucapan. */
 export async function transcribe(ctx: StageContext, unit: TranscribeUnit): Promise<void> {
   const { step, db, ownerId, recordingId, params, job, state, handOff } = ctx;
   const { model } = transcriptionChoice(ctx.env, job);
-  let chunksDone = params.chunksDone ?? [];
-  // Batas audio harian hanya diperiksa di awal: rekaman yang sudah mulai ditranskripsi selalu diselesaikan.
-  const checkQuota = chunksDone.length === 0 && state.transcribedChunks.length === 0;
-  const started = await step.do("pilih-transkripsi", DB_STEP, () =>
-    startTranscription(db, ownerId, recordingId, model, { checkQuota }),
-  );
-  // Dibandingkan dengan `false`: hasil langkah ini kosong di instance yang dimulai oleh kode sebelum batas ini ada.
-  if (started === false) {
-    throw new UserFacingError("Batas 5 jam audio per hari sudah tercapai. Rekaman tersimpan; proses ulang lagi besok.");
+  if (!(await waitForTurn(ctx, model))) {
+    await handOff();
+    return;
   }
+  let chunksDone = params.chunksDone ?? [];
   let durationMs: number;
   if (unit.kind === "transcribe-stream") {
     durationMs = await transcribeStream(ctx);

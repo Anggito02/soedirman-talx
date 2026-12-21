@@ -1,9 +1,9 @@
 # Release Report — Soedirman-Talx
 
-- **Tanggal:** 19 Desember 2026, diperiksa ulang 20 Desember 2026 setelah perbaikan
+- **Tanggal:** 19 Desember 2026, diperiksa ulang 20 dan 21 Desember 2026 setelah perbaikan
 - **Cakupan:** bagian 39 paket A sampai D (commit `08ac418` di `fase-1`) dan perbaikan MEDIUM 1, MEDIUM 2, serta LOW 1: batas harian, header keamanan, efisiensi
   database, kerapian, dan pemecahan berkas besar. Dibandingkan dengan `3b071e3` (produksi).
-- **Vonis:** **GO dengan catatan** (0 CRITICAL, 0 HIGH, 2 MEDIUM, 16 LOW)
+- **Vonis:** **GO dengan catatan** (0 CRITICAL, 0 HIGH, 2 MEDIUM, 18 LOW)
 
 ## Tahap 1 — Kesehatan build
 
@@ -36,6 +36,18 @@ pemeriksaan tahap 1 dijalankan lagi.
 - **Baris database yang bentuknya salah** melempar galat lewat `firstRow`, di semua tempat yang dilaporkan.
 - **Jatah AI** kembali bila "bagian khusus" ditolak sebelum AI dipanggil.
 
+## Perubahan 21 Desember 2026: transkripsi bergiliran
+
+Diminta pemilik untuk menutup MEDIUM 1. Bagian sebelumnya (`4ccc4d8`) sudah di produksi; perubahan ini belum.
+
+- Satu rekaman sekaligus per pengguna yang ditranskripsi, dan batas 5 jam memakai audio yang benar-benar tercatat.
+- Total berkas satu rekaman paling besar 500 MB.
+- Pemeriksaan: tipe, lint, dan 329 tes unit lulus; 151 tes database lulus; build lulus; 14 tes Playwright lulus.
+  Setelah perbaikan terakhir di `transcribe.ts`, semuanya diulang, kecuali tes database yang hanya `quota.test.ts`.
+- security-reviewer: 1 MEDIUM dan 4 LOW. Dua LOW diperbaiki sebelum commit: transkripsi setelah menunggu kini dimulai di
+  instance baru, dan hasil langkah dari kode lama dibaca dengan benar. Sisanya tercatat di bawah.
+- Belum diuji: Workflow sungguhan dengan dua rekaman yang saling menunggu.
+
 ## Tahap 2 — Review (19 Desember 2026)
 
 | Agent | Vonis |
@@ -54,12 +66,12 @@ gagal, tetapi keempat rute pemakainya hanya memulai proses di belakang dan tidak
 
 ### MEDIUM
 
-1. **Batas 5 jam audio masih bisa dilewati lewat browser yang dimodifikasi** (sisa temuan lama) —
-   `src/lib/quota/store.ts`
-   - Rekaman yang sedang berjalan dihitung dari durasi kiriman browser. Orang yang memalsukan durasinya dan memulai
-     banyak rekaman sekaligus tetap lolos, paling banyak 10 rekaman sehari. Pengguna biasa tidak terpengaruh.
-   - Saran: terima untuk fase testing. Menaksir dari ukuran berkas tidak cukup: audio bitrate rendah tetap lolos, dan
-     berkas WAV pengguna sah bisa tertolak. Penutup sepenuhnya: menjalankan transkripsi satu per satu per pengguna.
+1. **Satu rekaman dari browser yang dimodifikasi masih bisa melewati batas 5 jam** (sisa temuan lama, jauh mengecil) —
+   `src/lib/quota/store.ts`, `src/lib/recordings/store.ts`
+   - Lama audio baru diketahui setelah ditranskripsi. Berkas bitrate rendah di bawah 500 MB bisa berisi puluhan jam dan
+     tetap diproses sekali; rekaman berikutnya hari itu ditolak. Sebelumnya sampai 10 rekaman sehari yang lolos.
+   - Saran: terima untuk fase testing. Untuk Whisper, rekaman bisa dihentikan di tengah setelah 4 jam. Untuk Deepgram,
+     lamanya harus dibaca dari berkasnya sebelum dikirim.
 2. **Transkrip 3 jam dirender utuh, satu komponen klien per segmen** (lama) —
    `src/components/recordings/transcript-section.tsx`
    - Ribuan segmen ikut dimuat walau transkripnya tertutup, sehingga halaman berat di HP.
@@ -77,21 +89,24 @@ Baru:
 7. Mengganti bahasa saat merekam: pesan galat setelah batas durasi memakai bahasa lama.
 
 8. Satu rekaman tetap boleh mulai selama yang terpakai belum 5 jam, jadi totalnya bisa sedikit di atas batas.
-9. Rekaman yang tidak berubah lebih dari 45 menit dianggap macet dan tidak dihitung, walau transkripsinya bisa saja
-   sedang dicoba ulang.
+9. Rekaman yang tidak berubah lebih dari 45 menit dianggap macet dan tidak menahan giliran, walau transkripsinya bisa
+   saja sedang dicoba ulang.
+10. Rekaman yang menunggu sekitar 15 jam kehabisan 100 instance dan ditandai gagal; bisa diproses ulang —
+    `src/lib/pipeline/chain.ts`.
+11. Rekaman yang menunggu tidak diurutkan, jadi yang masuk belakangan bisa mendapat giliran lebih dulu.
 
 Lama:
-10. Rute JSON tidak memeriksa `Origin`; perlindungan CSRF bergantung pada cookie `SameSite` — `src/lib/api/route.ts`.
-11. Log keluaran AI yang tidak sesuai di `src/lib/ai/workers-ai.ts:274` bisa memuat potongan balasan model. DeepSeek
+12. Rute JSON tidak memeriksa `Origin`; perlindungan CSRF bergantung pada cookie `SameSite` — `src/lib/api/route.ts`.
+13. Log keluaran AI yang tidak sesuai di `src/lib/ai/workers-ai.ts:274` bisa memuat potongan balasan model. DeepSeek
    sudah aman.
-12. Aliran audio tidak dibatalkan bila Deepgram menolak lebih dulu — `src/lib/pipeline/stages/transcribe.ts`.
-13. Wake lock lama bisa tertimpa tanpa dilepas — `src/components/recordings/use-wake-lock.ts`.
-14. Langkah "potong-bagian" dan "baca-ekstraksi" ikut berjalan di instance transkripsi yang tidak memakainya.
-15. `loadPipelineState` memindai semua segmen rekaman di setiap instance.
-16. Empat transkripsi paralel menulis kemajuan ke baris `recordings` yang sama.
+14. Aliran audio tidak dibatalkan bila Deepgram menolak lebih dulu — `src/lib/pipeline/stages/transcribe.ts`.
+15. Wake lock lama bisa tertimpa tanpa dilepas — `src/components/recordings/use-wake-lock.ts`.
+16. Langkah "potong-bagian" dan "baca-ekstraksi" ikut berjalan di instance transkripsi yang tidak memakainya.
+17. `loadPipelineState` memindai semua segmen rekaman di setiap instance.
+18. Empat transkripsi paralel menulis kemajuan ke baris `recordings` yang sama.
 
 ## Langkah berikutnya
 
-1. Pemilik memutuskan merge ke `main` (fast-forward), dengan MEDIUM 1 diterima untuk fase testing.
-2. Setelah merge, uji satu rekaman pendek di produksi.
+1. Pemilik memutuskan merge transkripsi bergiliran ke `main` (fast-forward).
+2. Setelah merge, uji dua rekaman pendek di produksi: yang kedua harus menunggu yang pertama.
 3. MEDIUM 2 dikerjakan terpisah.

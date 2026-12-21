@@ -13,7 +13,7 @@ import {
   transcriptSegments,
   usageLog,
 } from "@/lib/db/schema";
-import { hasAudioQuota } from "@/lib/quota/store";
+import { takeTranscriptionTurn, type TranscriptionTurn } from "@/lib/quota/store";
 import { glossaryHints } from "@/lib/glossary/store";
 import { readPrefs, type SummaryPrefs } from "@/lib/prefs/schemas";
 import type { PlacedSegment, SegmentRef } from "./parts";
@@ -506,23 +506,32 @@ export async function saveSpeakerSummary(
   );
 }
 
+/** Progres rekaman yang menunggu rekaman lain milik pengguna yang sama (docs/PLAN.md bagian 39). */
+export const WAITING_TURN = "Menunggu rekaman lain selesai ditranskripsi";
+
 /**
- * Menandai rekaman mulai ditranskripsi. `false`, tanpa mengubah apa pun, bila `checkQuota` dan batas audio harian sudah
- * tercapai (docs/PLAN.md bagian 39).
+ * Menandai rekaman mulai ditranskripsi bila gilirannya tiba dan batas audio harian belum tercapai. Rekaman yang masih
+ * menunggu ikut diperbarui, supaya tidak dianggap macet.
  */
 export async function startTranscription(
   databaseUrl: string,
   ownerId: string,
   recordingId: string,
   transcriber: string,
-  { checkQuota }: { checkQuota: boolean },
-): Promise<boolean> {
+  options: { resumed: boolean },
+): Promise<TranscriptionTurn> {
   return withUser(databaseUrl, ownerId, async (tx) => {
-    if (checkQuota && !(await hasAudioQuota(tx, ownerId, recordingId))) return false;
-    await tx
-      .update(recordings)
-      .set({ transcriber, status: "transcribing", progress: "Mentranskripsi", error: null })
-      .where(eq(recordings.id, recordingId));
-    return true;
+    const turn = await takeTranscriptionTurn(tx, ownerId, recordingId, options);
+    if (turn === "start" || turn === "wait") {
+      await tx
+        .update(recordings)
+        .set(
+          turn === "start"
+            ? { transcriber, status: "transcribing", progress: "Mentranskripsi", error: null }
+            : { status: "queued", progress: WAITING_TURN, error: null },
+        )
+        .where(eq(recordings.id, recordingId));
+    }
+    return turn;
   });
 }

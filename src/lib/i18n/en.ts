@@ -1261,6 +1261,10 @@ export const EN: Record<string, string> = {
     "{h} hr",
   "{h} jam {m} menit":
     "{h} hr {m} min",
+  "Menunggu rekaman lain selesai ditranskripsi":
+    "Waiting for another recording to finish transcribing",
+  "Total audio rekaman ini terlalu besar.":
+    "The total audio of this recording is too large.",
   "Menunggu giliran":
     "Queued",
   "Mentranskripsi":

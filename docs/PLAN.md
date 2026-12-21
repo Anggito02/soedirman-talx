@@ -10,7 +10,7 @@ berubah di tengah jalan, ubah dokumen ini dulu, baru kodenya.
 
 ---
 
-## 0. Status terkini (19 Desember 2026)
+## 0. Status terkini (21 Desember 2026)
 
 Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menutup pekerjaan.
 
@@ -74,9 +74,10 @@ Cloudflare. Perlu dipantau: log `[ai] kunci atau saldo DeepSeek bermasalah` (sal
 
 **Belum selesai, urut prioritas:**
 1. **Menunggu keputusan pemilik:**
-   - **Bagian 39 (paket A sampai D) selesai di `fase-1`, belum di-merge.** Release-gate 20 Desember 2026: GO dengan
-     catatan, 2 MEDIUM dan 16 LOW (`docs/RELEASE_REPORT.md`), setelah 2 MEDIUM dan 1 LOW diperbaiki. Menunggu izin
-     merge. Migrasi `0038` sudah dijalankan;
+   - **Bagian 39 (paket A sampai D) masuk produksi 21 Desember 2026** (`main` = `4ccc4d8`, di-merge atas izin
+     pemilik). Release-gate: GO dengan catatan (`docs/RELEASE_REPORT.md`);
+   - **Transkripsi bergiliran** (bagian 39 A) dan dokumentasi kode (`docs/README.md`) selesai di `fase-1`, belum
+     di-merge. Menunggu izin pemilik;
    - **Bagian 38 masuk produksi 18 Desember 2026** (`main` = `3b071e3` sejak 19 Desember 2026, termasuk perbaikan temuan uji produksi, `src/proxy.ts`, dan tombol peta konsep yang disatukan): segel versi AI (MEDIUM `asli`), temuan LOW
      lama, pembaruan alat pengembangan, dan perbaikan semua temuan release-gate-nya. Migrasi `0036` dan `0037` sudah
      dijalankan. Diuji di produksi 18 Desember 2026 (lulus): dialog konfirmasi penyunting peta, modal Bagikan,
@@ -738,27 +739,8 @@ data penyedia AI.
 
 ## 15. Struktur folder
 
-```
-src/
-  app/                  halaman dan rute API (Next.js App Router)
-    (auth)/             login, daftar
-    (app)/              brain, rekaman, pengaturan
-    api/                unggah, pemicu alur pemrosesan
-  components/           komponen tampilan (ui/, recorder/, summary/, graph/)
-  lib/
-    ai/                 antarmuka dan penyedia AI, instruksi (prompts/), skema Zod
-    pipeline/           langkah Cloudflare Workflows per tahap
-    db/                 skema Drizzle, pembungkus kueri beridentitas, kueri
-    audio/              perekaman, pemotongan, penyangga lokal
-    auth/               pemeriksaan sesi dan peran
-db/
-  migrations/           skema dan aturan Row Level Security
-tests/
-  db/                   tes hak akses terhadap Neon (npm run test:db)
-  e2e/                  alur utama di browser (Playwright)
-evals/                  set uji tetap dan skrip penilaian summary
-docs/                   PLAN.md, hasil uji teknis, RELEASE_REPORT.md
-```
+Susunan folder yang berlaku ada di `docs/ARSITEKTUR.md` bagian 3 dan `docs/PANDUAN-KODE.md`. Tabel database yang berlaku
+ada di `docs/DATABASE.md`; daftar tabel di bagian 5 adalah rancangan awal.
 
 ## 16. Cara kerja selama pengembangan
 
@@ -2430,10 +2412,14 @@ penghapusan indeks `concepts_embedding_idx`. Tidak ada framework, ORM, atau laya
   - 10 rekaman baru, dihitung saat rekaman dibuat. Rekaman yang sudah dibuat selalu boleh diselesaikan dan disimpan, jadi
     orang yang sedang merekam tidak pernah ditolak di akhir. Menghapus rekaman tidak mengembalikan jatah;
   - 5 jam audio, dihitung dari catatan transkripsi di `usage_log`. Setelah lewat, rekaman baru ditolak sampai besok.
-    Batas ini diperiksa sekali lagi tepat sebelum transkripsi dimulai (20 Desember 2026), karena beberapa rekaman bisa
-    dibuat lebih dulu. Di pemeriksaan itu, rekaman lain yang sedang ditranskripsi ikut dihitung menurut durasinya. Yang
-    melewati batas ditandai gagal dengan pesan yang jelas; audionya tetap tersimpan dan bisa diproses ulang besok.
-    Rekaman yang transkripsinya sudah mulai selalu diselesaikan;
+    Batas ini diperiksa sekali lagi tepat sebelum transkripsi dimulai, karena beberapa rekaman bisa dibuat lebih dulu.
+    Yang melewati batas ditandai gagal dengan pesan yang jelas; audionya tetap tersimpan dan bisa diproses ulang besok;
+  - **transkripsi bergiliran** (keputusan pemilik, 21 Desember 2026): satu rekaman sekaligus per pengguna, sehingga batas
+    5 jam memakai audio yang benar-benar tercatat. Durasi palsu dari browser yang dimodifikasi kini paling banyak
+    meloloskan satu rekaman yang kepanjangan per hari, bukan sepuluh. Rekaman lain menunggu dengan keterangan
+    "Menunggu rekaman lain selesai ditranskripsi" dan diperiksa tiap menit. Rekaman yang sudah mulai
+    selalu diselesaikan, kecuali audio hari itu melewati 9 jam (batas ditambah satu rekaman terpanjang). Total berkas
+    satu rekaman paling besar 500 MB;
   - 20 permintaan AI tambahan: susun ulang summary, rekap, proses ulang, bagian khusus, saran koneksi, summary brain,
     dan summary versi brain. "Buat summary" pertama sebuah rekaman tidak dihitung, karena sudah dibatasi jatah rekaman.
   - Hitungan ada di tabel `daily_usage` (RLS, satu baris per pengguna per hari) dengan satu pernyataan atomik, jadi
