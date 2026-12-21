@@ -1,0 +1,242 @@
+# Alur kerja di dalam kode
+
+Diagram urutan untuk alur yang melibatkan banyak berkas. Mulailah dari sini bila ingin menelusuri "apa yang terjadi
+setelah tombol ini ditekan".
+
+## 1. Rute API
+
+Semua rute yang butuh login memakai pola yang sama (`src/lib/api/route.ts`).
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant R as Rute (userRoute)
+  participant N as Neon Auth
+  participant S as src/lib/bidang/store.ts
+  participant P as Postgres
+  B->>R: permintaan dengan cookie sesi
+  R->>N: getSession
+  alt belum masuk
+    R-->>B: 401
+  else sudah masuk
+    R->>R: parseBody dengan skema Zod
+    R->>S: panggil fungsi bidang
+    S->>P: withUser atau readAsUser
+    P->>P: peran app_user, app.user_id, RLS
+    P-->>S: baris yang boleh dilihat
+    S-->>R: hasil atau null
+    R-->>B: JSON atau galat berbahasa Indonesia
+  end
+```
+
+Browser menerjemahkan pesan galat dengan kamus `src/lib/i18n/en.ts` bila antarmukanya berbahasa Inggris.
+
+## 2. Merekam sampai masuk antrean
+
+```mermaid
+sequenceDiagram
+  participant U as Pengguna
+  participant C as CaptureSession
+  participant I as IndexedDB
+  participant A as Rute API
+  participant R2 as R2
+  participant D as Postgres
+  participant W as RecordingPipeline
+  U->>A: POST /api/recordings
+  A->>D: ambil jatah harian, buat rekaman
+  A-->>U: id dan tata letak audio
+  loop tiap 5 menit
+    C->>I: simpan potongan
+    C->>A: PUT /chunks/:seq
+    A->>A: periksa ukuran dan jenis dari isi file
+    A->>R2: simpan audio
+    A->>D: catat potongan
+    C->>I: hapus potongan yang sudah ter-upload
+  end
+  U->>A: POST /finish
+  A->>D: uploading menjadi queued
+  A->>W: mulai Workflow
+```
+
+**Dua tata letak audio** (`recordings.layout`):
+
+| Tata letak | Dipakai untuk | Cara memotong |
+|---|---|---|
+| `stream` | Deepgram | Irisan berurutan dari satu berkas, supaya label pembicara konsisten |
+| `standalone` | Whisper (Jawa, Sunda) dan file upload kecil | Tiap potongan berkas utuh; rekaman langsung bertumpang-tindih 2 detik |
+
+## 3. Pemrosesan rekaman yang berantai
+
+Satu pemanggilan Worker hanya boleh membuat 50 permintaan keluar. Karena itu setiap instance `RecordingPipeline`
+mengerjakan satu unit, menyimpan hasilnya, lalu memulai instance berikutnya. Pemilihan unitnya adalah fungsi murni di
+`src/lib/pipeline/chain.ts`.
+
+```mermaid
+flowchart TD
+  mulai(["Instance mulai"]) --> baca["siapkan, periksa-tahap:<br/>baca hasil yang sudah tersimpan"]
+  baca --> t{"Ada audio belum<br/>ditranskripsi?"}
+  t -->|"Ya"| trans["transkripsi"]
+  t -->|"Tidak"| diminta{"Summary sudah<br/>diminta?"}
+  diminta -->|"Belum"| siap(["Transkrip siap, berhenti"])
+  diminta -->|"Sudah"| e{"Ada bagian belum<br/>diekstrak?"}
+  e -->|"Ya"| ekstrak["ekstraksi, 3 bagian"]
+  e -->|"Tidak"| s{"Summary ada?"}
+  s -->|"Belum"| sum["summary dan<br/>pemeriksaan mutu"]
+  s -->|"Ada"| f{"Bagian khusus ada?"}
+  f -->|"Belum"| form["format-jenis"]
+  f -->|"Ada"| p{"Ada pembicara belum<br/>dirangkum?"}
+  p -->|"Ya"| pemb["pembicara, 3 orang"]
+  p -->|"Tidak"| selesai["selesai, versi brain,<br/>saran koneksi"]
+  selesai --> akhir(["Rantai berakhir"])
+  trans --> lanjut["lanjutkan: mulai instance baru"]
+  ekstrak --> lanjut
+  sum --> lanjut
+  form --> lanjut
+  pemb --> lanjut
+  lanjut --> mulai
+```
+
+- **Proses ulang** memulai rantai baru. Unit yang hasilnya sudah tersimpan dilewati, jadi pekerjaan tidak diulang dari
+  nol.
+- **Nama langkah** (`step.do`) tidak boleh diubah sembarangan. Instance yang sedang berjalan saat deploy melanjutkan dari
+  nama langkah yang sudah tercatat.
+- **Rantai dibatasi** 100 instance.
+
+## 4. Giliran transkripsi dan batas audio
+
+Hanya satu rekaman per pengguna yang ditranskripsi pada satu waktu. Dengan begitu batas 5 jam per hari memakai lama audio
+yang benar-benar tercatat, bukan durasi kiriman browser.
+
+```mermaid
+sequenceDiagram
+  participant A as Rekaman A
+  participant B as Rekaman B
+  participant D as Postgres
+  A->>D: startTranscription (kunci per pengguna)
+  D-->>A: start, status transcribing
+  B->>D: startTranscription
+  D-->>B: wait
+  loop tiap menit
+    B->>D: startTranscription
+    D-->>B: wait
+  end
+  A->>D: catat lama audio di usage_log
+  A->>D: status bukan transcribing lagi
+  B->>D: startTranscription
+  alt audio hari ini di bawah 5 jam
+    D-->>B: start
+  else batas tercapai
+    D-->>B: quota
+    B->>D: status failed, bisa diproses ulang besok
+  end
+```
+
+Aturannya ada di `takeTranscriptionTurn` (`src/lib/quota/store.ts`):
+
+- rekaman lain yang tidak berubah lebih dari 45 menit dianggap macet dan tidak menahan giliran;
+- rekaman yang sudah mulai selalu diselesaikan, kecuali audio hari itu melewati 9 jam;
+- setelah 10 pemeriksaan, penantian dilanjutkan instance baru. Transkripsinya juga dimulai di instance baru, supaya
+  jatah permintaannya masih utuh.
+
+## 5. Dari transkrip menjadi summary
+
+```mermaid
+flowchart TD
+  seg["Segmen transkrip"] --> bagian["Bagian per topik<br/>parts.ts"]
+  bagian --> eks["Ekstraksi per bagian<br/>poin, konsep, kutipan"]
+  eks --> tulis["Tulis summary<br/>lima lapis"]
+  konteks["Konteks dan preferensi<br/>Main Brain"] --> tulis
+  tulis --> periksa{"Pemeriksaan mutu"}
+  periksa -->|"Masalah serius"| ulang["Tulis ulang sekali"]
+  ulang --> bersih
+  periksa -->|"Lulus"| bersih["Buang butir tanpa sumber<br/>postprocess.ts"]
+  bersih --> simpan[("summaries.layers")]
+  simpan --> khusus["Bagian khusus<br/>per jenis sesi"]
+  khusus --> peta["Mind map dan<br/>peta konsep"]
+```
+
+Transkrip dan ekstraksi **netral**: dibuat sekali per rekaman tanpa konteks pribadi. Konteks brain baru dipakai saat
+menulis summary. Itu sebabnya menambahkan rekaman ke brain lain tidak perlu mentranskripsi ulang, dan pengetahuan
+pribadi tidak bocor ke brain bersama.
+
+## 6. Summary brain
+
+```mermaid
+sequenceDiagram
+  participant U as Pengguna
+  participant A as POST /api/brains/:id/summary
+  participant W as BrainPipeline
+  participant AI as Penyedia AI
+  participant D as Postgres
+  U->>A: Susun ringkasan brain
+  A->>D: ambil jatah AI, tandai processing
+  A->>W: mulai Workflow
+  W->>D: baca peta dan summary semua rekaman
+  W->>AI: embedding konsep (bge-m3)
+  W->>AI: konfirmasi pasangan yang mirip
+  W->>D: simpan konsep dan hubungan gabungan
+  W->>AI: tulis summary brain
+  W->>D: simpan, tandai done
+  loop sampai selesai
+    U->>A: GET status
+  end
+```
+
+Peta rekaman yang sudah disunting manusia dipakai sebagai bahan, menggantikan peta otomatisnya. Kelas yang sama juga
+menyusun **versi brain** sebuah rekaman bila diberi `recordingId`.
+
+## 7. Menyunting peta
+
+```mermaid
+sequenceDiagram
+  participant E as Penyunting
+  participant L as Orang lain
+  participant P as POST /recordings/:id/peta
+  participant D as map_edits
+  E->>P: aksi kunci
+  P->>D: pegang kunci 2 menit
+  D-->>E: dokumen dan versinya
+  L->>P: aksi kunci
+  D-->>L: sedang disunting oleh E
+  loop selama halaman terbuka
+    E->>P: aksi perpanjang
+  end
+  E->>P: aksi simpan dengan nomor versi
+  alt versi masih cocok
+    P->>D: simpan, versi bertambah
+  else versi sudah berubah
+    P-->>E: ditolak, muat versi terbaru
+  end
+  E->>P: aksi lepas
+```
+
+## 8. Link berbagi
+
+```mermaid
+sequenceDiagram
+  participant P as Pembuat
+  participant A as POST /recordings/:id/shares
+  participant D as share_links
+  participant T as Penerima tanpa login
+  P->>A: versi, masa berlaku, samarkan nama
+  A->>A: susun salinan summary dan peta
+  A->>D: simpan salinan, hash token, token terenkripsi
+  A-->>P: /bagikan/token
+  T->>D: open_share_link(hash)
+  alt berlaku
+    D-->>T: salinan dan suntingan peta terbaru
+  else kedaluwarsa, dicabut, atau tidak ada
+    D-->>T: halaman yang sama untuk ketiganya
+  end
+  Note over D: tugas harian menghapus link yang sudah mati
+```
+
+## 9. Rekap suara
+
+```mermaid
+flowchart LR
+  sum["Summary dan<br/>pokok pembicara"] --> naskah["naskah<br/>model teks"]
+  naskah --> suara["suara-0, suara-1, …<br/>Gemini, per paragraf"]
+  suara --> gabung["gabung<br/>satu WAV di R2"]
+  gabung --> bersih["bersihkan-bagian"]
+```

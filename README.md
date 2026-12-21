@@ -3,8 +3,42 @@
 Aplikasi web untuk merekam atau mengunggah sesi (kuliah, rapat, wawancara), lalu mengubahnya menjadi transkrip,
 summary berlapis, mind map, peta konsep, dan peta pengetahuan per brain. Antarmuka dan summary berbahasa Indonesia.
 
-Rencana dan keputusan proyek ada di [docs/PLAN.md](docs/PLAN.md); pemakaian model AI per tahap di
-[docs/PEMAKAIAN-AI.md](docs/PEMAKAIAN-AI.md).
+## Yang bisa dilakukan
+
+- Merekam langsung atau meng-upload file, sampai 4 jam per rekaman.
+- Membuat transkrip berlabel pembicara, summary dengan rujukan menit rekaman, dan rekap suara.
+- Menyunting mind map dan peta konsep.
+- Mengumpulkan rekaman dalam brain pribadi atau brain bersama tim.
+- Membagikan summary lewat link berbatas waktu.
+
+## Cara kerjanya
+
+```mermaid
+flowchart LR
+  audio["Rekam atau upload"] --> transkrip["Transkrip<br/>Deepgram, Whisper"]
+  transkrip --> ekstraksi["Ekstraksi per bagian"]
+  ekstraksi --> summary["Summary dan peta<br/>DeepSeek"]
+  summary --> brain["Brain:<br/>summary dan peta gabungan"]
+  summary --> link["Link berbagi"]
+  summary --> rekap["Rekap suara<br/>Gemini"]
+```
+
+Pemrosesan berjalan di belakang sebagai Cloudflare Workflow, jadi halaman boleh ditutup setelah upload selesai.
+
+## Dokumentasi
+
+| Dokumen | Isi |
+| --- | --- |
+| [FSD](docs/FSD.md) | Apa yang dilakukan aplikasi: fitur, peran, status, dan batasnya |
+| [Arsitektur](docs/ARSITEKTUR.md) | Bagian sistem, lapisan kode, modul, dan keamanan |
+| [Alur](docs/ALUR.md) | Diagram urutan: merekam, pemrosesan, menyunting, berbagi |
+| [Database](docs/DATABASE.md) | Diagram tabel, hak akses, dan cara mengubah skema |
+| [API](docs/API.md) | Daftar rute API |
+| [Panduan kode](docs/PANDUAN-KODE.md) | Urutan membaca, tempat mencari kode, dan cara menambah fitur |
+| [Pemakaian AI](docs/PEMAKAIAN-AI.md) | Model AI di setiap tahap |
+| [PLAN](docs/PLAN.md) | Rencana, keputusan pemilik, dan status terkini |
+
+Semua dokumen lain terdaftar di [docs/README.md](docs/README.md).
 
 ## Teknologi
 
