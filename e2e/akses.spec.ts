@@ -51,6 +51,9 @@ test("API umpan balik dan preferensi summary menolak tamu", async ({ request }) 
   // Pengaturan tab halaman rekaman (docs/PLAN.md bagian 40).
   const tabs = await request.post("/api/pengaturan/tab-rekaman", { data: { transkrip: false } });
   expect([401, 403]).toContain(tabs.status());
+  // Ucapan pembicara untuk tab Pembicara.
+  const lines = await request.get("/api/recordings/00000000-0000-4000-8000-000000000000/speakers/0");
+  expect([401, 403]).toContain(lines.status());
 });
 
 test("API Collective Brain menolak tamu, dan tautan undangan mengarahkan tamu ke halaman masuk", async ({ page, request }) => {

@@ -1604,6 +1604,10 @@ export const EN: Record<string, string> = {
     "Speaker list",
   "Ucapan {nama}":
     "What {nama} said",
+  "Memuat ucapan…":
+    "Loading what was said…",
+  "Ucapan tidak bisa dimuat.":
+    "Couldn't load what was said.",
   "Poin Kunci":
     "Key Points",
   "Tindak Lanjut":

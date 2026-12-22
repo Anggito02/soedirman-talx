@@ -2,10 +2,12 @@
 
 import { Headphones, Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
 import { formatDuration } from "@/lib/recordings/format";
+import type { SpeakerLine } from "@/lib/recordings/queries";
 import { speakerColor, speakerName } from "@/lib/recordings/speakers";
 import { TimeButton, usePlayer, type TimeRange } from "./player";
 import { useT } from "@/lib/i18n/client";
@@ -225,14 +227,6 @@ function Card({
   );
 }
 
-/** Satu ucapan di tab Pembicara; teksnya sudah memakai koreksi. */
-export interface SpeakerLine {
-  seq: number;
-  startMs: number;
-  speaker: number;
-  text: string;
-}
-
 function Intro({ editable, splitAcrossFiles }: { editable: boolean; splitAcrossFiles: boolean }) {
   const t = useT();
   return (
@@ -252,7 +246,6 @@ function Intro({ editable, splitAcrossFiles }: { editable: boolean; splitAcrossF
 export function SpeakerTab({
   recordingId,
   cards,
-  lines,
   summarizing,
   awaitingSummary,
   splitAcrossFiles,
@@ -260,7 +253,6 @@ export function SpeakerTab({
 }: {
   recordingId: string;
   cards: SpeakerCard[];
-  lines: SpeakerLine[];
   summarizing: boolean;
   awaitingSummary: boolean;
   splitAcrossFiles: boolean;
@@ -268,9 +260,9 @@ export function SpeakerTab({
 }) {
   const t = useT();
   const [picked, setPicked] = useState(cards[0]?.speaker ?? null);
-  const card = cards.find((c) => c.speaker === picked) ?? cards[0];
+  // Pembicara yang disatukan lewat nama sama berbagi satu kartu; cari kartu yang memuat label terpilih.
+  const card = cards.find((c) => picked !== null && c.speakers.includes(picked)) ?? cards[0];
   const total = cards.reduce((sum, c) => sum + c.spokenMs, 0);
-  const own = card ? lines.filter((l) => card.speakers.includes(l.speaker)) : [];
   if (!card) return null;
   return (
     <div className="flex flex-col gap-6">
@@ -308,19 +300,91 @@ export function SpeakerTab({
         awaitingSummary={awaitingSummary}
         editable={editable}
       />
-      <section aria-labelledby="ucapan-pembicara" className="flex flex-col gap-3">
-        <h3 id="ucapan-pembicara" className="text-base font-bold text-nila-pekat">
-          {t("Ucapan {nama}", { nama: card.label })} <span className="font-semibold text-muted-foreground">({own.length})</span>
-        </h3>
+      <SpeakerLines key={`ucapan-${card.speakers.join(",")}`} recordingId={recordingId} speakers={card.speakers} label={card.label} />
+    </div>
+  );
+}
+
+type LinesState = { kind: "loading" } | { kind: "error" } | { kind: "done"; lines: SpeakerLine[] };
+
+/**
+ * Ucapan pembicara terpilih. Dimuat saat bagian ini terlihat, dan dimuat lagi setiap kali tab Pembicara dibuka
+ * kembali, supaya koreksi transkrip ikut tampil.
+ */
+function SpeakerLines({ recordingId, speakers, label }: { recordingId: string; speakers: number[]; label: string }) {
+  const t = useT();
+  const [state, setState] = useState<LinesState>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const [visible, setVisible] = useState(false);
+  const section = useRef<HTMLElement>(null);
+  const speakerKey = speakers.join(",");
+
+  useEffect(() => {
+    const el = section.current;
+    if (!el) return;
+    // Batas pengamatan yang sangat lebar: hanya panel tersembunyi (tab lain terbuka) yang dianggap tidak terlihat, bukan
+    // bagian yang sekadar tergulir keluar layar.
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry?.isIntersecting ?? false), { rootMargin: "100000px 0px" });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
+    const controller = new AbortController();
+    const load = async (speaker: string): Promise<SpeakerLine[]> => {
+      const response = await fetch(`/api/recordings/${recordingId}/speakers/${speaker}`, { signal: controller.signal });
+      if (!response.ok) throw new Error(String(response.status));
+      const body = (await response.json()) as { lines?: unknown };
+      if (!Array.isArray(body.lines)) throw new Error("isi");
+      return body.lines as SpeakerLine[];
+    };
+    Promise.all(speakerKey.split(",").map(load))
+      .then((parts) => setState({ kind: "done", lines: parts.flat().sort((a, b) => a.seq - b.seq) }))
+      .catch(() => {
+        if (!controller.signal.aborted) setState({ kind: "error" });
+      });
+    return () => controller.abort();
+  }, [visible, attempt, recordingId, speakerKey]);
+
+  return (
+    <section ref={section} aria-labelledby="ucapan-pembicara" aria-busy={state.kind === "loading"} className="flex flex-col gap-3">
+      <h3 id="ucapan-pembicara" className="text-base font-bold text-nila-pekat">
+        {t("Ucapan {nama}", { nama: label })}{" "}
+        {state.kind === "done" && <span className="font-semibold text-muted-foreground">({state.lines.length})</span>}
+      </h3>
+      {state.kind === "loading" && (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Spinner className="size-4" />
+          {t("Memuat ucapan…")}
+        </p>
+      )}
+      {state.kind === "error" && (
+        <p className="flex flex-wrap items-center gap-3 text-sm text-destructive" role="alert">
+          {t("Ucapan tidak bisa dimuat.")}
+          <Button
+            type="button"
+            variant="outline"
+            className="h-8 px-3"
+            onClick={() => {
+              setState({ kind: "loading" });
+              setAttempt((n) => n + 1);
+            }}
+          >
+            {t("Coba lagi")}
+          </Button>
+        </p>
+      )}
+      {state.kind === "done" && (
         <ol className="flex flex-col gap-2.5 rounded-xl border border-border bg-card px-5 py-4">
-          {own.map((line) => (
+          {state.lines.map((line) => (
             <li key={line.seq} className="flex gap-3 text-[15px] leading-relaxed [contain-intrinsic-size:auto_3rem] [content-visibility:auto]">
               <TimeButton ms={line.startMs} className="mt-0.5 h-fit shrink-0" />
               <span>{line.text}</span>
             </li>
           ))}
         </ol>
-      </section>
-    </div>
+      )}
+    </section>
   );
 }

@@ -37,14 +37,17 @@ function segmentAt(root: HTMLElement, ms: number): HTMLElement | null {
  */
 export function RecordingTabs({ panels, initial }: { panels: TabPanel[]; initial: RecordingTab }) {
   const t = useT();
-  const [active, setActive] = useState<RecordingTab>(initial);
+  // Tab pilihan pengguna. Bila tab itu hilang (versi lain tanpa summary, atau setelah data dimuat ulang), halaman
+  // kembali ke tab awal yang baru, supaya isi tidak kosong.
+  const [picked, setPicked] = useState<RecordingTab | null>(null);
+  const active = picked !== null && panels.some((p) => p.id === picked) ? picked : initial;
   const [jumpTo, setJumpTo] = useState<{ ms: number; n: number } | null>(null);
   const buttons = useRef(new Map<RecordingTab, HTMLButtonElement>());
   const transcript = useRef<HTMLDivElement>(null);
   const hasTranscript = panels.some((p) => p.id === "transkrip");
 
   const choose = useCallback((tab: RecordingTab) => {
-    setActive(tab);
+    setPicked(tab);
     writeTab(tab);
   }, []);
 
@@ -63,13 +66,29 @@ export function RecordingTabs({ panels, initial }: { panels: TabPanel[]; initial
     const segment = segmentAt(transcript.current, jumpTo.ms);
     if (!segment) return;
     segment.scrollIntoView({ block: "center" });
+    // Tombol cap waktu yang diklik kini tersembunyi; fokus pindah ke segmen tujuan supaya posisi keyboard tidak hilang.
+    segment.tabIndex = -1;
+    segment.focus({ preventScroll: true });
     const settle = window.setTimeout(() => segment.scrollIntoView({ block: "center" }), 120);
     return () => window.clearTimeout(settle);
   }, [jumpTo]);
 
-  // Tab terpilih ikut terlihat di navbar yang digeser ke samping (HP).
+  // Tab terpilih ikut terlihat di navbar yang digeser ke samping (HP). Hanya navbar yang digeser, bukan halaman, dan
+  // tidak saat halaman baru dibuka.
+  const list = useRef<HTMLDivElement>(null);
+  const mounted = useRef(false);
   useEffect(() => {
-    buttons.current.get(active)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    const button = buttons.current.get(active);
+    const bar = list.current;
+    if (!button || !bar) return;
+    if (button.offsetLeft < bar.scrollLeft) bar.scrollLeft = button.offsetLeft;
+    else if (button.offsetLeft + button.offsetWidth > bar.scrollLeft + bar.clientWidth) {
+      bar.scrollLeft = button.offsetLeft + button.offsetWidth - bar.clientWidth;
+    }
   }, [active]);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -94,7 +113,7 @@ export function RecordingTabs({ panels, initial }: { panels: TabPanel[]; initial
   return (
     <div className="flex flex-col gap-8">
       <div className="sticky top-0 z-20 -mx-5 border-b border-border bg-background/95 px-5 backdrop-blur sm:-mx-8 sm:px-8">
-        <div role="tablist" aria-label={t("Bagian rekaman")} onKeyDown={onKeyDown} className="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none]">
+        <div ref={list} role="tablist" aria-label={t("Bagian rekaman")} onKeyDown={onKeyDown} className="relative -mb-px flex gap-1 overflow-x-auto [scrollbar-width:none]">
           {panels.map((panel) => {
             const selected = panel.id === active;
             return (

@@ -183,7 +183,6 @@ export async function RecordingBody({
             <SpeakerTab
               recordingId={recording.id}
               cards={cards}
-              lines={segments.flatMap((s) => (s.speaker === null ? [] : [{ seq: s.seq, startMs: s.startMs, speaker: s.speaker, text: s.text }]))}
               summarizing={summarizing}
               awaitingSummary={recording.status === "transcribed"}
               splitAcrossFiles={recording.layout === "standalone" && chunkCount > 1}
@@ -201,7 +200,10 @@ export async function RecordingBody({
     brainContent.length > 0 ? { id: "brain", content: keyed(brainContent) } : null,
     dangerZone ? { id: "zona-berbahaya", content: dangerZone } : null,
   ];
-  const panels = candidates.filter((p): p is TabPanel => p !== null && isTabOn(tabPrefs, p.id));
+  // Hasil pencarian (`?segmen=`) selalu membuka Transkrip, walaupun tab itu dimatikan di Pengaturan.
+  const panels = candidates.filter(
+    (p): p is TabPanel => p !== null && (isTabOn(tabPrefs, p.id) || (p.id === "transkrip" && focusSeq !== null)),
+  );
   const initial = pickTab(
     panels.map((p) => p.id),
     requestedTab,

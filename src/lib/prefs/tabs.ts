@@ -60,11 +60,18 @@ export const tabPrefsInput = z.object(
   Object.fromEntries(OPTIONAL_TABS.map((tab) => [tab, z.boolean().optional()])) as Record<OptionalTab, z.ZodOptional<z.ZodBoolean>>,
 ).strict();
 
-/** Membaca kolom jsonb; isi yang rusak atau hilang memakai bawaan, tidak pernah galat. */
+/**
+ * Membaca kolom jsonb per tab: nilai yang bukan boolean memakai bawaan, dan kunci tab lama yang sudah tidak dikenal
+ * diabaikan, jadi pilihan lain tetap berlaku. Tidak pernah galat.
+ */
 export function readTabPrefs(value: unknown): TabPrefs {
-  const parsed = tabPrefsInput.safeParse(value);
-  const saved = parsed.success ? parsed.data : {};
-  return Object.fromEntries(OPTIONAL_TABS.map((tab) => [tab, saved[tab] ?? DEFAULT_ON[tab]])) as TabPrefs;
+  const saved: Record<string, unknown> = value !== null && typeof value === "object" && !Array.isArray(value) ? { ...value } : {};
+  return Object.fromEntries(
+    OPTIONAL_TABS.map((tab) => {
+      const own = saved[tab];
+      return [tab, typeof own === "boolean" ? own : DEFAULT_ON[tab]];
+    }),
+  ) as TabPrefs;
 }
 
 export function isTabOn(prefs: TabPrefs, tab: RecordingTab): boolean {

@@ -2476,7 +2476,9 @@ Keluhan pemilik: halaman detail rekaman terlalu panjang digulir. Keputusan pemil
   4. **Peta Pengetahuan:** mind map dan peta konsep, tanpa daftar konsep;
   5. **Daftar Konsep:** konsep per kelompok, dengan definisi dan hubungannya;
   6. **Pembicara:** daftar pembicara dengan lama bicara. Klik satu pembicara untuk melihat kartunya (ringkasan, ganti
-     nama, dengar ucapannya saja) dan semua ucapannya;
+     nama, dengar ucapannya saja) dan semua ucapannya. Ucapan dimuat saat tab dibuka (`GET
+     /api/recordings/[id]/speakers/[speaker]`), supaya transkrip tidak terkirim dua kali bersama halaman, dan dimuat
+     lagi setiap kali tab dibuka kembali supaya koreksi transkrip ikut tampil;
   7. **Transkrip:** transkrip lengkap, langsung terbuka;
   8. **Brain dan Rekap:** brain, saran koneksi, dan rekap suara;
   9. **Zona Berbahaya** (hanya pemilik rekaman).
@@ -2486,7 +2488,8 @@ Keluhan pemilik: halaman detail rekaman terlalu panjang digulir. Keputusan pemil
   Zona Berbahaya selalu tampil; tab lain bisa dimatikan. Hanya berlaku untuk halaman rekaman. Link berbagi dan halaman
   brain tidak berubah.
 - **Tab terbuka:** Poin Kunci, atau tab pertama yang ada. Tab yang dipilih tercatat di alamat (`?bagian=transkrip`).
-  Hasil pencarian (`?segmen=`) membuka tab Transkrip.
+  Hasil pencarian (`?segmen=`) membuka tab Transkrip, walaupun tab itu dimatikan di Pengaturan. Bila tab yang terbuka
+  tidak ada di versi lain (mis. versi brain tanpa summary), halaman kembali ke tab pertama.
 - **Cap waktu di Poin Kunci, Tindak Lanjut, dan Uji Pemahaman** memutar audio dan pindah ke tab Transkrip di bagian itu.
 - **Rekaman tanpa summary** (mis. "Transkrip siap"): hanya Pembicara, Transkrip, Brain dan Rekap, dan Zona Berbahaya,
   dengan tombol "Buat summary" di atas navbar.

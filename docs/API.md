@@ -26,6 +26,7 @@ Semua rute ada di `src/app/api/`. Kecuali disebut lain, rute butuh login dan mem
 | `POST /api/recordings/[id]/summary` | "Buat summary" atau susun ulang | Jatah AI hanya untuk susun ulang |
 | `POST /api/recordings/[id]/format` | Menyusun atau memperbarui bagian khusus | Jatah AI; memanggil AI langsung |
 | `PATCH /api/recordings/[id]/segments/[seq]` | Mengoreksi satu segmen transkrip | |
+| `GET /api/recordings/[id]/speakers/[speaker]` | Ucapan satu pembicara untuk tab Pembicara (juga anggota Collective Brain) | |
 | `PATCH /api/recordings/[id]/speakers/[speaker]` | Memberi nama pembicara | |
 | `POST /api/recordings/[id]/peta` | Menyunting mind map dan peta konsep | Dibedakan `aksi`: `kunci`, `perpanjang`, `lepas`, `simpan`, `ambil-alih`, `riwayat`, `buka-versi` |
 | `GET`, `POST /api/recordings/[id]/recap` | Status; membuat rekap suara | POST: jatah AI |

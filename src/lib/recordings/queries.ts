@@ -236,6 +236,32 @@ export async function listExtractions(databaseUrl: string, userId: string, recor
     });
 }
 
+/** Satu ucapan di tab Pembicara; teksnya sudah memakai koreksi. */
+export interface SpeakerLine {
+  seq: number;
+  startMs: number;
+  text: string;
+}
+
+const speakerLineRow = z.object({ seq: z.number(), start_ms: z.number(), text: z.string() });
+
+/**
+ * Ucapan satu pembicara, dimuat baru saat tab Pembicara dibuka supaya transkrip tidak terkirim dua kali bersama
+ * halaman (docs/PLAN.md bagian 40). Yang tidak boleh dibaca pengguna kosong (Row Level Security).
+ */
+export async function listSpeakerLines(databaseUrl: string, userId: string, recordingId: string, speaker: number): Promise<SpeakerLine[]> {
+  const rows = await readAsUser(
+    databaseUrl,
+    userId,
+    (sql) => sql`select seq, start_ms, coalesce(edited_text, text) as text from transcript_segments
+                 where recording_id = ${recordingId} and speaker = ${speaker} order by seq`,
+  );
+  return z
+    .array(speakerLineRow)
+    .parse(rows)
+    .map((r) => ({ seq: r.seq, startMs: r.start_ms, text: r.text }));
+}
+
 /** Transkrip, summary dasar, pembicara, dan rekap. Yang tidak boleh dibaca pengguna kosong (Row Level Security). */
 export async function getRecordingContent(databaseUrl: string, userId: string, recordingId: string): Promise<RecordingContent> {
   const [segmentRows, summaryRows, speakerRows, recapRows] = await Promise.all([

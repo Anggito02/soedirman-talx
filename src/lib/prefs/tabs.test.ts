@@ -15,6 +15,12 @@ describe("pengaturan tab rekaman", () => {
     expect(readTabPrefs({ transkrip: "ya" }).transkrip).toBe(true);
   });
 
+  it("kunci tab lama tidak membuang pilihan lain", () => {
+    const prefs = readTabPrefs({ "tab-lama": true, transkrip: false, peta: "rusak" });
+    expect(prefs.transkrip).toBe(false);
+    expect(prefs.peta).toBe(true);
+  });
+
   it("pilihan tersimpan dipakai", () => {
     const prefs = readTabPrefs({ "tindak-lanjut": true, transkrip: false });
     expect(prefs["tindak-lanjut"]).toBe(true);
