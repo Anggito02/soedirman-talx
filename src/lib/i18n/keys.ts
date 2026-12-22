@@ -28,6 +28,8 @@ const LABEL_CONSTANTS = new Set([
   "UPGRADE_LABEL",
   "BADGE_LABEL",
   "MARK_LABEL",
+  "TAB_LABEL",
+  "TAB_HINT",
 ]);
 const MESSAGE_CALLS = new Set(["jsonError", "UserFacingError", "ShareError"]);
 /** Komponen yang menerjemahkan prop `label`-nya sendiri. */
@@ -97,7 +99,11 @@ export function collectKeys(root: string): Map<string, string> {
       }
       if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && LABEL_CONSTANTS.has(node.name.text) && node.initializer) {
         const collect = (n: ts.Node) => {
-          if (ts.isPropertyAssignment(n) && SKIP_PROPS.includes(n.name.getText())) return;
+          // Nama properti adalah kunci (mis. `"poin-kunci"`), bukan teks; hanya nilainya yang dibaca.
+          if (ts.isPropertyAssignment(n)) {
+            if (!SKIP_PROPS.includes(n.name.getText())) collect(n.initializer);
+            return;
+          }
           if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) add(n.text, where(n));
           ts.forEachChild(n, collect);
         };

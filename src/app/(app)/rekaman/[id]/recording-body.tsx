@@ -1,13 +1,14 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { BrainVersionPanel } from "@/components/brains/brain-version-panel";
 import { SummaryFeedback } from "@/components/feedback/summary-feedback";
 import { ConnectionSuggestions } from "@/components/recordings/connection-suggestions";
 import { KhususAdd } from "@/components/recordings/khusus-add";
 import { RecapPanel } from "@/components/recordings/recap-panel";
 import { ShareIconButton } from "@/components/recordings/share-dialog";
-import { SpeakerPanel } from "@/components/recordings/speaker-panel";
+import { SpeakerTab } from "@/components/recordings/speaker-panel";
+import { RecordingTabs, type TabPanel } from "@/components/recordings/recording-tabs";
 import { ResummaryNotice, SummaryRequestPanel } from "@/components/recordings/summary-request";
-import { Section, Summary } from "@/components/recordings/summary-view";
+import { summaryParts } from "@/components/recordings/summary-view";
 import { TranscriptSection } from "@/components/recordings/transcript-section";
 import { VersionNav } from "@/components/recordings/version-nav";
 import { canEdit } from "@/lib/brains/labels";
@@ -24,8 +25,11 @@ import { recordingMapFor } from "@/lib/recordings/recording-map";
 import { speakerCards } from "@/lib/recordings/speaker-cards";
 import { nameLayers, namesOf, speakerName, withSpeakerNames } from "@/lib/recordings/speakers";
 import type { ShareOption } from "@/lib/share/options";
+import { isTabOn, pickTab, type TabPrefs } from "@/lib/prefs/tabs";
 
-/** Isi halaman rekaman yang butuh transkrip lengkap: saran koneksi, rekap, summary, pembicara, dan transkrip. */
+/**
+ * Isi halaman rekaman yang butuh transkrip lengkap: versi brain, Inti, dan tab-tab (docs/PLAN.md bagian 40).
+ */
 export async function RecordingBody({
   me,
   recording,
@@ -37,6 +41,10 @@ export async function RecordingBody({
   focusSeq,
   inMainBrain,
   mainBrainId,
+  brainPanel,
+  dangerZone,
+  tabPrefs,
+  requestedTab,
 }: {
   me: { id: string; databaseUrl: string };
   recording: RecordingHeader;
@@ -50,6 +58,12 @@ export async function RecordingBody({
   inMainBrain: boolean;
   /** Kunci penyimpanan summary dasar dan suntingan petanya (docs/PLAN.md bagian 30 dan 35). */
   mainBrainId: string | null;
+  /** Isi tab Brain dan Rekap dari bagian atas halaman, dan Zona Berbahaya (docs/PLAN.md bagian 40). */
+  brainPanel: ReactNode;
+  dangerZone: ReactNode;
+  tabPrefs: TabPrefs;
+  /** Tab di alamat (`?bagian=`). */
+  requestedTab: string | undefined;
 }) {
   const t = await getT();
   const owner = recording.mine;
@@ -102,100 +116,135 @@ export async function RecordingBody({
   const versions = [...(owner ? [{ id: null, name: inMainBrain ? "Main Brain" : t("Summary dasar") }] : []), ...versionBrains.map((b) => ({ id: b.id, name: b.name }))];
   const summarizing = recording.status !== "done" && recording.status !== "failed" && recording.status !== "transcribed";
 
+  // Versi summary yang sedang dibaca: versi brain terpilih, atau summary dasar milik pemilik.
+  const shown =
+    selectedBrain && version?.summary
+      ? {
+          summary: version.summary,
+          brainId: selectedBrain.id,
+          mindMap: versionEdit,
+          concept: versionConcept,
+          addKhusus: undefined,
+          editTarget: canEdit(selectedBrain.role)
+            ? {
+                recordingId: recording.id,
+                brainId: selectedBrain.id,
+                canTakeOver: selectedBrain.type === "collective" && selectedBrain.role === "owner",
+                summaryAt: version.summary.createdAt,
+              }
+            : null,
+        }
+      : owner && summary && !selectedBrain
+        ? {
+            summary,
+            brainId: null,
+            mindMap: baseEdit,
+            concept: baseConcept,
+            addKhusus,
+            editTarget: mainBrainId ? { recordingId: recording.id, brainId: mainBrainId, canTakeOver: false, summaryAt: summary.createdAt } : null,
+          }
+        : null;
+  // Catatan pemeriksaan mutu hanya ada di summary dasar.
+  const issues = shown && !selectedBrain ? (summary?.quality?.masalah.length ?? 0) : 0;
+  const parts = shown
+    ? await summaryParts({
+        layers: nameLayers(shown.summary.layers, names),
+        title: recording.title,
+        timeOf,
+        speakerOf,
+        addKhusus: shown.addKhusus,
+        share: shareIcons(shown.brainId),
+        map: mapOf(shown.summary.layers),
+        mindMapEdit: editedView(shown.mindMap),
+        conceptEdit: conceptView(shown.concept),
+        editTarget: shown.editTarget,
+        splitConcepts: true,
+      })
+    : null;
+
+  const brainContent = [
+    brainPanel,
+    owner && recording.status === "done" ? <ConnectionSuggestions recordingId={recording.id} initial={suggestions} /> : null,
+    owner && summary && recording.status === "done" ? <RecapPanel recordingId={recording.id} recap={recap} /> : null,
+  ].filter(Boolean);
+
+  const poinKunci = parts ? [parts.poinKunci, parts.tema, parts.addKhusus, parts.tugas, parts.topik].filter(Boolean) : [];
+  const keyed = (nodes: ReactNode[]) => nodes.map((node, i) => <Fragment key={i}>{node}</Fragment>);
+  const candidates: Array<TabPanel | null> = [
+    poinKunci.length > 0 ? { id: "poin-kunci", content: keyed(poinKunci), jumps: true } : null,
+    parts?.tindakLanjut ? { id: "tindak-lanjut", content: parts.tindakLanjut, jumps: true } : null,
+    parts?.ujiPemahaman ? { id: "uji-pemahaman", content: parts.ujiPemahaman, jumps: true } : null,
+    parts?.peta ? { id: "peta", content: parts.peta } : null,
+    parts?.konsep ? { id: "konsep", content: parts.konsep } : null,
+    cards.length > 0
+      ? {
+          id: "pembicara",
+          content: (
+            <SpeakerTab
+              recordingId={recording.id}
+              cards={cards}
+              lines={segments.flatMap((s) => (s.speaker === null ? [] : [{ seq: s.seq, startMs: s.startMs, speaker: s.speaker, text: s.text }]))}
+              summarizing={summarizing}
+              awaitingSummary={recording.status === "transcribed"}
+              splitAcrossFiles={recording.layout === "standalone" && chunkCount > 1}
+              editable={owner}
+            />
+          ),
+        }
+      : null,
+    segments.length > 0
+      ? {
+          id: "transkrip",
+          content: <TranscriptSection recordingId={recording.id} segments={segments} names={names} focusSeq={focusSeq} editable={owner} collapsible={false} />,
+        }
+      : null,
+    brainContent.length > 0 ? { id: "brain", content: keyed(brainContent) } : null,
+    dangerZone ? { id: "zona-berbahaya", content: dangerZone } : null,
+  ];
+  const panels = candidates.filter((p): p is TabPanel => p !== null && isTabOn(tabPrefs, p.id));
+  const initial = pickTab(
+    panels.map((p) => p.id),
+    requestedTab,
+    focusSeq !== null,
+  );
+
   return (
     <>
-      {owner && recording.status === "done" && (
-        <ConnectionSuggestions recordingId={recording.id} initial={suggestions} />
-      )}
-
-      {owner && summary && recording.status === "done" && (
-        <RecapPanel recordingId={recording.id} recap={recap} />
-      )}
-
       {baseReady && (owner ? versionBrains.length > 0 : versionBrains.length > 1) && (
         <VersionNav recordingId={recording.id} versions={versions} selected={selectedBrain?.id ?? null} />
       )}
 
       {baseReady && selectedBrain && version && (
-        <>
-          <BrainVersionPanel
-            key={`${selectedBrain.id}|${version.job?.status ?? "none"}|${version.summary?.createdAt ?? ""}`}
-            brainId={selectedBrain.id}
-            brainName={selectedBrain.name}
-            recordingId={recording.id}
-            hasSummary={version.summary !== null}
-            job={version.job}
-            canEdit={canEdit(selectedBrain.role)}
-            shared={selectedBrain.type === "collective"}
-          />
-          {version.summary && (
-            <Summary
-              layers={nameLayers(version.summary.layers, names)}
-              title={recording.title}
-              timeOf={timeOf}
-              speakerOf={speakerOf}
-              share={shareIcons(selectedBrain.id)}
-              map={mapOf(version.summary.layers)}
-              mindMapEdit={editedView(versionEdit)}
-              conceptEdit={conceptView(versionConcept)}
-              editTarget={
-                canEdit(selectedBrain.role)
-                  ? {
-                      recordingId: recording.id,
-                      brainId: selectedBrain.id,
-                      canTakeOver: selectedBrain.type === "collective" && selectedBrain.role === "owner",
-                      summaryAt: version.summary.createdAt,
-                    }
-                  : null
-              }
-            />
-          )}
-        </>
+        <BrainVersionPanel
+          key={`${selectedBrain.id}|${version.job?.status ?? "none"}|${version.summary?.createdAt ?? ""}`}
+          brainId={selectedBrain.id}
+          brainName={selectedBrain.name}
+          recordingId={recording.id}
+          hasSummary={version.summary !== null}
+          job={version.job}
+          canEdit={canEdit(selectedBrain.role)}
+          shared={selectedBrain.type === "collective"}
+        />
       )}
 
       {owner && !summary && !selectedBrain && recording.status === "transcribed" && <SummaryRequestPanel recordingId={recording.id} sessionType={recording.sessionType} />}
 
-      {owner && summary && !selectedBrain && (
-        <>
-          {recording.status === "done" && contextChanged(summary.quality, inMainBrain) && (
-            <ResummaryNotice recordingId={recording.id} inMainBrain={inMainBrain} />
-          )}
-          <p className="-mb-4 text-sm text-muted-foreground">
-            {t("Klik cap waktu kuning untuk mendengar bagian aslinya.")}{summary.quality && summary.quality.masalah.length > 0 &&
-              t(" Pemeriksaan otomatis mencatat {v0} hal yang mungkin kurang tepat; cocokkan dengan rekamannya.", { v0: summary.quality.masalah.length })}
+      {owner && summary && !selectedBrain && recording.status === "done" && contextChanged(summary.quality, inMainBrain) && (
+        <ResummaryNotice recordingId={recording.id} inMainBrain={inMainBrain} />
+      )}
+
+      {shown && parts && (
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-muted-foreground">
+            {t("Klik cap waktu kuning untuk mendengar bagian aslinya.")}{issues > 0 &&
+              t(" Pemeriksaan otomatis mencatat {v0} hal yang mungkin kurang tepat; cocokkan dengan rekamannya.", { v0: issues })}
           </p>
-          <Summary
-            layers={nameLayers(summary.layers, names)}
-            title={recording.title}
-            timeOf={timeOf}
-            speakerOf={speakerOf}
-            addKhusus={addKhusus}
-            share={shareIcons(null)}
-            map={mapOf(summary.layers)}
-            mindMapEdit={editedView(baseEdit)}
-            conceptEdit={conceptView(baseConcept)}
-            editTarget={mainBrainId ? { recordingId: recording.id, brainId: mainBrainId, canTakeOver: false, summaryAt: summary.createdAt } : null}
-          />
-          <SummaryFeedback key={summary.createdAt} endpoint={`/api/recordings/${recording.id}/feedback`} initial={ownFeedback} />
-        </>
+          {parts.inti}
+          {!selectedBrain && <SummaryFeedback key={shown.summary.createdAt} endpoint={`/api/recordings/${recording.id}/feedback`} initial={ownFeedback} />}
+        </div>
       )}
 
-      {cards.length > 0 && (
-        <Section title={t("Pembicara")} id="pembicara">
-          <SpeakerPanel
-            recordingId={recording.id}
-            cards={cards}
-            summarizing={summarizing}
-            awaitingSummary={recording.status === "transcribed"}
-            splitAcrossFiles={recording.layout === "standalone" && chunkCount > 1}
-            editable={owner}
-          />
-        </Section>
-      )}
-
-      {segments.length > 0 && (
-        <TranscriptSection recordingId={recording.id} segments={segments} names={names} focusSeq={focusSeq} editable={owner} />
-      )}
+      {initial && <RecordingTabs panels={panels} initial={initial} />}
     </>
   );
 }

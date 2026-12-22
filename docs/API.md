@@ -68,4 +68,5 @@ Semua rute ada di `src/app/api/`. Kecuali disebut lain, rute butuh login dan mem
 | `GET /api/sesi/segarkan` | Memperbarui cookie sesi lalu kembali ke halaman asal | Tidak |
 | `POST /api/pengaturan/bahasa` | Menyimpan bahasa antarmuka | Ya |
 | `POST /api/pengaturan/summary` | Menyalakan atau mematikan summary otomatis | Ya |
+| `POST /api/pengaturan/tab-rekaman` | Menyalakan atau mematikan tab halaman rekaman | Ya |
 | `GET /api/health` | Pemeriksaan hidup | Tidak |

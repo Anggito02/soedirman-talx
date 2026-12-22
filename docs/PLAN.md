@@ -79,6 +79,8 @@ Cloudflare. Perlu dipantau: log `[ai] kunci atau saldo DeepSeek bermasalah` (sal
    - **Transkripsi bergiliran** (bagian 39 A) dan dokumentasi kode (`docs/README.md`) masuk produksi 22 Desember 2026
      (`main` = `f2f1298`, di-merge atas izin pemilik). Perlu diuji: dua rekaman pendek sekaligus, yang kedua harus
      menunggu yang pertama;
+   - **Bagian 40 (halaman rekaman bertab)** selesai di `fase-1`, belum di-merge. Migrasi `0039` sudah dijalankan.
+     Menunggu release-gate dan izin merge;
    - **Bagian 38 masuk produksi 18 Desember 2026** (`main` = `3b071e3` sejak 19 Desember 2026, termasuk perbaikan temuan uji produksi, `src/proxy.ts`, dan tombol peta konsep yang disatukan): segel versi AI (MEDIUM `asli`), temuan LOW
      lama, pembaruan alat pengembangan, dan perbaikan semua temuan release-gate-nya. Migrasi `0036` dan `0037` sudah
      dijalankan. Diuji di produksi 18 Desember 2026 (lulus): dialog konfirmasi penyunting peta, modal Bagikan,
@@ -2456,3 +2458,34 @@ penghapusan indeks `concepts_embedding_idx`. Tidak ada framework, ORM, atau laya
   - tahap pemrosesan di `src/lib/pipeline/stages/`; `workflow.ts` hanya memilih unit berikutnya;
   - pemotongan audio di `src/lib/recordings/capture-session.ts`, tanpa React, dengan tes;
   - keadaan perekam di `use-recorder.ts`, antrean unggah di `use-chunk-uploads.ts`.
+
+## 40. Halaman rekaman bertab (22 Desember 2026)
+
+Keluhan pemilik: halaman detail rekaman terlalu panjang digulir. Keputusan pemilik 22 Desember 2026, lewat tanya jawab:
+
+- **Bentuk:** tab. Hanya bagian yang dipilih yang tampil. Navbar menempel di atas saat digulir dan bisa digeser ke samping
+  di HP.
+- **Di atas navbar, selalu tampil:** judul, status, pilihan versi brain, panel versi brain, pemberitahuan susun ulang,
+  Inti, dan penilaian summary.
+- **Urutan tab:**
+  1. **Poin Kunci:** poin kunci, tema dan kutipan (interview), tombol bagian khusus, pembagian tugas (rapat), dan
+     rincian per topik;
+  2. **Tindak Lanjut** (mati secara bawaan);
+  3. **Uji Pemahaman** (mati secara bawaan, hanya rekaman pembelajaran);
+  4. **Peta Pengetahuan:** mind map dan peta konsep, tanpa daftar konsep;
+  5. **Daftar Konsep:** konsep per kelompok, dengan definisi dan hubungannya;
+  6. **Pembicara:** daftar pembicara dengan lama bicara. Klik satu pembicara untuk melihat kartunya (ringkasan, ganti
+     nama, dengar ucapannya saja) dan semua ucapannya;
+  7. **Transkrip:** transkrip lengkap, langsung terbuka;
+  8. **Brain dan Rekap:** brain, saran koneksi, dan rekap suara;
+  9. **Zona Berbahaya** (hanya pemilik rekaman).
+- **Tindak lanjut dan uji pemahaman** tetap disusun AI. Mematikan tab hanya menyembunyikannya, jadi isinya langsung ada
+  saat dinyalakan, tanpa jatah AI.
+- **Pengaturan:** di `/pengaturan`, disimpan per akun (kolom `profiles.recording_tabs`, migrasi `0039`). Poin Kunci dan
+  Zona Berbahaya selalu tampil; tab lain bisa dimatikan. Hanya berlaku untuk halaman rekaman. Link berbagi dan halaman
+  brain tidak berubah.
+- **Tab terbuka:** Poin Kunci, atau tab pertama yang ada. Tab yang dipilih tercatat di alamat (`?bagian=transkrip`).
+  Hasil pencarian (`?segmen=`) membuka tab Transkrip.
+- **Cap waktu di Poin Kunci, Tindak Lanjut, dan Uji Pemahaman** memutar audio dan pindah ke tab Transkrip di bagian itu.
+- **Rekaman tanpa summary** (mis. "Transkrip siap"): hanya Pembicara, Transkrip, Brain dan Rekap, dan Zona Berbahaya,
+  dengan tombol "Buat summary" di atas navbar.

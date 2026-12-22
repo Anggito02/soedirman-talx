@@ -1592,4 +1592,44 @@ export const EN: Record<string, string> = {
     "The daily limit of 5 hours of audio has been reached. Your recording is saved; process it again tomorrow.",
   "Batas hari ini sudah tercapai: 20 permintaan AI tambahan per hari. Coba lagi besok.":
     "You have reached today's limit: 20 extra AI requests per day. Try again tomorrow.",
+  "Halaman rekaman":
+    "Recording page",
+  "Pilih tab yang tampil di halaman rekaman.":
+    "Choose which tabs appear on the recording page.",
+  "Poin Kunci dan Zona Berbahaya selalu tampil. Tab yang dimatikan hanya disembunyikan; isinya tetap disusun dan langsung ada saat dinyalakan lagi.":
+    "Key Points and Danger Zone always appear. A tab you turn off is only hidden; its content is still prepared and is there as soon as you turn it back on.",
+  "Bagian rekaman":
+    "Recording sections",
+  "Daftar pembicara":
+    "Speaker list",
+  "Ucapan {nama}":
+    "What {nama} said",
+  "Poin Kunci":
+    "Key Points",
+  "Tindak Lanjut":
+    "Follow-ups",
+  "Uji Pemahaman":
+    "Self-test",
+  "Peta Pengetahuan":
+    "Knowledge Map",
+  "Daftar Konsep":
+    "Concept List",
+  "Brain dan Rekap":
+    "Brains and Recap",
+  "Zona Berbahaya":
+    "Danger Zone",
+  "Keputusan, tugas, dan pertanyaan terbuka.":
+    "Decisions, tasks, and open questions.",
+  "Pertanyaan latihan untuk rekaman pembelajaran.":
+    "Practice questions for learning recordings.",
+  "Mind map dan peta konsep.":
+    "Mind map and concept map.",
+  "Konsep yang dibahas, dengan definisi dan hubungannya.":
+    "Concepts discussed, with their definitions and connections.",
+  "Lama bicara, ringkasan, dan ucapan tiap pembicara.":
+    "Speaking time, summary, and what each speaker said.",
+  "Transkrip lengkap dengan cap waktu.":
+    "Full transcript with timestamps.",
+  "Brain, saran koneksi, dan rekap suara.":
+    "Brains, connection suggestions, and audio recap.",
 };

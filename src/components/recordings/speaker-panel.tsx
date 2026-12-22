@@ -9,6 +9,7 @@ import { formatDuration } from "@/lib/recordings/format";
 import { speakerColor, speakerName } from "@/lib/recordings/speakers";
 import { TimeButton, usePlayer, type TimeRange } from "./player";
 import { useT } from "@/lib/i18n/client";
+import { cn } from "@/lib/utils";
 
 
 export interface SpeakerItem {
@@ -224,39 +225,102 @@ function Card({
   );
 }
 
-/** Ringkasan per pembicara, ganti nama, dan dengar satu pembicara saja (docs/PLAN.md bagian 19). */
-export function SpeakerPanel({
+/** Satu ucapan di tab Pembicara; teksnya sudah memakai koreksi. */
+export interface SpeakerLine {
+  seq: number;
+  startMs: number;
+  speaker: number;
+  text: string;
+}
+
+function Intro({ editable, splitAcrossFiles }: { editable: boolean; splitAcrossFiles: boolean }) {
+  const t = useT();
+  return (
+    <p className="text-sm text-muted-foreground">
+      {t("Pembicara dikenali otomatis dari suaranya.")}{editable && t(" Beri nama supaya transkrip dan ringkasan memakai nama itu.")}
+      {editable &&
+        splitAcrossFiles &&
+        t(" Rekaman ini terdiri dari beberapa potongan yang dikenali terpisah, jadi orang yang sama bisa muncul lebih dari sekali; beri nama yang sama untuk menyatukannya.")}
+    </p>
+  );
+}
+
+/**
+ * Tab Pembicara (docs/PLAN.md bagian 40): daftar pembicara dengan lama bicaranya. Pembicara yang dipilih tampil dengan
+ * kartunya (ringkasan, ganti nama, dengar ucapannya saja) dan semua ucapannya.
+ */
+export function SpeakerTab({
   recordingId,
   cards,
+  lines,
   summarizing,
-  awaitingSummary = false,
+  awaitingSummary,
   splitAcrossFiles,
-  editable = true,
+  editable,
 }: {
   recordingId: string;
   cards: SpeakerCard[];
+  lines: SpeakerLine[];
   summarizing: boolean;
-  /** Rekaman berstatus "Transkrip siap": ringkasan pembicara menunggu tombol "Buat summary" (bagian 29). */
-  awaitingSummary?: boolean;
-  /** Hanya pemilik rekaman yang memberi nama pembicara. */
-  editable?: boolean;
-  /** Pembicara dikenali per file, jadi orang yang sama bisa muncul lebih dari sekali. */
+  awaitingSummary: boolean;
   splitAcrossFiles: boolean;
+  editable: boolean;
 }) {
   const t = useT();
+  const [picked, setPicked] = useState(cards[0]?.speaker ?? null);
+  const card = cards.find((c) => c.speaker === picked) ?? cards[0];
+  const total = cards.reduce((sum, c) => sum + c.spokenMs, 0);
+  const own = card ? lines.filter((l) => card.speakers.includes(l.speaker)) : [];
+  if (!card) return null;
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted-foreground">
-        {t("Pembicara dikenali otomatis dari suaranya.")}{editable && t(" Beri nama supaya transkrip dan ringkasan memakai nama itu.")}
-        {editable &&
-          splitAcrossFiles &&
-          t(" Rekaman ini terdiri dari beberapa potongan yang dikenali terpisah, jadi orang yang sama bisa muncul lebih dari sekali; beri nama yang sama untuk menyatukannya.")}
-      </p>
-      <div className="grid gap-4 md:grid-cols-2">
-        {cards.map((card) => (
-          <Card key={card.speaker} recordingId={recordingId} card={card} summarizing={summarizing} awaitingSummary={awaitingSummary} editable={editable} />
-        ))}
-      </div>
+    <div className="flex flex-col gap-6">
+      <Intro editable={editable} splitAcrossFiles={splitAcrossFiles} />
+      <ul aria-label={t("Daftar pembicara")} className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+        {cards.map((c) => {
+          const share = total > 0 ? Math.round((c.spokenMs / total) * 100) : 0;
+          const selected = c.speaker === card.speaker;
+          return (
+            <li key={c.speaker}>
+              <button
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setPicked(c.speaker)}
+                className={cn("tap flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-secondary", selected && "bg-accent/50")}
+              >
+                <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: speakerColor(c.speaker) }} />
+                <span className="min-w-0 flex-1 truncate font-semibold text-nila-pekat">{c.label}</span>
+                <span className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-secondary sm:block" aria-hidden="true">
+                  <span className="block h-full rounded-full" style={{ width: `${share}%`, backgroundColor: speakerColor(c.speaker) }} />
+                </span>
+                <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
+                  {formatDuration(c.spokenMs, t)} <span className="text-xs">({share}%)</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <Card
+        key={card.speaker}
+        recordingId={recordingId}
+        card={card}
+        summarizing={summarizing}
+        awaitingSummary={awaitingSummary}
+        editable={editable}
+      />
+      <section aria-labelledby="ucapan-pembicara" className="flex flex-col gap-3">
+        <h3 id="ucapan-pembicara" className="text-base font-bold text-nila-pekat">
+          {t("Ucapan {nama}", { nama: card.label })} <span className="font-semibold text-muted-foreground">({own.length})</span>
+        </h3>
+        <ol className="flex flex-col gap-2.5 rounded-xl border border-border bg-card px-5 py-4">
+          {own.map((line) => (
+            <li key={line.seq} className="flex gap-3 text-[15px] leading-relaxed [contain-intrinsic-size:auto_3rem] [content-visibility:auto]">
+              <TimeButton ms={line.startMs} className="mt-0.5 h-fit shrink-0" />
+              <span>{line.text}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
     </div>
   );
 }

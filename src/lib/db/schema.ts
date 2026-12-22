@@ -67,6 +67,8 @@ export const profiles = pgTable(
     locale: text("locale"),
     /** Summary rekaman baru langsung disusun tanpa menunggu tombol (docs/PLAN.md bagian 29). */
     autoSummary: boolean("auto_summary").notNull().default(false),
+    /** Tab halaman rekaman yang dinyalakan atau dimatikan (docs/PLAN.md bagian 40); kosong berarti bawaan. */
+    recordingTabs: jsonb("recording_tabs").notNull().default({}),
     ...timestamps,
   },
   () => [

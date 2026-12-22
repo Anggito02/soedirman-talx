@@ -17,6 +17,7 @@ import {
 import { edgeLabel, LABEL_HEIGHT, NODE_HEIGHT } from "@/lib/recordings/concept-layout";
 import { cloudNodeKey, initialOpenClouds, layoutRecordingMap, type MapEdge, type MapLayout, type MapNode } from "@/lib/recordings/cloud-layout";
 import { OTHER_CLOUD, type MapRelation, type RecordingMap } from "@/lib/recordings/recording-map";
+import { cloudColor } from "@/lib/recordings/cloud-color";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import { MapDownload } from "./map-download";
@@ -35,9 +36,6 @@ const MAX_ZOOM = 4;
 const CLOUD_NODE_H = NODE_HEIGHT + 8;
 
 /** Warna awan; dipakai tipis sebagai latar dan tegas sebagai garis tepi, jadi terbaca di mode terang dan gelap. */
-/** Warna awan: token `--peta-1` sampai `--peta-8` di `globals.css`, dengan nilai sendiri di mode gelap (bagian 34). */
-const CLOUD_COLOR_COUNT = 8;
-const cloudColor = (index: number) => (index < 0 ? "var(--muted-foreground)" : `var(--peta-${(index % CLOUD_COLOR_COUNT) + 1})`);
 
 const heightOf = (n: MapNode) => (n.kind === "cloud" ? CLOUD_NODE_H : NODE_HEIGHT);
 
@@ -542,9 +540,12 @@ export function KnowledgeMap({
   kind = "recording",
   note,
   action,
+  showList = true,
 }: {
   map: RecordingMap;
   kind?: "recording" | "brain";
+  /** Daftar konsep di bawah peta; di halaman rekaman bertab, daftar ini punya tab sendiri (docs/PLAN.md bagian 40). */
+  showList?: boolean;
   /** Keterangan "Disunting …" (docs/PLAN.md bagian 35). */
   note?: ReactNode;
   /** Tombol "Sunting"; tampil satu kelompok dengan PNG dan PDF, sama seperti di mind map. */
@@ -696,7 +697,7 @@ export function KnowledgeMap({
         )}
       </dialog>
 
-      <div className="flex flex-col gap-3">
+      {showList && <div className="flex flex-col gap-3">
         <h3 className="text-base font-bold text-nila-pekat">
           {t("Daftar konsep")}{" "}<span className="font-semibold text-muted-foreground">({map.concepts.length})</span>
         </h3>
@@ -704,7 +705,7 @@ export function KnowledgeMap({
         <p className="text-xs text-muted-foreground">
           <ArrowRight className="inline size-3 text-kunyit" aria-hidden="true" /> {t("hubungan dari konsep itu,")}{" "}
           <ArrowLeft className="inline size-3 text-kunyit" aria-hidden="true" /> {t("hubungan menuju konsep itu.")}</p>
-      </div>
+      </div>}
     </figure>
   );
 }

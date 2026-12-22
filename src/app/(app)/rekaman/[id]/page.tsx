@@ -18,6 +18,7 @@ import { formatDate, formatDuration } from "@/lib/recordings/format";
 import { getRecordingHeader, listChunks, SESSION_LABEL } from "@/lib/recordings/queries";
 import { shareOptionsFor } from "@/lib/share/options";
 import { countShareLinks } from "@/lib/share/store";
+import { readRecordingTabs } from "@/lib/prefs/tabs-store";
 import { RecordingBody } from "./recording-body";
 
 export async function generateMetadata() {
@@ -27,26 +28,27 @@ export async function generateMetadata() {
 
 type Props = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ brain?: string | string[]; segmen?: string | string[]; terhenti?: string | string[] }>;
+  searchParams: Promise<{ brain?: string | string[]; segmen?: string | string[]; terhenti?: string | string[]; bagian?: string | string[] }>;
 };
 
 /**
- * Halaman rekaman. Bagian atas (judul, status, tombol, brain) memakai kueri ringan dan tampil lebih dulu; summary,
- * pembicara, dan transkrip dimuat terpisah dengan kerangka abu-abu (docs/PLAN.md bagian 32).
+ * Halaman rekaman. Bagian atas (judul, status, tombol) memakai kueri ringan dan tampil lebih dulu; summary dan tab-tabnya
+ * dimuat terpisah dengan kerangka abu-abu (docs/PLAN.md bagian 32 dan 40).
  */
 export default async function RekamanPage({ params, searchParams }: Props) {
   const t = await getT();
   const { id } = await params;
-  const { brain: brainParam, segmen: segmenParam, terhenti } = await searchParams;
+  const { brain: brainParam, segmen: segmenParam, terhenti, bagian } = await searchParams;
   // Dari hasil pencarian: transkrip dibuka dan bagian ini disorot.
   const focusSeq = typeof segmenParam === "string" && /^\d{1,6}$/.test(segmenParam) ? Number(segmenParam) : null;
   if (!isUuid(id)) notFound();
   const { user, databaseUrl } = await requirePageUser();
-  const [recording, { items: brainList, truncated: brainsTruncated }, memberOf, chunks] = await Promise.all([
+  const [recording, { items: brainList, truncated: brainsTruncated }, memberOf, chunks, tabPrefs] = await Promise.all([
     getRecordingHeader(databaseUrl, user.id, id),
     listBrains(databaseUrl, user.id, { recordingId: id }),
     brainIdsOfRecording(databaseUrl, user.id, id),
     listChunks(databaseUrl, user.id, id),
+    readRecordingTabs(databaseUrl, user.id),
   ]);
   if (!recording) notFound();
   // Pemilik rekaman mengelola semuanya; anggota Collective Brain hanya membaca versi brain bersama (Fase 3).
@@ -61,6 +63,16 @@ export default async function RekamanPage({ params, searchParams }: Props) {
   const shareOptions = shareOptionsFor({ owner, hasSummary: recording.hasSummary, baseLabel: t("Summary dasar"), versionBrains });
   const shareable = recording.status === "done" && shareOptions.length > 0;
   const linkCount = shareable ? await countShareLinks(databaseUrl, user.id, id) : 0;
+  const brainPanel = owner ? (
+    <Section title={t("Brain")} id="brain">
+      <RecordingBrains recordingId={recording.id} brains={placeable} memberOf={memberOf} />
+      {brainsTruncated && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          {t("Hanya {n} brain terbaru yang tampil di pilihan ini. Brain lain tetap ada di Beranda.", { n: MAX_BRAINS_LISTED })}
+        </p>
+      )}
+    </Section>
+  ) : null;
 
   const page = (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-5 py-10 sm:px-8 lg:py-12">
@@ -104,17 +116,6 @@ export default async function RekamanPage({ params, searchParams }: Props) {
           {t("Rekaman milik anggota lain, dibagikan lewat Collective Brain. Kamu bisa membaca dan mendengarnya; hanya pemiliknya yang bisa mengubah transkrip dan nama pembicara.")}</p>
       )}
 
-      {owner && (
-        <Section title={t("Brain")} id="brain">
-          <RecordingBrains recordingId={recording.id} brains={placeable} memberOf={memberOf} />
-          {brainsTruncated && (
-            <p className="mt-3 text-sm text-muted-foreground">
-              {t("Hanya {n} brain terbaru yang tampil di pilihan ini. Brain lain tetap ada di Beranda.", { n: MAX_BRAINS_LISTED })}
-            </p>
-          )}
-        </Section>
-      )}
-
       <Suspense fallback={<BlockSkeleton label={t("Memuat summary dan transkrip…")} className="min-h-64" />}>
         <RecordingBody
           me={{ id: user.id, databaseUrl }}
@@ -127,10 +128,13 @@ export default async function RekamanPage({ params, searchParams }: Props) {
           focusSeq={focusSeq}
           inMainBrain={brainList.some((b) => b.type === "main" && memberOf.includes(b.id))}
           mainBrainId={brainList.find((b) => b.type === "main")?.id ?? null}
+          brainPanel={brainPanel}
+          dangerZone={owner ? <DangerZone kind="rekaman" id={recording.id} name={recording.title} /> : null}
+          tabPrefs={tabPrefs}
+          requestedTab={typeof bagian === "string" ? bagian : undefined}
         />
       </Suspense>
 
-      {owner && <DangerZone kind="rekaman" id={recording.id} name={recording.title} />}
     </main>
   );
 

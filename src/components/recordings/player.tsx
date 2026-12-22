@@ -7,6 +7,7 @@ import { mergeRanges, type TimeRange } from "@/lib/recordings/speakers";
 
 export type { TimeRange };
 import { cn } from "@/lib/utils";
+import { TimeJumpContext } from "./time-jump";
 import { useT } from "@/lib/i18n/client";
 
 
@@ -146,7 +147,7 @@ export function PlayerProvider({
   return (
     <PlayerContext.Provider value={api}>
       {children}
-      <div className="sticky bottom-0 z-10 mt-10 border-t border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85">
+      <div className="sticky bottom-0 z-40 mt-10 border-t border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-2 px-5 py-3 sm:px-8">
           {onlyLabel && (
             <p className="flex items-center gap-2 text-sm text-nila-pekat" role="status">
@@ -226,6 +227,7 @@ export function PlayerProvider({
 export function TimeButton({ ms, className }: { ms: number; className?: string }) {
   const t = useT();
   const player = useContext(PlayerContext);
+  const jump = useContext(TimeJumpContext);
   const label = formatTime(ms);
   if (!player) {
     return <span className={cn("rounded-md bg-accent px-1.5 py-0.5 text-xs font-bold tabular-nums text-accent-foreground", className)}>{label}</span>;
@@ -233,7 +235,10 @@ export function TimeButton({ ms, className }: { ms: number; className?: string }
   return (
     <button
       type="button"
-      onClick={() => player.seek(ms)}
+      onClick={() => {
+        player.seek(ms);
+        jump?.(ms);
+      }}
       aria-label={t("Dengar dari menit {v0}", { v0: label })}
       className={cn(
         "tap rounded-md bg-accent px-1.5 py-0.5 text-xs font-bold tabular-nums text-accent-foreground hover:bg-kunyit hover:text-kunyit-foreground",

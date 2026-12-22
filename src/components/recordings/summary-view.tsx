@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ConceptMap } from "@/components/recordings/concept-map";
+import { ConceptList } from "@/components/recordings/concept-list";
 import { FollowUpHeading } from "@/components/recordings/follow-up-heading";
 import { KnowledgeMap } from "@/components/recordings/knowledge-map";
 import { KnowledgeViews } from "@/components/recordings/knowledge-views";
@@ -72,8 +73,54 @@ interface SummaryProps {
   editTarget?: { recordingId: string; brainId: string; canTakeOver: boolean; summaryAt: string } | null;
 }
 
-export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, share, map, mindMapEdit, conceptEdit, editTarget }: SummaryProps) {
+/** Potongan summary; `null` bila bagian itu kosong. Halaman rekaman menaruhnya di tab (docs/PLAN.md bagian 40). */
+export interface SummaryParts {
+  inti: ReactNode;
+  poinKunci: ReactNode;
+  tema: ReactNode;
+  addKhusus: ReactNode;
+  tindakLanjut: ReactNode;
+  tugas: ReactNode;
+  topik: ReactNode;
+  ujiPemahaman: ReactNode;
+  peta: ReactNode;
+  /** Daftar konsep terpisah dari peta; hanya bila `splitConcepts`. */
+  konsep: ReactNode;
+}
+
+/** Summary bertumpuk, untuk link berbagi publik. */
+export async function Summary(props: SummaryProps) {
+  const p = await summaryParts(props);
+  return (
+    <div className="flex flex-col gap-12">
+      {p.inti}
+      {p.poinKunci}
+      {p.tema}
+      {p.addKhusus}
+      {p.tindakLanjut}
+      {p.tugas}
+      {p.topik}
+      {p.ujiPemahaman}
+      {p.peta}
+    </div>
+  );
+}
+
+export async function summaryParts({
+  layers,
+  title,
+  timeOf,
+  speakerOf,
+  addKhusus,
+  share,
+  map,
+  mindMapEdit,
+  conceptEdit,
+  editTarget,
+  splitConcepts = false,
+}: SummaryProps & { splitConcepts?: boolean }): Promise<SummaryParts> {
   const t = await getT();
+  const showList = !splitConcepts;
   const khusus = layers.khusus;
   // Rapat dengan tabel tugas: daftar "Tugas" di tindak lanjut digantikan tabel.
   const taskTable = khusus?.jenis === "meeting" && khusus.tugas.length > 0 ? khusus.tugas : null;
@@ -143,7 +190,7 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
       />
     ) : undefined;
   const editedConcepts = shownConcepts ? (
-    <KnowledgeMap map={shownConcepts} note={conceptEdit ? editedNote(conceptEdit) : undefined} action={conceptAction} />
+    <KnowledgeMap map={shownConcepts} note={conceptEdit ? editedNote(conceptEdit) : undefined} action={conceptAction} showList={showList} />
   ) : (
     <ConceptMap peta={layers.peta} />
   );
@@ -151,7 +198,7 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
     rich && conceptAiDoc && conceptEdit?.sourceHash && conceptAiHash && conceptEdit.sourceHash !== conceptAiHash ? (
       <AiVersionNotice
         edited={editedConcepts}
-        ai={<KnowledgeMap map={rich} />}
+        ai={<KnowledgeMap map={rich} showList={showList} />}
         replace={
           editTarget && conceptEdit.version
             ? { recordingId: editTarget.recordingId, brainId: editTarget.brainId, kind: "concept", aiDoc: conceptAiDoc, sourceHash: conceptAiHash, aiSeal: conceptAiSeal, version: conceptEdit.version }
@@ -165,8 +212,8 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
     const ms = timeOf(sumber);
     return ms === null ? null : <TimeButton ms={ms} className="mt-0.5 h-fit shrink-0" />;
   };
-  return (
-    <div className="flex flex-col gap-12">
+  return {
+    inti: (
       <section aria-labelledby="inti" className="rounded-2xl bg-nila-latar px-6 py-6 text-white sm:px-8 sm:py-7">
         <div className="flex items-center justify-between gap-3">
           <h2 id="inti" className="text-sm font-bold text-kunyit">
@@ -175,8 +222,8 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
         </div>
         <p className="mt-2 max-w-3xl text-lg leading-relaxed sm:text-xl">{layers.inti}</p>
       </section>
-
-      {layers.poinKunci.length > 0 && (
+    ),
+    poinKunci: (layers.poinKunci.length > 0 && (
         <Section title={t("Poin kunci")} id="poin-kunci">
           <ol className="flex flex-col gap-3">
             {layers.poinKunci.map((p, i) => (
@@ -187,17 +234,14 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
             ))}
           </ol>
         </Section>
-      )}
-
-      {khusus?.jenis === "interview" && (khusus.tema.length > 0 || khusus.perbedaan.length > 0) && (
+      )) || null,
+    tema: (khusus?.jenis === "interview" && (khusus.tema.length > 0 || khusus.perbedaan.length > 0) && (
         <Section title={t("Tema dan kutipan")} id="tema">
           <ThemeList khusus={khusus} timeOf={timeOf} speakerOf={speakerOf} />
         </Section>
-      )}
-
-      {addKhusus}
-
-      {followUps.length > 0 && (
+      )) || null,
+    addKhusus: (addKhusus) || null,
+    tindakLanjut: (followUps.length > 0 && (
         <Section title={t("Tindak lanjut")} id="tindak-lanjut">
           <div className="grid gap-6 md:grid-cols-3">
             {followUpGroups.map((group) => {
@@ -219,15 +263,13 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
             })}
           </div>
         </Section>
-      )}
-
-      {taskTable && (
+      )) || null,
+    tugas: (taskTable && (
         <Section title={t("Pembagian tugas")} id="tugas">
           <TaskTable items={taskTable} timeOf={timeOf} />
         </Section>
-      )}
-
-      {layers.topik.length > 0 && (
+      )) || null,
+    topik: (layers.topik.length > 0 && (
         <Section title={t("Rincian per topik")} id="topik">
           <div className="flex flex-col divide-y divide-border border-y border-border">
             {layers.topik.map((t, i) => (
@@ -241,16 +283,14 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
             ))}
           </div>
         </Section>
-      )}
-
-      {khusus?.jenis === "learning" && khusus.ujiDiri.length > 0 && (
+      )) || null,
+    ujiPemahaman: (khusus?.jenis === "learning" && khusus.ujiDiri.length > 0 && (
         <Section title={t("Uji pemahaman")} id="uji-pemahaman">
           <p className="-mt-2 text-sm text-muted-foreground">{t("Coba jawab dulu, lalu buka jawabannya.")}</p>
           <SelfTestList items={khusus.ujiDiri} timeOf={timeOf} />
         </Section>
-      )}
-
-      {(hasConcepts || mindMap.branches.length > 0) && (
+      )) || null,
+    peta: ((hasConcepts || mindMap.branches.length > 0) && (
         <Section title={t("Peta pengetahuan")} id="peta" action={share?.peta}>
           {hasConcepts && mindMap.branches.length > 0 ? (
             <KnowledgeViews conceptMap={conceptMap} mindMap={mindMapView} />
@@ -260,7 +300,7 @@ export async function Summary({ layers, title, timeOf, speakerOf, addKhusus, sha
             mindMapView
           )}
         </Section>
-      )}
-    </div>
-  );
+      )) || null,
+    konsep: splitConcepts && hasConcepts ? <ConceptList map={shownConcepts} peta={layers.peta} timeOf={timeOf} /> : null,
+  };
 }

@@ -90,6 +90,7 @@ Nomor FR dipakai sebagai rujukan. Kolom "Kode" menunjuk pintu masuk utamanya.
 | FR-03 | Bahasa antarmuka Indonesia atau Inggris; tersimpan di akun. Hasil AI tetap bahasa Indonesia | `src/lib/i18n/` |
 | FR-04 | Mode terang atau gelap; tersimpan per perangkat | `src/lib/theme/` |
 | FR-05 | "Buat summary otomatis" bisa dinyalakan; bawaannya mati dan hanya berlaku untuk rekaman baru | `src/components/app/summary-settings.tsx` |
+| FR-06 | Tab halaman rekaman bisa dinyalakan atau dimatikan. Tindak Lanjut dan Uji Pemahaman mati secara bawaan; Poin Kunci dan Zona Berbahaya selalu tampil | `src/lib/prefs/tabs.ts` |
 
 ### 5.2 Merekam dan meng-upload
 
@@ -126,6 +127,7 @@ Nomor FR dipakai sebagai rujukan. Kolom "Kode" menunjuk pintu masuk utamanya.
 | FR-36 | Preferensi Main Brain (tingkat rincian, fokus, hal yang sudah dikuasai) memengaruhi summary berikutnya | `src/lib/prefs/schemas.ts` |
 | FR-37 | Bila konteks Main Brain berubah, pemilik bisa menyusun ulang summary tanpa mentranskripsi ulang | `summary-request.ts` |
 | FR-38 | Pengguna menilai summary (bagus atau kurang) dengan catatan | `src/lib/feedback/` |
+| FR-39 | Halaman rekaman bertab di bawah Inti: Poin Kunci, Tindak Lanjut, Uji Pemahaman, Peta Pengetahuan, Daftar Konsep, Pembicara, Transkrip, Brain dan Rekap, Zona Berbahaya. Cap waktu di tab summary membuka tab Transkrip | `src/components/recordings/recording-tabs.tsx` |
 
 ### 5.5 Mind map dan peta konsep
 

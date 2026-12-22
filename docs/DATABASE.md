@@ -22,6 +22,7 @@ erDiagram
     text name
     text locale
     boolean auto_summary
+    jsonb recording_tabs "tab halaman rekaman"
   }
   brains {
     uuid id PK
