@@ -185,11 +185,11 @@ Nomor FR dipakai sebagai rujukan. Kolom "Kode" menunjuk pintu masuk utamanya.
 
 | No. | Kebutuhan | Kode |
 |---|---|---|
-| FR-40 | Halaman `/admin` hanya untuk admin; selain admin mendapat 404. Tautannya ada di Pengaturan. Superadmin melihat semua bagian, admin hanya bidangnya | `src/app/(app)/admin/`, `src/lib/admin/page.ts` |
-| FR-41 | Admin `apps` mendaftarkan aplikasi lain: nama, alamat redirect (https), izin, dan batas rekaman per hari. Secret tampil sekali dan disimpan sebagai hash; bisa dibuat ulang dan aplikasinya bisa dinonaktifkan | `src/components/admin/client-manager.tsx`, `src/lib/admin/store.ts` |
-| FR-42 | Admin `users` melihat daftar pengguna (nama, email, pemakaian hari ini, jumlah rekaman) dan menonaktifkan akun. Akun nonaktif ditolak database untuk semua data; Beranda menjelaskannya | `src/app/(app)/admin/pengguna/`, migrasi `0040` |
-| FR-43 | Superadmin mengangkat admin lewat email dan mencabutnya | `src/components/admin/admin-manager.tsx` |
-| FR-44 | (Direncanakan) Aplikasi lain menghubungkan akun pengguna lewat OAuth 2.0, merekam lewat mikrofon perangkatnya, lalu membaca status dan intisari rekaman yang dibuatnya | `docs/PLAN.md` bagian 41 |
+| FR-90 | Halaman `/admin` hanya untuk admin; selain admin mendapat 404. Tautannya ada di Pengaturan. Superadmin melihat semua bagian, admin hanya bidangnya | `src/app/(app)/admin/`, `src/lib/admin/page.ts` |
+| FR-91 | Admin `apps` mendaftarkan aplikasi lain: nama, alamat redirect (https), izin, dan batas rekaman per hari. Secret tampil sekali dan disimpan sebagai hash; bisa dibuat ulang dan aplikasinya bisa dinonaktifkan | `src/components/admin/client-manager.tsx`, `src/lib/admin/store.ts` |
+| FR-92 | Admin `users` melihat daftar pengguna (nama, email, pemakaian hari ini, jumlah rekaman) dan menonaktifkan akun. Akun nonaktif ditolak database untuk semua data; Beranda menjelaskannya | `src/app/(app)/admin/pengguna/`, migrasi `0040` |
+| FR-93 | Superadmin mengangkat admin lewat email dan mencabutnya | `src/components/admin/admin-manager.tsx` |
+| FR-94 | (Direncanakan) Aplikasi lain menghubungkan akun pengguna lewat OAuth 2.0, merekam lewat mikrofon perangkatnya, lalu membaca status dan intisari rekaman yang dibuatnya | `docs/PLAN.md` bagian 41 |
 
 ## 6. Status rekaman
 
