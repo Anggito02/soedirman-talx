@@ -1,4 +1,7 @@
 import { cookies } from "next/headers";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { readAdminRole } from "@/lib/admin/store";
 import { InstallApp } from "@/components/app/install-app";
 import { LanguageSettings } from "@/components/app/language-switch";
 import { SummarySettings } from "@/components/app/summary-settings";
@@ -23,7 +26,11 @@ export default async function PengaturanPage() {
   const t = await getT();
   const { user, databaseUrl } = await requirePageUser();
   const theme = readTheme((await cookies()).get(THEME_COOKIE)?.value);
-  const [autoSummary, recordingTabs] = await Promise.all([readAutoSummary(databaseUrl, user.id), readRecordingTabs(databaseUrl, user.id)]);
+  const [autoSummary, recordingTabs, adminRole] = await Promise.all([
+    readAutoSummary(databaseUrl, user.id),
+    readRecordingTabs(databaseUrl, user.id),
+    readAdminRole(databaseUrl, user.id),
+  ]);
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-5 py-10 sm:px-8 lg:py-12">
       <h1 className="text-3xl font-extrabold tracking-[-0.025em] text-nila-pekat sm:text-4xl">{t("Pengaturan")}</h1>
@@ -73,6 +80,21 @@ export default async function PengaturanPage() {
         </div>
         <InstallApp />
       </section>
+      {adminRole && (
+        <section aria-labelledby="admin" className="flex flex-col gap-4 rounded-2xl border border-border bg-card px-5 py-5 sm:px-6">
+          <div>
+            <h2 id="admin" className="text-xl font-bold text-nila-pekat">
+              {t("Admin")}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">{t("Kelola aplikasi API, pengguna, dan admin lain.")}</p>
+          </div>
+          <div>
+            <Button variant="outline" className="h-10 px-4" render={<Link href="/admin" />}>
+              {t("Buka halaman admin")}
+            </Button>
+          </div>
+        </section>
+      )}
     </main>
   );
 }

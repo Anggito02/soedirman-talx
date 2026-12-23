@@ -281,6 +281,13 @@
       "when": 1797928487662,
       "tag": "0039_profiles_recording_tabs",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798008886101,
+      "tag": "0040_admin_api_clients",
+      "breakpoints": true
     }
   ]
 }

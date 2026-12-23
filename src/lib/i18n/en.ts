@@ -1632,4 +1632,142 @@ export const EN: Record<string, string> = {
     "Speaking time, summary, and what each speaker said.",
   "Transkrip lengkap dengan cap waktu.":
     "Full transcript with timestamps.",
+  "Admin":
+    "Admin",
+  "Angkat admin untuk bidang tertentu. Orang itu harus sudah pernah masuk ke Soedirman-Talx. Superadmin hanya bisa diubah lewat skrip di server.":
+    "Appoint admins for specific areas. The person must have signed in to Soedirman-Talx at least once. The superadmin can only be changed with a server script.",
+  "Aplikasi API":
+    "API apps",
+  "Aplikasi lain yang boleh merekam dan membaca intisari atas izin penggunanya. Pengguna menghubungkan akunnya sendiri; aplikasi hanya membaca rekaman yang dibuatnya.":
+    "Other apps that may record and read highlights with their users' permission. Users connect their own accounts; an app only reads the recordings it created.",
+  "Pengguna":
+    "Users",
+  "Kamu superadmin: semua bagian bisa dikelola.":
+    "You are the superadmin: you can manage every area.",
+  "Kamu admin untuk bagian yang tampil di bawah.":
+    "You are an admin for the areas shown below.",
+  "Pemakaian dihitung per hari (WIB). Admin tidak bisa membuka rekaman, transkrip, atau summary pengguna.":
+    "Usage is counted per day (WIB). Admins cannot open users' recordings, transcripts, or summaries.",
+  "Cari pengguna":
+    "Search users",
+  "Cari nama atau email":
+    "Search by name or email",
+  "{n} pengguna":
+    "{n} users",
+  "Tidak ada pengguna yang cocok dengan \"{kata}\".":
+    "No users match \"{kata}\".",
+  "Superadmin":
+    "Superadmin",
+  "Nonaktif":
+    "Disabled",
+  "Email tidak diketahui":
+    "Email unknown",
+  "Terdaftar {tanggal}":
+    "Joined {tanggal}",
+  "{n} rekaman":
+    "{n} recordings",
+  "terakhir {waktu}":
+    "last {waktu}",
+  "Hari ini: {rekaman} rekaman, {ai} permintaan AI":
+    "Today: {rekaman} recordings, {ai} AI requests",
+  "Halaman daftar pengguna":
+    "User list pages",
+  "Akun ini dinonaktifkan":
+    "This account is disabled",
+  "Admin menonaktifkan akun ini, jadi rekaman dan brain-nya tidak bisa dibuka untuk sementara. Hubungi admin Soedirman-Talx bila menurutmu ini keliru.":
+    "An admin disabled this account, so its recordings and brains can't be opened for now. Contact a Soedirman-Talx admin if you think this is a mistake.",
+  "Kelola aplikasi API, pengguna, dan admin lain.":
+    "Manage API apps, users, and other admins.",
+  "Buka halaman admin":
+    "Open admin page",
+  "Isi email dan pilih minimal satu bidang.":
+    "Enter an email and choose at least one area.",
+  "Data tidak ditemukan.":
+    "Not found.",
+  "Isian aplikasi belum lengkap atau tidak valid.":
+    "The app details are incomplete or invalid.",
+  "Permintaan tidak valid.":
+    "Invalid request.",
+  "Email itu belum pernah masuk ke Soedirman-Talx. Minta orangnya masuk sekali dulu.":
+    "That email has never signed in to Soedirman-Talx. Ask the person to sign in once first.",
+  "Izin admin untuk {email} disimpan.":
+    "Admin permissions for {email} saved.",
+  "Cabut peran admin {nama}?":
+    "Remove {nama}'s admin role?",
+  "Superadmin: semua bagian":
+    "Superadmin: every area",
+  "Admin: {bidang}":
+    "Admin: {bidang}",
+  "Angkat atau ubah admin":
+    "Add or change an admin",
+  "Bidang yang boleh dikelola":
+    "Areas they may manage",
+  "Simpan admin":
+    "Save admin",
+  "Bagian admin":
+    "Admin sections",
+  "Nonaktifkan {nama}? Aplikasi ini tidak bisa dipakai sampai diaktifkan lagi.":
+    "Disable {nama}? The app can't be used until it is enabled again.",
+  "Nonaktifkan":
+    "Disable",
+  "Buat secret baru untuk {nama}? Secret lama langsung tidak berlaku, jadi server aplikasi itu harus segera diperbarui.":
+    "Create a new secret for {nama}? The old secret stops working right away, so that app's server must be updated immediately.",
+  "Buat secret baru":
+    "New secret",
+  "Secret baru gagal dibuat. Coba lagi.":
+    "Couldn't create a new secret. Try again.",
+  "Tambah aplikasi":
+    "Add app",
+  "Aktif":
+    "Active",
+  "Aktifkan":
+    "Enable",
+  "Client ID":
+    "Client ID",
+  "Secret":
+    "Secret",
+  "Izin":
+    "Permissions",
+  "Alamat redirect":
+    "Redirect URLs",
+  "Batas rekaman per hari":
+    "Recordings per day limit",
+  "Simpan secret {nama} sekarang":
+    "Save the {nama} secret now",
+  "Secret ini hanya tampil sekali. Simpan di server aplikasi tersebut, jangan di aplikasi HP atau kode yang disebar. Bila hilang, buat secret baru.":
+    "This secret is shown only once. Store it on that app's server, never in a mobile app or published code. If it is lost, create a new secret.",
+  "Salin":
+    "Copy",
+  "Sudah saya simpan":
+    "I've saved it",
+  "Ubah {nama}":
+    "Edit {nama}",
+  "Aplikasi baru":
+    "New app",
+  "Nama aplikasi":
+    "App name",
+  "Tampil ke pengguna saat diminta menghubungkan akun.":
+    "Shown to users when they are asked to connect their account.",
+  "Keterangan":
+    "Description",
+  "Satu alamat per baris, harus https (http hanya untuk localhost). Paling banyak 10.":
+    "One URL per line, must be https (http only for localhost). Up to 10.",
+  "Izin yang boleh diminta":
+    "Permissions the app may request",
+  "Untuk semua pengguna aplikasi ini sekaligus, supaya jatah AI bersama tidak habis oleh satu aplikasi.":
+    "Shared by all users of this app, so one app can't use up the shared AI quota.",
+  "Simpan perubahan":
+    "Save changes",
+  "Nonaktifkan akun {nama}? Pengguna ini tidak bisa membuka data apa pun sampai diaktifkan lagi. Link berbagi yang sudah dibuatnya tetap terbuka.":
+    "Disable {nama}'s account? They won't be able to open any data until it is enabled again. Share links they already created stay open.",
+  "Kamu tidak punya izin untuk tindakan ini.":
+    "You don't have permission to do this.",
+  "Tindakan ini tidak bisa dilakukan pada akun tersebut.":
+    "This action can't be done on that account.",
+  "Membuat rekaman":
+    "Create recordings",
+  "Membaca status dan intisari rekaman":
+    "Read recording status and highlights",
+  "Akun ini dinonaktifkan admin.":
+    "An admin disabled this account.",
 };

@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import type { SessionUser } from "@/lib/auth/server";
-import { databaseUrl, requireUser } from "./server";
+import { isDisabledAccountError } from "@/lib/db/client";
+import { databaseUrl, jsonError, requireUser } from "./server";
 
 /**
  * Pembungkus rute API yang butuh login (docs/PLAN.md bagian 39). Pemeriksaan sesi ada di satu tempat, jadi rute baru
@@ -20,7 +21,13 @@ export function userRoute<P extends RouteParams = RouteParams>(handler: (input: 
   return async (request: Request, context: { params: Promise<P> }): Promise<Response> => {
     const user = await requireUser();
     if (user instanceof Response) return user;
-    return handler({ request, params: await context.params, user, db: databaseUrl() });
+    try {
+      return await handler({ request, params: await context.params, user, db: databaseUrl() });
+    } catch (error) {
+      // Akun yang dinonaktifkan admin ditolak database (`set_app_user`), bukan galat server.
+      if (isDisabledAccountError(error)) return jsonError(403, "Akun ini dinonaktifkan admin.");
+      throw error;
+    }
   };
 }
 

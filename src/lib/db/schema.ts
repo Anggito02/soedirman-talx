@@ -69,6 +69,8 @@ export const profiles = pgTable(
     autoSummary: boolean("auto_summary").notNull().default(false),
     /** Tab halaman rekaman yang dinyalakan atau dimatikan (docs/PLAN.md bagian 40); kosong berarti bawaan. */
     recordingTabs: jsonb("recording_tabs").notNull().default({}),
+    /** Diisi admin untuk menonaktifkan akun (docs/PLAN.md bagian 41); ditegakkan oleh `set_app_user`. */
+    disabledAt: timestamp("disabled_at", { withTimezone: true }),
     ...timestamps,
   },
   () => [
@@ -1038,5 +1040,61 @@ export const dailyUsage = pgTable(
       using: sql`owner_id = ${currentUser}`,
       withCheck: sql`owner_id = ${currentUser}`,
     }),
+  ],
+).enableRLS();
+
+/**
+ * Pengelola aplikasi (docs/PLAN.md bagian 41). Superadmin diisi manual lewat `scripts/set-superadmin.mjs`; admin
+ * diangkat superadmin lewat fungsi `admin_grant` (migrasi 0040), jadi tabel ini tidak ditulis langsung oleh aplikasi.
+ * `admin_can(izin)` adalah fungsi SECURITY DEFINER yang membaca tabel ini untuk kebijakan tabel lain.
+ */
+export const adminRoles = pgTable(
+  "admin_roles",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    level: text("level").notNull(),
+    /** Bidang yang boleh dikelola admin: `apps` dan `users`. Superadmin selalu boleh semuanya. */
+    permissions: text("permissions").array().notNull().default(sql`'{}'::text[]`),
+    grantedBy: text("granted_by"),
+    ...timestamps,
+  },
+  () => [
+    check("admin_roles_level_valid", sql`level in ('superadmin', 'admin')`),
+    check("admin_roles_permissions_valid", sql`permissions <@ array['apps', 'users']::text[]`),
+    pgPolicy("admin_roles_self_read", { for: "select", using: sql`user_id = ${currentUser}` }),
+  ],
+).enableRLS();
+
+/**
+ * Aplikasi lain yang boleh memakai Open API lewat OAuth (docs/PLAN.md bagian 41). Hanya admin dengan izin `apps` yang
+ * membaca dan menulisnya. Secret hanya disimpan sebagai hash SHA-256; awalannya disimpan supaya bisa dikenali.
+ */
+export const apiClients = pgTable(
+  "api_clients",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    /** `confidential`: punya server sendiri dan secret. `public`: aplikasi HP atau desktop tanpa secret (kelak). */
+    clientType: text("client_type").notNull().default("confidential"),
+    redirectUris: text("redirect_uris").array().notNull().default(sql`'{}'::text[]`),
+    scopes: text("scopes").array().notNull().default(sql`'{}'::text[]`),
+    secretHash: text("secret_hash"),
+    secretPrefix: text("secret_prefix"),
+    status: text("status").notNull().default("active"),
+    /** Batas rekaman baru per hari dari aplikasi ini untuk semua penggunanya. */
+    dailyRecordingLimit: integer("daily_recording_limit").notNull().default(50),
+    createdBy: text("created_by").references(() => profiles.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  () => [
+    check("api_clients_type_valid", sql`client_type in ('confidential', 'public')`),
+    check("api_clients_status_valid", sql`status in ('active', 'disabled')`),
+    check("api_clients_scopes_valid", sql`scopes <@ array['recordings:write', 'recordings:read']::text[]`),
+    check("api_clients_limit_valid", sql`daily_recording_limit between 0 and 10000`),
+    check("api_clients_name_valid", sql`length(name) between 1 and 80`),
+    pgPolicy("api_clients_admin", { for: "all", using: sql`admin_can('apps')`, withCheck: sql`admin_can('apps')` }),
   ],
 ).enableRLS();

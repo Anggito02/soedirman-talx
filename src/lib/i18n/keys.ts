@@ -10,6 +10,8 @@ import ts from "typescript";
 
 const LABEL_CONSTANTS = new Set([
   "SESSION_LABEL",
+  "PERMISSION_LABEL",
+  "SCOPE_LABEL",
   "STATUS_LABEL",
   "ROLE_LABEL",
   "ROLE_NOTE",

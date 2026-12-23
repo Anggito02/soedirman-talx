@@ -9,6 +9,7 @@ import { SummaryRequestButton } from "@/components/recordings/summary-request";
 import { Button } from "@/components/ui/button";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { getAccount } from "@/lib/account/bootstrap";
+import { isDisabledAccountError } from "@/lib/db/client";
 import { requirePageUser } from "@/lib/auth/page";
 import { brainMeta } from "@/lib/brains/labels";
 import { listBrainsPage } from "@/lib/brains/queries";
@@ -33,7 +34,21 @@ export default async function BerandaPage({ searchParams }: { searchParams: Prom
   const t = await getT();
   const { user, databaseUrl } = await requirePageUser();
   const params = await searchParams;
-  const account = await getAccount(databaseUrl, user);
+  let account;
+  try {
+    account = await getAccount(databaseUrl, user);
+  } catch (error) {
+    // Akun yang dinonaktifkan admin ditolak database (docs/PLAN.md bagian 41); jelaskan, jangan tampilkan galat.
+    if (!isDisabledAccountError(error)) throw error;
+    return (
+      <main className="mx-auto w-full max-w-2xl px-5 py-14 sm:px-8">
+        <h1 className="text-2xl font-extrabold text-nila-pekat">{t("Akun ini dinonaktifkan")}</h1>
+        <p className="mt-3 leading-relaxed text-muted-foreground">
+          {t("Admin menonaktifkan akun ini, jadi rekaman dan brain-nya tidak bisa dibuka untuk sementara. Hubungi admin Soedirman-Talx bila menurutmu ini keliru.")}
+        </p>
+      </main>
+    );
+  }
   const firstName = account.profile.name.split(" ")[0];
   const me = { id: user.id, databaseUrl };
 

@@ -11,7 +11,8 @@ type ReadQuery = (sql: NeonQueryFunctionInTransaction<false, false>) => NeonQuer
 /**
  * Pembacaan cepat atas nama pengguna: satu permintaan HTTP ke Neon, tanpa membuka WebSocket.
  *
- * Seperti `withUser`, transaksinya lebih dulu berpindah ke `app_user` dan menyetel `app.user_id`,
+ * Seperti `withUser`, transaksinya lebih dulu berpindah ke `app_user` dan menyetel `app.user_id` lewat `set_app_user`
+ * (menolak akun nonaktif dengan SQLSTATE `UA403`),
  * jadi aturan Row Level Security tetap berlaku. Hanya untuk SELECT; tulis lewat `withUser`.
  * Mengembalikan baris hasil `query`; validasi bentuknya di pemanggil. Tipe `query` tidak membatasi
  * jenis pernyataan; yang menjamin hanya-baca adalah opsi `readOnly` transaksi (ada tesnya).
@@ -20,7 +21,7 @@ export async function readAsUser(databaseUrl: string, userId: string, query: Rea
   if (!userId) throw new Error("readAsUser dipanggil tanpa identitas pengguna");
   const client = neon(databaseUrl);
   const results = await client.transaction(
-    (tx) => [tx`set local role app_user`, tx`select set_config('app.user_id', ${userId}, true)`, query(tx)],
+    (tx) => [tx`set local role app_user`, tx`select set_app_user(${userId})`, query(tx)],
     { readOnly: true },
   );
   // Hasil `query` selalu yang terakhir; hasil yang hilang adalah galat, bukan "tidak ada baris".
@@ -61,11 +62,20 @@ export async function withUser<T>(
     return await db.transaction(async (tx) => {
       // Peran koneksi adalah pemilik database dan melewati RLS; `app_user` tidak.
       // `set_config('role', …, true)` sama dengan `set local role`; digabung supaya hemat satu perjalanan ke database.
-      await tx.execute(sql`select set_config('role', 'app_user', true), set_config('app.user_id', ${userId}, true)`);
+      // `set_app_user` menyetel `app.user_id` dan menolak akun yang dinonaktifkan admin (docs/PLAN.md bagian 41).
+      await tx.execute(sql`select set_config('role', 'app_user', true), set_app_user(${userId})`);
       return fn(tx);
     });
   } finally {
     // Galat saat menutup koneksi tidak boleh menimpa hasil atau galat asli transaksi.
     await pool.end().catch(() => {});
   }
+}
+
+/** Galat dari `set_app_user`: akun ini dinonaktifkan admin (docs/PLAN.md bagian 41). */
+export function isDisabledAccountError(error: unknown): boolean {
+  for (let e: unknown = error; e && typeof e === "object"; e = (e as { cause?: unknown }).cause) {
+    if ((e as { code?: unknown }).code === "UA403") return true;
+  }
+  return false;
 }

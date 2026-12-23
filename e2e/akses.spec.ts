@@ -54,6 +54,19 @@ test("API umpan balik dan preferensi summary menolak tamu", async ({ request }) 
   // Ucapan pembicara untuk tab Pembicara.
   const lines = await request.get("/api/recordings/00000000-0000-4000-8000-000000000000/speakers/0");
   expect([401, 403]).toContain(lines.status());
+  // Halaman admin (docs/PLAN.md bagian 41).
+  const fake = "00000000-0000-4000-8000-000000000000";
+  for (const [method, path] of [
+    ["POST", "/api/admin/aplikasi"],
+    ["PATCH", `/api/admin/aplikasi/${fake}`],
+    ["POST", `/api/admin/aplikasi/${fake}/secret`],
+    ["PATCH", "/api/admin/pengguna/seseorang"],
+    ["POST", "/api/admin/admin"],
+    ["DELETE", "/api/admin/admin/seseorang"],
+  ] as const) {
+    const res = await request.fetch(path, { method, data: method === "DELETE" ? undefined : {} });
+    expect([401, 403]).toContain(res.status());
+  }
 });
 
 test("API Collective Brain menolak tamu, dan tautan undangan mengarahkan tamu ke halaman masuk", async ({ page, request }) => {

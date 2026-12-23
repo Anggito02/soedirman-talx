@@ -84,7 +84,9 @@ Cloudflare. Perlu dipantau: log `[ai] kunci atau saldo DeepSeek bermasalah` (sal
      release-gate kedua **GO dengan catatan** (6 LOW baru; `docs/RELEASE_REPORT.md`). Tata letak baru masuk produksi
      23 Desember 2026 (`main` = `ec633bd`): brain, saran koneksi, dan rekap suara di bawah Inti, penilaian summary di
      paling bawah, tab Brain dan Rekap dihapus. Belum diuji di produksi: tab Pembicara pada rekaman panjang dan sakelar
-     tab di Pengaturan. Berikutnya: diskusi Open API (merekam dari aplikasi lain, akses rekap dan mind map);
+     tab di Pengaturan;
+   - **Bagian 41 tahap 1 (peran admin, akun nonaktif, aplikasi API, halaman `/admin`)** selesai di `fase-1`, belum
+     di-merge. Migrasi `0040` sudah dijalankan, dan akun pemilik sudah superadmin. Berikutnya: tahap 2 (OAuth);
    - **Bagian 38 masuk produksi 18 Desember 2026** (`main` = `3b071e3` sejak 19 Desember 2026, termasuk perbaikan temuan uji produksi, `src/proxy.ts`, dan tombol peta konsep yang disatukan): segel versi AI (MEDIUM `asli`), temuan LOW
      lama, pembaruan alat pengembangan, dan perbaikan semua temuan release-gate-nya. Migrasi `0036` dan `0037` sudah
      dijalankan. Diuji di produksi 18 Desember 2026 (lulus): dialog konfirmasi penyunting peta, modal Bagikan,
@@ -2499,3 +2501,52 @@ Keluhan pemilik: halaman detail rekaman terlalu panjang digulir. Keputusan pemil
 - **Cap waktu di Poin Kunci, Tindak Lanjut, dan Uji Pemahaman** memutar audio dan pindah ke tab Transkrip di bagian itu.
 - **Rekaman tanpa summary** (mis. "Transkrip siap"): hanya Pembicara, Transkrip, dan Zona Berbahaya,
   dengan tombol "Buat summary" di atas navbar.
+
+## 41. Open API, OAuth, dan halaman admin (23 Desember 2026)
+
+Rencana pemilik: aplikasi lain (buatan pemilik, kelak juga dijual) bisa merekam lewat mikrofon perangkatnya sendiri dan
+membaca intisari rekaman, dengan akses sesuai akun Soedirman-Talx yang dihubungkan. Keputusan pemilik 23 Desember 2026,
+lewat tanya jawab:
+
+- **Cara aplikasi masuk:** OAuth 2.0 ("Hubungkan akun Soedirman-Talx"), bukan SSO. Aplikasi lain tetap punya login
+  sendiri. SSO (OpenID Connect) bisa ditambah kelak di atas OAuth tanpa membongkar apa pun.
+- **Jenis aplikasi:** aplikasi dengan server sendiri (klien rahasia: `client_secret` + PKCE) lebih dulu. Aplikasi HP atau
+  desktop tanpa server (klien publik, PKCE tanpa secret) menyusul.
+- **Merekam:** aplikasi merekam lewat mikrofon perangkatnya, lalu mengirim audio per potongan selama rekaman berjalan,
+  memakai alur potongan yang sama dengan perekam web: buat rekaman, unggah potongan ke R2 lewat tautan bertanda tangan,
+  lalu selesaikan. Batas 5 jam audio per hari, transkripsi bergiliran, ukuran, dan pemeriksaan jenis file tetap berlaku.
+  Rekaman masuk ke Main Brain pengguna seperti rekaman biasa, dengan label sumber aplikasinya.
+- **Jangkauan baca:** aplikasi hanya membaca rekaman yang dibuatnya sendiri, beserta versi summary-nya di Team Brain
+  tempat rekaman itu dimuat. Rekaman lain milik pengguna tidak terbaca. (Tafsiran ini perlu dikonfirmasi pemilik.)
+- **Isi intisari** (`GET /api/v1/recordings/{id}/intisari`): data rekaman (judul, tanggal, durasi, jenis sesi, status,
+  jumlah pembicara), Inti, poin kunci dengan cap waktu, dan mind map sebagai pohon JSON. Aplikasi pemanggil yang
+  menggambar tampilannya. Rincian topik, rekap suara, dan transkrip bisa menjadi scope terpisah kelak.
+- **Hasil:** polling `GET /api/v1/recordings/{id}` (status, kemajuan, `Retry-After`). Tanpa webhook.
+- **Scope awal:** `recordings:write` (membuat dan mengunggah rekaman) dan `recordings:read` (status dan intisari rekaman
+  milik aplikasi itu).
+- **Kontrak API:** `/api/v1/…`, terpisah dari rute internal. Spesifikasi OpenAPI 3.1 dibuat dari skema Zod, disajikan di
+  `/api/v1/openapi.json`. Galat memakai format RFC 9457 dengan kode stabil.
+- **Token:** token akses berumur pendek (1 jam) dan token refresh (30 hari, diputar setiap dipakai). Hanya hash SHA-256
+  yang disimpan. Pengguna melihat dan mencabut izin aplikasi di Pengaturan → "Aplikasi terhubung".
+- **Jatah:** setiap aplikasi punya batas rekaman per hari sendiri, supaya satu aplikasi tidak menghabiskan jatah AI
+  bersama. Pembatasan laju per aplikasi.
+- **Admin:**
+  - pemilik adalah **superadmin**, diisi manual lewat skrip `scripts/set-superadmin.mjs <email>` yang dijalankan pemilik
+    dengan `node --env-file=.env.local` (tidak bisa dipilih sendiri dari aplikasi);
+  - superadmin mengangkat **admin** dengan izin per bidang: `apps` (kelola aplikasi API) dan `users` (kelola pengguna);
+  - **halaman admin** (`/admin`): Aplikasi (daftar, buat, ubah, nonaktifkan, buat ulang secret; secret tampil sekali),
+    Pengguna (daftar, cari, pemakaian hari ini, nonaktifkan), dan Admin (khusus superadmin);
+  - admin **tidak bisa membuka isi rekaman** siapa pun: data pengguna untuk admin hanya lewat fungsi database yang
+    mengembalikan nama, email, dan angka pemakaian;
+  - tautan ke halaman admin ada di Pengaturan (hanya terlihat oleh admin), supaya header tidak butuh kueri tambahan.
+- **Akun dinonaktifkan** (`profiles.disabled_at`): ditegakkan di database. `readAsUser` dan `withUser` menyetel identitas
+  lewat fungsi `set_app_user` yang menolak akun nonaktif, jadi semua data akun itu tertutup tanpa kueri tambahan. Rute API
+  menjawab 403 "Akun ini dinonaktifkan admin.", dan Beranda menampilkan penjelasannya. Link berbagi yang sudah dibuat
+  tetap terbuka. Superadmin tidak bisa dinonaktifkan, dan admin tidak bisa menonaktifkan dirinya sendiri.
+- **Urutan pengerjaan:**
+  1. peran admin, tabel aplikasi, akun nonaktif, dan halaman admin;
+  2. OAuth: halaman persetujuan, token akses dan refresh, pencabutan, dan "Aplikasi terhubung";
+  3. API v1: rekaman, potongan, selesai, status, dan intisari, ditambah dokumen OpenAPI;
+  4. kelak: klien publik (HP/desktop), SSO, dan scope tambahan.
+- **Paket gratis:** jatah Workers AI 10.000 neuron per hari dipakai bersama oleh semua pengguna dan aplikasi. Batas
+  rekaman per aplikasi menjaga jatah itu selama fase testing.
