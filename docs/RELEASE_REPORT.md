@@ -1,5 +1,25 @@
 # Release Report — Soedirman-Talx
 
+## Putaran ketiga: tata letak halaman rekaman (23 Desember 2026)
+
+- **Commit:** `da843e4` di `fase-1`, dibandingkan dengan `db6ddfe` (produksi). Cakupan `4c9d315..da843e4`: brain, saran
+  koneksi, dan rekap suara di bawah Inti; penilaian summary di paling bawah; tab Brain dan Rekap dihapus; bar lama
+  bicara di tab Pembicara sejajar.
+- **Vonis:** **GO dengan catatan** (0 CRITICAL, 0 HIGH, 2 LOW baru)
+- **Tahap 1:** `npm run check` lulus (339), build lulus, `npm run test:db` lulus (154), Playwright lulus (14), tidak
+  ada file rahasia ter-track. Uji browser lokal: urutan Inti → brain → saran koneksi → rekap suara → navbar → tab →
+  penilaian summary benar, dan ketiga bar lama bicara mulai di posisi yang sama.
+- **Audit dependency:** `npm audit --omit=dev` kini 8 high dan 14 moderate (kemarin 0 high), karena advisory baru.
+  Kedelapan high berasal dari satu celah `domutils` (CPU berlebihan pada HTML bertingkat dalam), lewat rantai
+  `@neondatabase/auth` → `@neondatabase/auth-ui` → `@daveyplate/better-auth-ui` → `@react-email/*` → `html-to-text`.
+  Paket-paket itu tidak ada di build server (`dist`) dan tidak dipakai kode `src`, jadi tidak terjangkau di produksi.
+  Perbaikannya butuh versi mayor `@neondatabase/auth`. Dicatat sebagai LOW; ditinjau lagi saat pembaruan Neon Auth.
+- **Tahap 2:** code-reviewer dan react-reviewer, sesuai cakupan perubahan tampilan saja (tanpa API, database, atau
+  pemrosesan). Keduanya tanpa CRITICAL, HIGH, atau MEDIUM. Satu LOW yang sama: asersi tes tertulis dua kali di
+  `src/lib/prefs/tabs.test.ts:9-10` setelah tab brain dihapus.
+
+Laporan putaran kedua di bawah ini tetap berlaku untuk temuan lainnya.
+
 - **Tanggal:** 22 Desember 2026 (putaran kedua)
 - **Commit:** `b1dc7cc` di `fase-1`, dibandingkan dengan `f2f1298` (produksi)
 - **Cakupan:** PLAN bagian 40, halaman rekaman bertab dan pengaturan tab per akun (migrasi `0039`), ditambah perbaikan
