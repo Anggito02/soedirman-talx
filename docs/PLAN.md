@@ -79,9 +79,10 @@ Cloudflare. Perlu dipantau: log `[ai] kunci atau saldo DeepSeek bermasalah` (sal
    - **Transkripsi bergiliran** (bagian 39 A) dan dokumentasi kode (`docs/README.md`) masuk produksi 22 Desember 2026
      (`main` = `f2f1298`, di-merge atas izin pemilik). Perlu diuji: dua rekaman pendek sekaligus, yang kedua harus
      menunggu yang pertama;
-   - **Bagian 40 (halaman rekaman bertab)** selesai di `fase-1`, belum di-merge. Migrasi `0039` sudah dijalankan.
-     Release-gate pertama NO-GO (2 HIGH, 6 MEDIUM); temuannya diperbaiki (`b1dc7cc`), dan release-gate kedua
-     22 Desember 2026: **GO dengan catatan** (6 LOW baru; `docs/RELEASE_REPORT.md`). Menunggu izin merge;
+   - **Bagian 40 (halaman rekaman bertab) masuk produksi 23 Desember 2026** (`main` = `db6ddfe`). Migrasi `0039`
+     sudah dijalankan. Release-gate pertama NO-GO (2 HIGH, 6 MEDIUM); temuannya diperbaiki (`b1dc7cc`), dan
+     release-gate kedua **GO dengan catatan** (6 LOW baru; `docs/RELEASE_REPORT.md`). Belum diuji di produksi: tab
+     Pembicara pada rekaman panjang dan sakelar tab di Pengaturan;
    - **Bagian 38 masuk produksi 18 Desember 2026** (`main` = `3b071e3` sejak 19 Desember 2026, termasuk perbaikan temuan uji produksi, `src/proxy.ts`, dan tombol peta konsep yang disatukan): segel versi AI (MEDIUM `asli`), temuan LOW
      lama, pembaruan alat pengembangan, dan perbaikan semua temuan release-gate-nya. Migrasi `0036` dan `0037` sudah
      dijalankan. Diuji di produksi 18 Desember 2026 (lulus): dialog konfirmasi penyunting peta, modal Bagikan,
