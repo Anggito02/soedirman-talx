@@ -70,7 +70,20 @@ Disepakati selama pengembangan; berlaku untuk akun atau model mana pun yang mela
 - **Setelah mengubah kode:**
   - jalankan `npm run check`;
   - jalankan `npm run test:db` bila menyentuh database;
-  - untuk perubahan tampilan, uji di browser (`.claude/launch.json`, nama `dev`).
+  - untuk perubahan tampilan, uji di browser (`.claude/launch.json`, nama `dev`);
+  - perbarui dokumen yang terpengaruh (lihat "Dokumentasi wajib setiap perubahan").
+- **Dokumentasi wajib setiap perubahan** (seperti tim developer profesional; dokumen ikut dalam commit yang sama
+  dengan kodenya, tidak boleh menyusul):
+  - keputusan dan rancangan: `docs/PLAN.md` dulu, sebelum kode; status di bagian 0 setiap menutup pekerjaan;
+  - fitur, batas, peran, atau status yang tampak bagi pengguna: `docs/FSD.md` (nomor FR baru bila perlu);
+  - rute API baru atau berubah: `docs/API.md`;
+  - tabel, kolom, fungsi database, atau hak akses: `docs/DATABASE.md` (termasuk diagram ER);
+  - alur di balik tombol atau tahap pemrosesan: `docs/ALUR.md`;
+  - modul, lapisan, atau aturan keamanan baru: `docs/ARSITEKTUR.md`;
+  - kemampuan utama, perintah, atau susunan kode: `README.md`;
+  - model atau tahap AI: `docs/PEMAKAIAN-AI.md`; hasil release-gate: `docs/RELEASE_REPORT.md`;
+  - diagram ditulis dengan Mermaid dan dipastikan bisa dirender;
+  - sebelum commit, periksa daftar ini dan sebutkan di pesan akhir dokumen mana yang diperbarui.
 - **graphify per fitur:**
   - jalankan `graphify update .` sekali saat sebuah fitur atau perbaikan selesai, sebelum commit-nya, tanpa menunggu
     diminta;

@@ -17,12 +17,29 @@ erDiagram
   profiles ||--o{ brain_members : ""
   brains ||--o{ brain_invites : ""
   profiles ||--o{ daily_usage : ""
+  profiles ||--o| admin_roles : ""
+  profiles |o--o{ api_clients : membuat
   profiles {
     text id PK "sama dengan id Neon Auth"
     text name
     text locale
     boolean auto_summary
     jsonb recording_tabs "tab halaman rekaman"
+    timestamptz disabled_at "diisi admin"
+  }
+  admin_roles {
+    text user_id PK
+    text level "superadmin, admin"
+    text_array permissions "apps, users"
+  }
+  api_clients {
+    uuid id PK
+    text name
+    text_array redirect_uris
+    text_array scopes
+    text secret_hash "SHA-256"
+    text status "active, disabled"
+    int daily_recording_limit
   }
   brains {
     uuid id PK
@@ -197,6 +214,10 @@ erDiagram
 Menghapus rekaman ikut menghapus semua turunannya, kecuali `usage_log` yang disimpan tanpa rujukan rekaman. Audio di R2
 dihapus oleh rute `DELETE /api/recordings/[id]`.
 
+**Admin (bagian 41).** `admin_roles` hanya bisa dibaca baris sendiri dan tidak bisa ditulis aplikasi; perubahannya
+lewat `admin_grant` dan `admin_revoke`. Superadmin diisi lewat `scripts/set-superadmin.mjs`. `api_clients` hanya untuk
+admin dengan izin `apps`.
+
 ## 4. Cara mengakses
 
 ```mermaid
@@ -205,7 +226,7 @@ flowchart TD
   butuh -->|"Hanya membaca"| read["readAsUser<br/>satu permintaan HTTP, hanya baca"]
   butuh -->|"Menulis"| write["withUser<br/>transaksi lewat WebSocket"]
   butuh -->|"Tanpa login"| anon["callAsAnonymous<br/>hanya fungsi publik"]
-  read --> peran["Peran app_user dan<br/>app.user_id disetel"]
+  read --> peran["Peran app_user dan<br/>app.user_id disetel lewat set_app_user<br/>(akun nonaktif ditolak)"]
   write --> peran
   anon --> tanpa["Peran app_user tanpa identitas:<br/>RLS menolak semua baris"]
   peran --> rls["Row Level Security<br/>menyaring baris"]
@@ -225,6 +246,10 @@ flowchart TD
 | `peek_brain_invite`, `accept_brain_invite` | Undangan |
 | `remove_recording_from_brain`, `forget_recording` | Membersihkan turunan rekaman |
 | `open_share_link`, `purge_share_links` | Link berbagi |
+| `set_app_user` | Menyetel `app.user_id` untuk `readAsUser` dan `withUser`, dan menolak akun nonaktif (SQLSTATE `UA403`) |
+| `admin_can` | Izin admin (`apps`, `users`, `superadmin`); dipakai kebijakan `api_clients` |
+| `admin_users`, `admin_set_user_disabled` | Daftar pengguna untuk admin (tanpa isi rekaman) dan menonaktifkan akun |
+| `admin_list_admins`, `admin_grant`, `admin_revoke` | Mengelola admin, khusus superadmin |
 
 ## 5. Mengubah skema
 

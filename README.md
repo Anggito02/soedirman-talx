@@ -10,6 +10,8 @@ summary berlapis, mind map, peta konsep, dan peta pengetahuan per brain. Antarmu
 - Menyunting mind map dan peta konsep.
 - Mengumpulkan rekaman dalam brain pribadi atau brain bersama tim.
 - Membagikan summary lewat link berbatas waktu.
+- Halaman admin: superadmin dan admin per bidang mengelola aplikasi API dan pengguna. Open API untuk merekam dari
+  aplikasi lain sedang dibangun (`docs/PLAN.md` bagian 41).
 
 ## Cara kerjanya
 
@@ -66,12 +68,14 @@ Server lokal memakai database dan jatah AI yang sama dengan produksi. Hapus lagi
 | `npm run build` | Build produksi. |
 | `npm run db:generate` | Membuat migrasi dari `src/lib/db/schema.ts`. |
 | `npm run eval` | Mengukur mutu summary terhadap set uji. |
+| `node --env-file=.env.local scripts/set-superadmin.mjs <email>` | Menjadikan satu akun superadmin (dijalankan pemilik). |
 
 ## Susunan kode
 
 - `src/app/`: halaman dan rute API. Rute hanya memeriksa masukan dan menyusun balasan.
 - `src/components/`: komponen antarmuka, dikelompokkan per bidang.
-- `src/lib/<bidang>/`: aturan dan kueri per bidang (`recordings`, `brains`, `maps`, `share`, `quota`, dan lainnya).
+- `src/lib/<bidang>/`: aturan dan kueri per bidang (`recordings`, `brains`, `maps`, `share`, `quota`, `admin`, dan
+  lainnya).
 - `src/lib/ai/`: satu-satunya tempat memanggil penyedia AI.
 - `src/lib/pipeline/`: pemrosesan rekaman, rekap, dan summary brain sebagai Workflow.
 - `src/lib/db/`: skema, dan akses beridentitas lewat `withUser` (tulis) dan `readAsUser` (baca).

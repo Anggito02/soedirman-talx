@@ -37,4 +37,6 @@ Orang baru sebaiknya mulai dari FSD, lalu Arsitektur, lalu Panduan kode.
 - Perubahan fitur, batas, atau status: perbarui FSD.
 - Perubahan tabel atau hak akses: perbarui DATABASE.
 - Rute baru: perbarui API. Tahap pemrosesan baru: perbarui ALUR.
+- Peran, halaman, atau modul baru: perbarui ARSITEKTUR dan README.
+- Dokumen diperbarui dalam commit yang sama dengan kodenya, bukan menyusul.
 - Bila dokumen dan kode berbeda, kode yang benar. Perbaiki dokumennya.

@@ -114,6 +114,7 @@ Panahnya berarti "memakai", dan hanya hubungan utama yang digambar.
 | `search/` | Pencarian di brain |
 | `feedback/`, `prefs/` | Penilaian summary; preferensi summary |
 | `auth/`, `account/` | Sesi login; pembuatan profil dan Main Brain |
+| `admin/` | Peran admin, aplikasi API dan secret-nya, daftar pengguna untuk admin |
 | `api/` | Pembungkus rute (`userRoute`), pembaca isi permintaan, bentuk galat |
 | `db/` | Skema Drizzle, `withUser`, `readAsUser`, `firstRow` |
 | `i18n/`, `theme/`, `pwa/`, `security/` | Bahasa, tema, pemakaian di HP, header keamanan |
@@ -202,6 +203,10 @@ Pemeriksaan jatah hanya ada di rute yang membuat rekaman atau memakai AI.
   (`SHARE_TOKEN_KEY`) supaya bisa disalin lagi.
 - **Keluaran AI** divalidasi Zod dan ditampilkan sebagai teks biasa.
 - **Header keamanan** dipasang di `src/lib/security/headers.ts`. CSP lengkap masih mode lapor.
+- **Akun nonaktif** ditolak di database: `set_app_user` dipanggil di setiap `readAsUser` dan `withUser`, dan
+  `userRoute` menerjemahkan penolakannya menjadi 403.
+- **Admin** tidak melewati RLS: izinnya diperiksa fungsi database (`admin_can`), dan data pengguna untuk admin hanya
+  berupa nama, email, dan angka pemakaian. Secret aplikasi API disimpan sebagai hash SHA-256.
 
 ## 6. Batas paket gratis yang membentuk rancangan
 

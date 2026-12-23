@@ -240,3 +240,25 @@ flowchart LR
   suara --> gabung["gabung<br/>satu WAV di R2"]
   gabung --> bersih["bersihkan-bagian"]
 ```
+
+## 10. Admin dan akun nonaktif
+
+```mermaid
+sequenceDiagram
+  participant A as Admin
+  participant R as Rute /api/admin
+  participant D as Database
+  participant U as Pengguna nonaktif
+  A->>R: PATCH pengguna { disabled: true }
+  R->>D: withUser → set_app_user(admin)
+  R->>D: admin_set_user_disabled(id, true)
+  D-->>D: admin_can('users')? bukan diri sendiri? bukan superadmin?
+  D-->>R: profiles.disabled_at diisi
+  U->>R: permintaan apa pun
+  R->>D: set_app_user(pengguna)
+  D-->>R: galat UA403
+  R-->>U: 403 "Akun ini dinonaktifkan admin."
+```
+
+Halaman admin memeriksa peran lewat `requireAdmin` (404 bila tidak berhak), tetapi izin sebenarnya selalu diperiksa
+lagi oleh database: kebijakan `api_clients` dan fungsi `admin_*` (`docs/PLAN.md` bagian 41).

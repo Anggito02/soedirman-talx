@@ -71,3 +71,18 @@ Semua rute ada di `src/app/api/`. Kecuali disebut lain, rute butuh login dan mem
 | `POST /api/pengaturan/summary` | Menyalakan atau mematikan summary otomatis | Ya |
 | `POST /api/pengaturan/tab-rekaman` | Menyalakan atau mematikan tab halaman rekaman | Ya |
 | `GET /api/health` | Pemeriksaan hidup | Tidak |
+
+## Admin
+
+Semua butuh login. Izinnya dijaga database: tanpa izin yang sesuai jawabannya 403 atau 404 (`docs/PLAN.md` bagian 41).
+
+| Rute | Kegunaan | Izin |
+|---|---|---|
+| `POST /api/admin/aplikasi` | Mendaftarkan aplikasi; secret dikembalikan sekali | `apps` |
+| `PATCH /api/admin/aplikasi/[id]` | Mengubah aplikasi, atau `{ active }` untuk menyalakan dan menonaktifkan | `apps` |
+| `POST /api/admin/aplikasi/[id]/secret` | Membuat secret baru; yang lama langsung tidak berlaku | `apps` |
+| `PATCH /api/admin/pengguna/[id]` | `{ disabled }`: menonaktifkan atau mengaktifkan akun | `users` |
+| `POST /api/admin/admin` | Mengangkat admin atau mengubah izinnya lewat email | superadmin |
+| `DELETE /api/admin/admin/[id]` | Mencabut peran admin | superadmin |
+
+Akun yang dinonaktifkan mendapat 403 "Akun ini dinonaktifkan admin." dari semua rute yang butuh login.

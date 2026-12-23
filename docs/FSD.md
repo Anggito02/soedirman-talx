@@ -29,6 +29,8 @@ flowchart LR
   editor["Editor brain tim"] --> sunting["Menambah rekaman miliknya<br/>Menyunting peta, kamus,<br/>dan membagikan versi brain"]
   pemilik["Pemilik brain tim"] --> kelola["Mengundang dan mengatur anggota<br/>Menghapus brain"]
   viewer -.->|"naik peran"| editor -.->|"naik peran"| pemilik
+  admin["Admin"] --> kelolaadmin["Mengelola aplikasi API<br/>dan/atau pengguna"]
+  superadmin["Superadmin"] --> semua["Semua bidang admin<br/>dan mengangkat admin"]
 ```
 
 | Peran | Berlaku di | Yang boleh dilakukan |
@@ -38,6 +40,8 @@ flowchart LR
 | Viewer | Satu Collective Brain | Membaca rekaman, summary, dan peta di brain itu |
 | Editor | Satu Collective Brain | Hak viewer, memasukkan rekaman miliknya, menyunting peta versi tim, membagikan versi brain |
 | Pemilik brain | Satu Collective Brain | Hak editor, mengundang, mengubah peran, mengeluarkan anggota, menghapus brain |
+| Admin | Seluruh aplikasi, per bidang | `apps`: mengelola aplikasi API. `users`: melihat daftar dan pemakaian pengguna, menonaktifkan akun. Tidak bisa membuka isi rekaman siapa pun |
+| Superadmin | Seluruh aplikasi | Semua bidang admin, ditambah mengangkat dan mencabut admin. Diisi lewat skrip di server, bukan dari aplikasi |
 
 Peran workspace (`admin`, `member`) sudah ada di database, tetapi tidak memberi akses ke Main Brain atau Private Brain
 orang lain.
@@ -68,6 +72,7 @@ flowchart TD
   beranda --> rekaman["/rekaman/:id<br/>summary, peta, transkrip"]
   beranda --> brain["/brain/:id<br/>summary, peta, anggota, kamus"]
   beranda --> pengaturan["/pengaturan"]
+  pengaturan -->|"hanya admin"| admin["/admin<br/>aplikasi API, pengguna, admin"]
   rekam --> rekaman
   unggah --> rekaman
   brain --> rekaman
@@ -176,6 +181,16 @@ Nomor FR dipakai sebagai rujukan. Kolom "Kode" menunjuk pintu masuk utamanya.
 | FR-80 | Aplikasi bisa dipasang ke layar utama | `src/app/manifest.ts` |
 | FR-81 | Halaman rekaman yang pernah dibuka bisa dibaca tanpa internet; simpanannya dihapus saat keluar akun | `public/sw.js`, `src/lib/pwa/offline.ts` |
 
+### 5.10 Admin dan Open API
+
+| No. | Kebutuhan | Kode |
+|---|---|---|
+| FR-40 | Halaman `/admin` hanya untuk admin; selain admin mendapat 404. Tautannya ada di Pengaturan. Superadmin melihat semua bagian, admin hanya bidangnya | `src/app/(app)/admin/`, `src/lib/admin/page.ts` |
+| FR-41 | Admin `apps` mendaftarkan aplikasi lain: nama, alamat redirect (https), izin, dan batas rekaman per hari. Secret tampil sekali dan disimpan sebagai hash; bisa dibuat ulang dan aplikasinya bisa dinonaktifkan | `src/components/admin/client-manager.tsx`, `src/lib/admin/store.ts` |
+| FR-42 | Admin `users` melihat daftar pengguna (nama, email, pemakaian hari ini, jumlah rekaman) dan menonaktifkan akun. Akun nonaktif ditolak database untuk semua data; Beranda menjelaskannya | `src/app/(app)/admin/pengguna/`, migrasi `0040` |
+| FR-43 | Superadmin mengangkat admin lewat email dan mencabutnya | `src/components/admin/admin-manager.tsx` |
+| FR-44 | (Direncanakan) Aplikasi lain menghubungkan akun pengguna lewat OAuth 2.0, merekam lewat mikrofon perangkatnya, lalu membaca status dan intisari rekaman yang dibuatnya | `docs/PLAN.md` bagian 41 |
+
 ## 6. Status rekaman
 
 ```mermaid
@@ -239,6 +254,8 @@ Dijaga oleh Row Level Security di database, bukan hanya oleh tampilan. Rincianny
 7. Summary Collective Brain tidak pernah memakai Main Brain perorangan.
 8. Audio hanya diputar lewat rute aplikasi yang memeriksa hak aksesnya.
 9. Link berbagi hanya memuat salinan summary dan peta.
+10. Admin hanya melihat nama, email, dan angka pemakaian pengguna, tidak pernah isi rekaman.
+11. Akun yang dinonaktifkan admin tidak bisa membaca atau menulis data apa pun.
 
 ## 9. Kebutuhan nonfungsional
 
