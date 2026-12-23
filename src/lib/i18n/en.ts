@@ -1618,8 +1618,6 @@ export const EN: Record<string, string> = {
     "Knowledge Map",
   "Daftar Konsep":
     "Concept List",
-  "Brain dan Rekap":
-    "Brains and Recap",
   "Zona Berbahaya":
     "Danger Zone",
   "Keputusan, tugas, dan pertanyaan terbuka.":
@@ -1634,6 +1632,4 @@ export const EN: Record<string, string> = {
     "Speaking time, summary, and what each speaker said.",
   "Transkrip lengkap dengan cap waktu.":
     "Full transcript with timestamps.",
-  "Brain, saran koneksi, dan rekap suara.":
-    "Brains, connection suggestions, and audio recap.",
 };

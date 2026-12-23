@@ -2468,7 +2468,9 @@ Keluhan pemilik: halaman detail rekaman terlalu panjang digulir. Keputusan pemil
 - **Bentuk:** tab. Hanya bagian yang dipilih yang tampil. Navbar menempel di atas saat digulir dan bisa digeser ke samping
   di HP.
 - **Di atas navbar, selalu tampil:** judul, status, pilihan versi brain, panel versi brain, pemberitahuan susun ulang,
-  Inti, dan penilaian summary.
+  Inti, lalu brain dan saran koneksi, lalu rekap suara (perubahan 23 Desember 2026: sebelumnya di tab Brain dan Rekap).
+- **Di bawah semua tab, selalu tampil:** penilaian summary ("Apakah summary ini berguna?"), tidak terikat ke tab mana
+  pun (perubahan 23 Desember 2026: sebelumnya di bawah Inti).
 - **Urutan tab:**
   1. **Poin Kunci:** poin kunci, tema dan kutipan (interview), tombol bagian khusus, pembagian tugas (rapat), dan
      rincian per topik;
@@ -2481,8 +2483,9 @@ Keluhan pemilik: halaman detail rekaman terlalu panjang digulir. Keputusan pemil
      /api/recordings/[id]/speakers/[speaker]`), supaya transkrip tidak terkirim dua kali bersama halaman, dan dimuat
      lagi setiap kali tab dibuka kembali supaya koreksi transkrip ikut tampil;
   7. **Transkrip:** transkrip lengkap, langsung terbuka;
-  8. **Brain dan Rekap:** brain, saran koneksi, dan rekap suara;
-  9. **Zona Berbahaya** (hanya pemilik rekaman).
+  8. **Zona Berbahaya** (hanya pemilik rekaman).
+  Tab **Brain dan Rekap** dihapus 23 Desember 2026, beserta sakelarnya di Pengaturan; isinya pindah ke atas navbar.
+  Pilihan `brain` yang sudah tersimpan di `recording_tabs` diabaikan.
 - **Tindak lanjut dan uji pemahaman** tetap disusun AI. Mematikan tab hanya menyembunyikannya, jadi isinya langsung ada
   saat dinyalakan, tanpa jatah AI.
 - **Pengaturan:** di `/pengaturan`, disimpan per akun (kolom `profiles.recording_tabs`, migrasi `0039`). Poin Kunci dan
@@ -2492,5 +2495,5 @@ Keluhan pemilik: halaman detail rekaman terlalu panjang digulir. Keputusan pemil
   Hasil pencarian (`?segmen=`) membuka tab Transkrip, walaupun tab itu dimatikan di Pengaturan. Bila tab yang terbuka
   tidak ada di versi lain (mis. versi brain tanpa summary), halaman kembali ke tab pertama.
 - **Cap waktu di Poin Kunci, Tindak Lanjut, dan Uji Pemahaman** memutar audio dan pindah ke tab Transkrip di bagian itu.
-- **Rekaman tanpa summary** (mis. "Transkrip siap"): hanya Pembicara, Transkrip, Brain dan Rekap, dan Zona Berbahaya,
+- **Rekaman tanpa summary** (mis. "Transkrip siap"): hanya Pembicara, Transkrip, dan Zona Berbahaya,
   dengan tombol "Buat summary" di atas navbar.

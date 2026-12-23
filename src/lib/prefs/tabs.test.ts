@@ -7,7 +7,7 @@ describe("pengaturan tab rekaman", () => {
     expect(prefs["tindak-lanjut"]).toBe(false);
     expect(prefs["uji-pemahaman"]).toBe(false);
     expect(prefs.transkrip).toBe(true);
-    expect(prefs.brain).toBe(true);
+    expect(prefs.transkrip).toBe(true);
   });
 
   it("isi rusak memakai bawaan", () => {

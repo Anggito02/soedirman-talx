@@ -9,7 +9,6 @@ export const RECORDING_TABS = [
   "konsep",
   "pembicara",
   "transkrip",
-  "brain",
   "zona-berbahaya",
 ] as const;
 export type RecordingTab = (typeof RECORDING_TABS)[number];
@@ -22,12 +21,11 @@ export const TAB_LABEL: Record<RecordingTab, string> = {
   konsep: "Daftar Konsep",
   pembicara: "Pembicara",
   transkrip: "Transkrip",
-  brain: "Brain dan Rekap",
   "zona-berbahaya": "Zona Berbahaya",
 };
 
 /** Tab yang bisa dinyalakan atau dimatikan di pengaturan, menurut urutan tampilnya. */
-export const OPTIONAL_TABS = ["tindak-lanjut", "uji-pemahaman", "peta", "konsep", "pembicara", "transkrip", "brain"] as const satisfies readonly RecordingTab[];
+export const OPTIONAL_TABS = ["tindak-lanjut", "uji-pemahaman", "peta", "konsep", "pembicara", "transkrip"] as const satisfies readonly RecordingTab[];
 export type OptionalTab = (typeof OPTIONAL_TABS)[number];
 
 /** Tab yang selalu tampil: Poin Kunci dan Zona Berbahaya. */
@@ -40,7 +38,6 @@ const DEFAULT_ON: Record<OptionalTab, boolean> = {
   konsep: true,
   pembicara: true,
   transkrip: true,
-  brain: true,
 };
 
 export const TAB_HINT: Record<OptionalTab, string> = {
@@ -50,7 +47,6 @@ export const TAB_HINT: Record<OptionalTab, string> = {
   konsep: "Konsep yang dibahas, dengan definisi dan hubungannya.",
   pembicara: "Lama bicara, ringkasan, dan ucapan tiap pembicara.",
   transkrip: "Transkrip lengkap dengan cap waktu.",
-  brain: "Brain, saran koneksi, dan rekap suara.",
 };
 
 export type TabPrefs = Record<OptionalTab, boolean>;

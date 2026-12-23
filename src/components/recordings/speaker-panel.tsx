@@ -284,7 +284,7 @@ export function SpeakerTab({
                 <span className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-secondary sm:block" aria-hidden="true">
                   <span className="block h-full rounded-full" style={{ width: `${share}%`, backgroundColor: speakerColor(c.speaker) }} />
                 </span>
-                <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
+                <span className="shrink-0 text-right text-sm tabular-nums text-muted-foreground sm:w-40">
                   {formatDuration(c.spokenMs, t)} <span className="text-xs">({share}%)</span>
                 </span>
               </button>

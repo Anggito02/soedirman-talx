@@ -127,7 +127,7 @@ Nomor FR dipakai sebagai rujukan. Kolom "Kode" menunjuk pintu masuk utamanya.
 | FR-36 | Preferensi Main Brain (tingkat rincian, fokus, hal yang sudah dikuasai) memengaruhi summary berikutnya | `src/lib/prefs/schemas.ts` |
 | FR-37 | Bila konteks Main Brain berubah, pemilik bisa menyusun ulang summary tanpa mentranskripsi ulang | `summary-request.ts` |
 | FR-38 | Pengguna menilai summary (bagus atau kurang) dengan catatan | `src/lib/feedback/` |
-| FR-39 | Halaman rekaman bertab di bawah Inti: Poin Kunci, Tindak Lanjut, Uji Pemahaman, Peta Pengetahuan, Daftar Konsep, Pembicara, Transkrip, Brain dan Rekap, Zona Berbahaya. Cap waktu di tab summary membuka tab Transkrip | `src/components/recordings/recording-tabs.tsx` |
+| FR-39 | Halaman rekaman bertab. Di atas navbar: Inti, brain dan saran koneksi, lalu rekap suara. Tab: Poin Kunci, Tindak Lanjut, Uji Pemahaman, Peta Pengetahuan, Daftar Konsep, Pembicara, Transkrip, Zona Berbahaya. Penilaian summary di paling bawah. Cap waktu di tab summary membuka tab Transkrip | `src/components/recordings/recording-tabs.tsx` |
 
 ### 5.5 Mind map dan peta konsep
 

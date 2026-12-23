@@ -58,7 +58,7 @@ export async function RecordingBody({
   inMainBrain: boolean;
   /** Kunci penyimpanan summary dasar dan suntingan petanya (docs/PLAN.md bagian 30 dan 35). */
   mainBrainId: string | null;
-  /** Isi tab Brain dan Rekap dari bagian atas halaman, dan Zona Berbahaya (docs/PLAN.md bagian 40). */
+  /** Panel brain dari bagian atas halaman (tampil di bawah Inti), dan Zona Berbahaya (docs/PLAN.md bagian 40). */
   brainPanel: ReactNode;
   dangerZone: ReactNode;
   tabPrefs: TabPrefs;
@@ -162,6 +162,7 @@ export async function RecordingBody({
       })
     : null;
 
+  // Brain, saran koneksi, lalu rekap suara tampil di bawah Inti, di luar tab (docs/PLAN.md bagian 40).
   const brainContent = [
     brainPanel,
     owner && recording.status === "done" ? <ConnectionSuggestions recordingId={recording.id} initial={suggestions} /> : null,
@@ -197,7 +198,6 @@ export async function RecordingBody({
           content: <TranscriptSection recordingId={recording.id} segments={segments} names={names} focusSeq={focusSeq} editable={owner} collapsible={false} />,
         }
       : null,
-    brainContent.length > 0 ? { id: "brain", content: keyed(brainContent) } : null,
     dangerZone ? { id: "zona-berbahaya", content: dangerZone } : null,
   ];
   // Hasil pencarian (`?segmen=`) selalu membuka Transkrip, walaupun tab itu dimatikan di Pengaturan.
@@ -242,11 +242,16 @@ export async function RecordingBody({
               t(" Pemeriksaan otomatis mencatat {v0} hal yang mungkin kurang tepat; cocokkan dengan rekamannya.", { v0: issues })}
           </p>
           {parts.inti}
-          {!selectedBrain && <SummaryFeedback key={shown.summary.createdAt} endpoint={`/api/recordings/${recording.id}/feedback`} initial={ownFeedback} />}
         </div>
       )}
 
+      {keyed(brainContent)}
+
       {initial && <RecordingTabs panels={panels} initial={initial} />}
+
+      {shown && parts && !selectedBrain && (
+        <SummaryFeedback key={shown.summary.createdAt} endpoint={`/api/recordings/${recording.id}/feedback`} initial={ownFeedback} />
+      )}
     </>
   );
 }
