@@ -1,5 +1,29 @@
 # Release Report — Soedirman-Talx
 
+## Putaran kedua tanda pemuatan dan CI (24 Desember 2026)
+
+- **Commit:** `1ea910d` di `fase-1`. Cakupan perbaikan: `981b79b..1ea910d`. Tidak ada migrasi.
+- **Vonis:** **GO dengan catatan** (0 CRITICAL, 0 HIGH, 0 MEDIUM, 2 LOW baru)
+- **Tahap 1:**
+  - `npm run check` lulus (361), build lulus, audit lulus (0 high);
+  - Playwright lulus (16 dari 16), termasuk tes baru yang memeriksa status 307 `/oauth/authorize` dan
+    `/undangan/[token]` tanpa mengikuti pengalihan;
+  - kode database tidak berubah, jadi `npm run test:db` dari putaran pertama berlaku (lulus setelah diulang).
+  - Skrip pembersih diuji dengan data buatan: superadmin tes, aplikasinya, dan potongan `uji/0` tertangkap, terhapus,
+    lalu tidak tersisa.
+  - Uji browser: bilah muncul 5 ms setelah klik Pengaturan lalu hilang; tautan `/api/` tidak memicunya; kejadian batal
+    menghentikannya. `curl` lokal: kedua halaman kembali 307.
+- **Tahap 2:** react-reviewer dan database-reviewer meninjau perbaikannya. HIGH 1 dan MEDIUM 1–3 tertutup.
+- **LOW baru:**
+  1. `/admin` mengalihkan ke subhalaman dari `page.tsx` di bawah `loading.tsx`, jadi bagi admin hasilnya 200 lalu
+     dialihkan browser. Hanya dipakai browser, jadi tidak berdampak fungsi. Tamu tetap 307 (pemeriksaan di layout).
+  2. `requireAdmin()` memanggil `notFound()` di bawah `(app)/loading.tsx`, jadi non-admin kemungkinan menerima halaman
+     404 berstatus 200. Tidak ada data yang bocor; belum dicek dengan akun non-admin.
+  - Catatan: `/masuk` dan `/daftar` sudah lama memakai pola yang sama (bukan regresi). Daftar pengecualian di PLAN 42
+    belum menyebutnya.
+- LOW putaran pertama (1, 2, 4, 5) tetap tercatat di bawah; LOW 3 tertutup.
+- **Langkah berikutnya:** merge `fase-1` ke `main` atas izin pemilik, lalu cek status 307 di produksi.
+
 ## Tanda pemuatan dan perbaikan CI (24 Desember 2026)
 
 - **Commit:** `56c306a` di `fase-1`, dibandingkan dengan `2f0b794` (produksi). Cakupan: PLAN bagian 41.3 dan 42,

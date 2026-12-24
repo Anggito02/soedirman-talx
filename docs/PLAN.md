@@ -91,6 +91,10 @@ Cloudflare. Perlu dipantau: log `[ai] kunci atau saldo DeepSeek bermasalah` (sal
      `docs/RELEASE_REPORT.md`). Belum diuji di produksi: alur OAuth dengan aplikasi sungguhan dan `finish` lewat API v1.
      Pemilik perlu memastikan verifikasi email Neon Auth diwajibkan (pengangkatan admin memakai email). Kelak (tahap 4):
      klien publik untuk aplikasi HP tanpa server, SSO, scope tambahan, dan pembatasan laju per detik;
+   - **Bagian 42 (tanda pemuatan) dan perbaikan CI masuk produksi 24 Desember 2026**, bersama PLAN 41.3 dan skrip
+     `scripts/bersihkan-data-uji.mjs`. Release-gate pertama NO-GO (1 HIGH: `loading.tsx` mengubah pengalihan 307
+     halaman OAuth dan undangan menjadi 200), perbaikannya `1ea910d`, dan putaran kedua **GO dengan catatan** (LOW
+     saja; `docs/RELEASE_REPORT.md`). Belum dicek: hasil GitHub Actions setelah override `domutils`;
    - **Bagian 38 masuk produksi 18 Desember 2026** (`main` = `3b071e3` sejak 19 Desember 2026, termasuk perbaikan temuan uji produksi, `src/proxy.ts`, dan tombol peta konsep yang disatukan): segel versi AI (MEDIUM `asli`), temuan LOW
      lama, pembaruan alat pengembangan, dan perbaikan semua temuan release-gate-nya. Migrasi `0036` dan `0037` sudah
      dijalankan. Diuji di produksi 18 Desember 2026 (lulus): dialog konfirmasi penyunting peta, modal Bagikan,
