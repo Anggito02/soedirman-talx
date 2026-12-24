@@ -186,3 +186,9 @@ export async function revokeConnectedApp(databaseUrl: string, userId: string, cl
     return z.object({ found: z.boolean() }).parse(result.rows[0]).found;
   });
 }
+
+/** Pembersihan harian (Cron): kode dan token yang kedaluwarsa lebih dari sehari lalu (migrasi 0044). */
+export async function purgeOAuth(databaseUrl: string): Promise<number> {
+  const rows = await callAsAnonymous(databaseUrl, (q) => q`select purge_oauth() as n`);
+  return z.object({ n: z.number() }).parse(rows[0]).n;
+}

@@ -316,7 +316,8 @@ export const recordings = pgTable(
   (t) => [
     index("recordings_owner_created_idx").on(t.ownerId, t.createdAt),
     index("recordings_client_created_idx").on(t.clientId, t.createdAt).where(sql`client_id is not null`),
-    uniqueIndex("recordings_client_request_idx").on(t.clientId, t.clientRequestId).where(sql`client_request_id is not null`),
+    // Kunci idempoten unik per aplikasi dan pemilik (temuan HIGH release-gate bagian 41; migrasi 0044).
+    uniqueIndex("recordings_client_owner_request_idx").on(t.clientId, t.ownerId, t.clientRequestId).where(sql`client_request_id is not null`),
     // Cari judul dengan `ilike '%…%'` (docs/PLAN.md bagian 32); butuh ekstensi pg_trgm (migrasi 0027).
     index("recordings_title_trgm_idx").using("gin", t.title.op("gin_trgm_ops")),
     pgPolicy("recordings_owner", {
@@ -1150,7 +1151,11 @@ export const oauthCodes = pgTable(
     usedAt: timestamp("used_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("oauth_codes_expires_idx").on(t.expiresAt)],
+  (t) => [
+    index("oauth_codes_expires_idx").on(t.expiresAt),
+    index("oauth_codes_client_idx").on(t.clientId),
+    index("oauth_codes_user_idx").on(t.userId),
+  ],
 ).enableRLS();
 
 /** Token akses (1 jam) dan refresh (30 hari). Hanya hash-nya yang disimpan; tidak terbaca aplikasi. */
@@ -1175,5 +1180,23 @@ export const oauthTokens = pgTable(
     check("oauth_tokens_kind_valid", sql`kind in ('access', 'refresh')`),
     index("oauth_tokens_family_idx").on(t.familyId),
     index("oauth_tokens_user_client_idx").on(t.userId, t.clientId),
+    index("oauth_tokens_client_idx").on(t.clientId),
+    index("oauth_tokens_expires_idx").on(t.expiresAt),
   ],
+).enableRLS();
+
+/**
+ * Jumlah rekaman baru per aplikasi per hari (WIB), untuk batas harian aplikasi (docs/PLAN.md bagian 41.3). Tidak
+ * berkurang saat rekaman dihapus. Hanya ditulis lewat fungsi `api_client_take_quota` (migrasi 0044).
+ */
+export const apiClientUsage = pgTable(
+  "api_client_usage",
+  {
+    clientId: uuid("client_id")
+      .notNull()
+      .references(() => apiClients.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    recordings: integer("recordings").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.clientId, t.day] })],
 ).enableRLS();

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
@@ -44,6 +44,7 @@ export function ClientManager({ initial }: { initial: ApiClientInfo[] }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirm, confirmElement] = useConfirm();
+  const addButton = useRef<HTMLButtonElement>(null);
 
   async function toggle(client: ApiClientInfo) {
     const active = client.status !== "active";
@@ -71,7 +72,16 @@ export function ClientManager({ initial }: { initial: ApiClientInfo[] }) {
   return (
     <div className="flex flex-col gap-4">
       {confirmElement}
-      {revealed && <SecretNotice revealed={revealed} onClose={() => setRevealed(null)} />}
+      {revealed && (
+        <SecretNotice
+          key={revealed.secret}
+          revealed={revealed}
+          onClose={() => {
+            setRevealed(null);
+            addButton.current?.focus();
+          }}
+        />
+      )}
       {error && (
         <p role="alert" className="text-sm font-medium text-destructive">
           {error}
@@ -88,7 +98,7 @@ export function ClientManager({ initial }: { initial: ApiClientInfo[] }) {
         />
       ) : (
         <div>
-          <Button type="button" className="h-10 px-4" onClick={() => setEditing("baru")}>
+          <Button ref={addButton} type="button" className="h-10 px-4" onClick={() => setEditing("baru")}>
             {t("Tambah aplikasi")}
           </Button>
         </div>
@@ -164,16 +174,37 @@ export function ClientManager({ initial }: { initial: ApiClientInfo[] }) {
   );
 }
 
+/**
+ * Kotak secret yang baru dibuat. Dipasang ulang (`key`) untuk tiap secret, jadi tanda "Tersalin" tidak terbawa. Fokus
+ * pindah ke judulnya supaya kotak terlihat; isinya tidak diumumkan otomatis, supaya secret tidak dibacakan.
+ */
 function SecretNotice({ revealed, onClose }: { revealed: Revealed; onClose: () => void }) {
   const t = useT();
+  const titleId = useId();
+  const title = useRef<HTMLParagraphElement>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState(false);
+
+  useEffect(() => {
+    title.current?.focus();
+    title.current?.scrollIntoView({ block: "center" });
+  }, []);
+
   async function copy(label: string, value: string) {
-    await navigator.clipboard.writeText(value).catch(() => null);
-    setCopied(label);
+    setCopyError(false);
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(label);
+    } catch {
+      setCopied(null);
+      setCopyError(true);
+    }
   }
   return (
-    <div role="status" className="flex flex-col gap-3 rounded-2xl border border-kunyit bg-accent/40 px-5 py-4">
-      <p className="font-bold text-nila-pekat">{t("Simpan secret {nama} sekarang", { nama: revealed.name })}</p>
+    <section aria-labelledby={titleId} className="flex flex-col gap-3 rounded-2xl border border-kunyit bg-accent/40 px-5 py-4">
+      <p ref={title} id={titleId} tabIndex={-1} className="font-bold text-nila-pekat outline-none">
+        {t("Simpan secret {nama} sekarang", { nama: revealed.name })}
+      </p>
       <p className="text-sm text-muted-foreground">
         {t("Secret ini hanya tampil sekali. Simpan di server aplikasi tersebut, jangan di aplikasi HP atau kode yang disebar. Bila hilang, buat secret baru.")}
       </p>
@@ -193,12 +224,17 @@ function SecretNotice({ revealed, onClose }: { revealed: Revealed; onClose: () =
           </Button>
         </dd>
       </dl>
+      {copyError && (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {t("Gagal menyalin. Pilih teksnya lalu salin manual.")}
+        </p>
+      )}
       <div>
         <Button type="button" className="h-9 px-4" onClick={onClose}>
           {t("Sudah saya simpan")}
         </Button>
       </div>
-    </div>
+    </section>
   );
 }
 

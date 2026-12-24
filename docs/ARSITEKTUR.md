@@ -210,8 +210,9 @@ Pemeriksaan jatah hanya ada di rute yang membuat rekaman atau memakai AI.
 - **Admin** tidak melewati RLS: izinnya diperiksa fungsi database (`admin_can`), dan data pengguna untuk admin hanya
   berupa nama, email, dan angka pemakaian. Secret aplikasi API disimpan sebagai hash SHA-256.
 - **OAuth** memakai authorization code dengan PKCE S256 wajib. Kode, token akses, dan token refresh hanya disimpan
-  sebagai hash; token refresh diputar dan pemakaian ulangnya mencabut seluruh rangkaian. Persetujuan dikirim sebagai
-  JSON dengan pemeriksaan `Origin`.
+  sebagai hash; token refresh diputar dan pemakaian ulangnya mencabut seluruh rangkaian. Scope token selalu diiriskan
+  dengan scope aplikasi saat ini. Persetujuan dikirim sebagai JSON dengan pemeriksaan `Origin`. Cron harian menghapus
+  kode dan token yang kedaluwarsa.
 
 ## 6. Batas paket gratis yang membentuk rancangan
 

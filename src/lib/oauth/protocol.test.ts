@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { safeNextPath } from "@/lib/auth/next-path";
+import { safeLocalPath, safeNextPath } from "@/lib/auth/next-path";
 import { clientCredentials, oauthError, readForm } from "./http";
 import { authorizeParams, authorizeProblem, newToken, parseScopes, pkceChallenge, redirectWith, VERIFIER } from "./protocol";
 
@@ -83,5 +83,13 @@ describe("tujuan setelah masuk", () => {
     expect(safeNextPath("//jahat.test")).toBeNull();
     expect(safeNextPath("/oauth/authorize?x=<script>")).toBeNull();
     expect(safeNextPath("/beranda")).toBeNull();
+    expect(safeNextPath("/oauth/authorize?scope=recordings%3Aread+recordings%3Awrite&state=a*b")).not.toBeNull();
+  });
+  it("pembaruan sesi kembali ke halaman persetujuan, bukan ke situs lain", () => {
+    const consent = "/oauth/authorize?client_id=abc&scope=recordings:read+recordings:write&state=a*b";
+    expect(safeLocalPath(consent)).toBe(consent);
+    expect(safeLocalPath("//jahat.test/x")).toBe("/beranda");
+    expect(safeLocalPath("/\\jahat.test")).toBe("/beranda");
+    expect(safeLocalPath("https://jahat.test")).toBe("/beranda");
   });
 });

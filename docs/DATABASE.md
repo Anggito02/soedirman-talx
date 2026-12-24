@@ -239,7 +239,8 @@ admin dengan izin `apps`.
 SHA-256 kode dan token.
 
 **API v1 (bagian 41.3).** `recordings.client_id` mencatat aplikasi pembuat rekaman (`null` untuk rekaman dari web)
-dan `recordings.client_request_id` kunci idempotennya (unik per aplikasi). Aplikasi hanya membaca rekaman dengan
+dan `recordings.client_request_id` kunci idempotennya (unik per aplikasi dan pemilik). `api_client_usage` menghitung
+rekaman baru per aplikasi per hari; tidak bisa dibaca atau ditulis aplikasi langsung. Aplikasi hanya membaca rekaman dengan
 `client_id` miliknya, di atas Row Level Security pemilik rekaman.
 
 ## 4. Cara mengakses
@@ -278,7 +279,8 @@ flowchart TD
 | `oauth_exchange_code`, `oauth_refresh`, `oauth_revoke_token` | Endpoint token: memeriksa secret, PKCE, redirect, masa berlaku; memutar refresh dan mencabut rangkaian yang dipakai ulang |
 | `oauth_resolve_access` | Pemilik token akses yang masih sah (untuk API v1) |
 | `oauth_my_grants`, `oauth_revoke_grant` | "Aplikasi terhubung" di Pengaturan |
-| `api_client_quota_left`, `api_client_name` | Sisa jatah harian aplikasi (semua penggunanya); nama aplikasi untuk label sumber rekaman |
+| `api_client_take_quota`, `api_client_name` | Mengambil satu jatah harian aplikasi secara atomik (`api_client_usage`); nama aplikasi untuk label sumber rekaman |
+| `purge_oauth` | Pembersihan harian (Cron): kode dan token OAuth yang kedaluwarsa lebih dari sehari |
 
 ## 5. Mengubah skema
 

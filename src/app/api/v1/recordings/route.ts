@@ -3,7 +3,7 @@ import { json, problem, v1Route } from "@/lib/api-v1/http";
 import { decodeCursor, listClientRecordings } from "@/lib/api-v1/recordings";
 import { createRecordingBody, IDEMPOTENCY_KEY } from "@/lib/api-v1/schemas";
 import { decideLayout } from "@/lib/recordings/layout";
-import { AppQuotaExceeded, insertRecording } from "@/lib/recordings/store";
+import { AppQuotaExceeded, insertRecording, readOwnRecording } from "@/lib/recordings/store";
 
 /**
  * Membuat rekaman dari aplikasi lain (docs/PLAN.md bagian 41.3). Audio menyusul lewat
@@ -33,7 +33,9 @@ export const POST = v1Route("recordings:write", async ({ request, grant, db }) =
       client: { id: grant.clientId, requestId: key },
     });
     if (id === null) return problem(429, "quota_exceeded", "Batas harian pengguna ini sudah tercapai: 10 rekaman atau 5 jam audio per hari.");
-    return json({ id, layout, status: "uploading" }, 201, { location: `/api/v1/recordings/${id}` });
+    // Tata letak dan status dibaca dari baris yang tersimpan, supaya percobaan ulang idempoten mendapat rekaman aslinya.
+    const stored = await readOwnRecording(db, grant.userId, id);
+    return json({ id, layout: stored?.layout ?? layout, status: stored?.status ?? "uploading" }, 201, { location: `/api/v1/recordings/${id}` });
   } catch (error) {
     if (error instanceof AppQuotaExceeded) return problem(429, "app_quota_exceeded", "Batas rekaman harian aplikasi ini sudah tercapai.");
     throw error;

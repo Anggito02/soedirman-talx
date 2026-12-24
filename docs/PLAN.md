@@ -2605,10 +2605,17 @@ Security tetap berlaku. Di atas itu, aplikasi hanya melihat rekaman yang dibuatn
   pengguna bila ada, selain itu mind map susunan AI. Versi Team Brain hanya untuk Collective Brain yang memuat rekaman
   itu dan sudah punya summary versinya.
 - **Jatah:** batas rekaman per hari milik aplikasi (`api_clients.daily_recording_limit`, untuk semua penggunanya)
-  dihitung lewat fungsi `api_client_recordings_today`, ditambah jatah harian pengguna dan batas 5 jam audio yang sudah
-  ada. Pembatasan laju per detik belum dibuat; jatah harian yang menjadi pengaman biaya selama fase testing.
+  diambil lewat fungsi `api_client_take_quota`: penghitung harian `api_client_usage` yang atomik dan tidak berkurang
+  saat rekaman dihapus (perbaikan release-gate, migrasi `0044`). Jatah pengguna diambil lebih dulu; bila jatah aplikasi
+  habis, transaksinya batal sehingga jatah pengguna ikut kembali. Jatah harian pengguna dan batas 5 jam audio tetap
+  berlaku. Pembatasan laju per detik belum dibuat; jatah harian yang menjadi pengaman biaya selama fase testing.
 - **Galat:** RFC 9457 (`application/problem+json`) dengan `code` yang stabil, misalnya `invalid_token` (401),
   `insufficient_scope` (403), `not_found` (404), `quota_exceeded` (429).
 - **Kolom baru di `recordings`:** `client_id` (aplikasi pembuat, `null` untuk rekaman dari web) dan `client_request_id`
-  (kunci idempoten, unik per aplikasi). Label sumber aplikasi tampil di halaman rekaman.
+  (kunci idempoten, unik per aplikasi dan pemilik; percobaan serentak menunggu lewat kunci transaksi). Label sumber
+  aplikasi tampil di halaman rekaman.
+- **Perbaikan release-gate 24 Desember 2026 (migrasi `0044`–`0045`):** scope token diiriskan dengan scope aplikasi saat
+  ini (scope yang dicabut admin langsung tidak berlaku, juga setelah refresh); Cron harian menghapus kode dan token OAuth
+  yang kedaluwarsa lebih dari sehari (`purge_oauth`); intisari hanya menghitung peta konsep bila mind map pembelajaran
+  memakainya; kursor daftar memakai waktu sampai mikrodetik.
 

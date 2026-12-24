@@ -69,6 +69,31 @@ describe.skipIf(!url)("API v1", { timeout: 120_000 }, () => {
     expect(row.client_id).toBe(appA);
   });
 
+  it("kunci yang sama dari dua pengguna dan percobaan serentak tidak bentrok", async () => {
+    const sigitAccount = await ensureAccount(url, sigit);
+    const [mine, theirs] = await Promise.all([create(appA, "kunci-bersama"), create(appA, "kunci-bersama", sigit, sigitAccount)]);
+    expect(mine).not.toBe(theirs);
+    const parallel = await Promise.all([create(appA, "kunci-serentak"), create(appA, "kunci-serentak"), create(appA, "kunci-serentak")]);
+    expect(new Set(parallel).size).toBe(1);
+  });
+
+  it("jatah aplikasi atomik dan tidak kembali saat rekaman dihapus", async () => {
+    const sql = neon(url);
+    const [c] = await sql`insert into api_clients (name, redirect_uris, scopes, daily_recording_limit)
+      values (${`C ${run}`}, ${["https://c.test/cb"]}, ${["recordings:write"]}, 2) returning id`;
+    const appC = c.id as string;
+    try {
+      const results = await Promise.allSettled([create(appC, null), create(appC, null), create(appC, null), create(appC, null)]);
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(2);
+      expect(results.filter((r) => r.status === "rejected" && r.reason instanceof AppQuotaExceeded)).toHaveLength(2);
+      await sql`delete from recordings where client_id = ${appC}`;
+      await expect(create(appC, null)).rejects.toBeInstanceOf(AppQuotaExceeded);
+    } finally {
+      await sql`delete from recordings where client_id = ${appC}`;
+      await sql`delete from api_clients where id = ${appC}`;
+    }
+  });
+
   it("jatah harian aplikasi berlaku untuk semua penggunanya", async () => {
     await create(appB, null);
     await expect(create(appB, null)).rejects.toBeInstanceOf(AppQuotaExceeded);
@@ -84,7 +109,7 @@ describe.skipIf(!url)("API v1", { timeout: 120_000 }, () => {
     expect(await isClientRecording(url, sigit.id, appA, mine)).toBe(false);
     const { items } = await listClientRecordings(url, rani.id, appA, null, 50);
     expect(items.map((i) => i.id)).toContain(mine);
-    expect((await listClientRecordings(url, sigit.id, appA, null, 50)).items).toEqual([]);
+    expect((await listClientRecordings(url, sigit.id, appA, null, 50)).items.map((i) => i.id)).not.toContain(mine);
     expect((await readClientStatus(url, rani.id, mine))?.status).toBe("uploading");
     expect((await getRecordingHeader(url, rani.id, mine))?.clientName).toBe(`A ${run}`);
   });
@@ -97,6 +122,7 @@ describe.skipIf(!url)("API v1", { timeout: 120_000 }, () => {
     const page2 = await listClientRecordings(url, rani.id, appA, cursor, 2);
     expect(page2.items.map((i) => i.id)).not.toContain(page1.items[0].id);
     expect(decodeCursor("bukan-kursor")).toBeNull();
+    expect(decodeCursor(btoa(`2020|${"-".repeat(36)}`))).toBeNull();
   });
 
   it("intisari: belum ada summary, lalu summary dasar dan versi Team Brain dengan nama pembicara", async () => {

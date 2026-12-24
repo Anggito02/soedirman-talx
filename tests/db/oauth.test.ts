@@ -10,6 +10,7 @@ import {
   exchangeCode,
   listConnectedApps,
   OAuthError,
+  purgeOAuth,
   readClientInfo,
   refreshTokens,
   resolveAccessToken,
@@ -133,6 +134,40 @@ describe.skipIf(!url)("OAuth", () => {
     expect(await resolveAccessToken(url, t.accessToken)).toBeNull();
     expect(await code(refreshTokens(url, { refreshToken: t.refreshToken, clientId, clientSecret: secret }))).toBe("invalid_client");
     await sql`update api_clients set status = 'active' where id = ${clientId}`;
+  });
+
+  it("scope yang dicabut admin langsung tidak berlaku, juga setelah refresh", async () => {
+    const sql = neon(url);
+    const t = await exchangeCode(url, {
+      code: await authorize(url, nina.id, { clientId, redirectUri, scopes: ["recordings:read", "recordings:write"], codeChallenge: await pkceChallenge(verifier) }),
+      clientId,
+      clientSecret: secret,
+      redirectUri,
+      codeVerifier: verifier,
+    });
+    await sql`update api_clients set scopes = ${["recordings:read"]} where id = ${clientId}`;
+    try {
+      expect((await resolveAccessToken(url, t.accessToken))?.scopes).toEqual(["recordings:read"]);
+      const next = await refreshTokens(url, { refreshToken: t.refreshToken, clientId, clientSecret: secret });
+      expect(next.scopes).toEqual(["recordings:read"]);
+      await sql`update api_clients set scopes = ${["recordings:write"]} where id = ${clientId}`;
+      expect(await resolveAccessToken(url, next.accessToken)).toBeNull();
+      expect(await code(refreshTokens(url, { refreshToken: next.refreshToken, clientId, clientSecret: secret }))).toBe("invalid_grant");
+    } finally {
+      await sql`update api_clients set scopes = ${["recordings:read", "recordings:write"]} where id = ${clientId}`;
+    }
+  });
+
+  it("pembersihan harian menghapus kode dan token yang kedaluwarsa", async () => {
+    const sql = neon(url);
+    const t = await exchangeCode(url, { code: await newCode(), clientId, clientSecret: secret, redirectUri, codeVerifier: verifier });
+    await sql`update oauth_tokens set expires_at = now() - interval '2 days' where client_id = ${clientId} and user_id = ${nina.id}`;
+    await sql`update oauth_codes set expires_at = now() - interval '2 days' where client_id = ${clientId}`;
+    expect(await purgeOAuth(url)).toBeGreaterThan(0);
+    const [left] = await sql`select (select count(*)::int from oauth_tokens where client_id = ${clientId} and user_id = ${nina.id}) t,
+                                    (select count(*)::int from oauth_codes where client_id = ${clientId}) c`;
+    expect(left).toEqual({ t: 0, c: 0 });
+    expect(await resolveAccessToken(url, t.accessToken)).toBeNull();
   });
 
   it("aplikasi tidak bisa membaca atau menulis kode dan token secara langsung", async () => {

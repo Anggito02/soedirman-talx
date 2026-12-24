@@ -1810,4 +1810,6 @@ export const EN: Record<string, string> = {
     "Allow",
   "Direkam lewat {aplikasi}.":
     "Recorded with {aplikasi}.",
+  "Gagal menyalin. Pilih teksnya lalu salin manual.":
+    "Couldn't copy. Select the text and copy it manually.",
 };

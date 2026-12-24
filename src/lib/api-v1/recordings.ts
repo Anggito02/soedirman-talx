@@ -28,6 +28,8 @@ const listRow = z.object({
   duration_ms: z.number().nullable(),
   recorded_at: z.coerce.date(),
   created_at: z.coerce.date(),
+  /** `created_at` utuh sampai mikrodetik, untuk kursor (toISOString memotong ke milidetik). */
+  cursor_at: z.string(),
 });
 
 export interface V1RecordingItem {
@@ -42,11 +44,15 @@ export interface V1RecordingItem {
 
 const encodeCursor = (createdAt: string, id: string) => btoa(`${createdAt}|${id}`).replace(/=+$/, "");
 
-/** Kursor dari jawaban sebelumnya; `null` bila tidak sah. */
+/** Waktu dari Postgres (`created_at::text`), mis. `2026-12-24 10:00:00.123456+00`. */
+const PG_TIMESTAMP = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,6})?[+-]\d{2}(:\d{2})?$/;
+const UUID = z.uuid();
+
+/** Kursor dari jawaban sebelumnya; `null` bila tidak sah, supaya Postgres tidak menolaknya dengan galat server. */
 export function decodeCursor(cursor: string): { createdAt: string; id: string } | null {
   try {
-    const [createdAt, id] = atob(cursor).split("|");
-    if (!createdAt || !id || Number.isNaN(Date.parse(createdAt)) || !/^[0-9a-f-]{36}$/i.test(id)) return null;
+    const [createdAt, id, extra] = atob(cursor).split("|");
+    if (extra !== undefined || !createdAt || !PG_TIMESTAMP.test(createdAt) || !UUID.safeParse(id).success) return null;
     return { createdAt, id };
   } catch {
     return null;
@@ -63,11 +69,11 @@ export async function listClientRecordings(
 ): Promise<{ items: V1RecordingItem[]; nextCursor: string | null }> {
   const rows = await readAsUser(databaseUrl, userId, (q) =>
     cursor
-      ? q`select id, title, status, session_type, duration_ms, recorded_at, created_at from recordings
+      ? q`select id, title, status, session_type, duration_ms, recorded_at, created_at, created_at::text as cursor_at from recordings
            where owner_id = ${userId} and client_id = ${clientId}::uuid
              and (created_at, id) < (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)
            order by created_at desc, id desc limit ${limit + 1}`
-      : q`select id, title, status, session_type, duration_ms, recorded_at, created_at from recordings
+      : q`select id, title, status, session_type, duration_ms, recorded_at, created_at, created_at::text as cursor_at from recordings
            where owner_id = ${userId} and client_id = ${clientId}::uuid
            order by created_at desc, id desc limit ${limit + 1}`,
   );
@@ -81,8 +87,8 @@ export async function listClientRecordings(
     recordedAt: r.recorded_at.toISOString(),
     createdAt: r.created_at.toISOString(),
   }));
-  const last = items.at(-1);
-  return { items, nextCursor: parsed.length > limit && last ? encodeCursor(last.createdAt, last.id) : null };
+  const last = parsed[limit - 1];
+  return { items, nextCursor: parsed.length > limit && last ? encodeCursor(last.cursor_at, last.id) : null };
 }
 
 export interface V1RecordingStatus {
@@ -153,11 +159,10 @@ export type IntisariResult = { ok: true; intisari: V1Intisari } | { ok: false; r
  * memakai suntingan pengguna bila ada. `brainId` memilih versi Team Brain (Collective Brain yang memuat rekaman ini).
  */
 export async function readIntisari(databaseUrl: string, userId: string, recordingId: string, brainId: string | null): Promise<IntisariResult> {
-  const [header, account, detail, extractions, teamRows] = await Promise.all([
+  const [header, account, detail, teamRows] = await Promise.all([
     getRecordingHeader(databaseUrl, userId, recordingId),
     readAccount(databaseUrl, userId),
     getRecordingContent(databaseUrl, userId, recordingId),
-    listExtractions(databaseUrl, userId, recordingId),
     readAsUser(
       databaseUrl,
       userId,
@@ -195,18 +200,25 @@ export async function readIntisari(databaseUrl: string, userId: string, recordin
     const times = sumber.map((seq) => startOf.get(seq)).filter((t): t is number => t !== undefined);
     return times.length ? Math.min(...times) : null;
   };
-  const map = recordingMapFor({
-    extractions,
-    layers: summary.layers,
-    segments: detail.segments,
-    otherTitle: "Lain-lain",
-    rename: (text) => withSpeakerNames(text, names),
-  });
   const edited = Boolean(edit?.editedAt && edit.kind === "mindmap");
-  const mindMap =
-    edit?.editedAt && edit.kind === "mindmap"
-      ? docToMindMap(edit.doc)
-      : buildMindMap(layers, header.title, timeOf, { followUp: "Tindak lanjut", differences: "Perbedaan pendapat" }, map.concepts.length > 0 ? map : null);
+  let mindMap: MindMap;
+  if (edit?.editedAt && edit.kind === "mindmap") {
+    mindMap = docToMindMap(edit.doc);
+  } else {
+    // Peta konsep (berat untuk rekaman panjang) hanya dipakai mind map pembelajaran yang punya bagian contoh
+    // (syarat yang sama dengan buildMindMap), jadi hanya dihitung saat itu.
+    const needsMap = layers.khusus?.jenis === "learning" && layers.khusus.contoh !== undefined;
+    const map = needsMap
+      ? recordingMapFor({
+          extractions: await listExtractions(databaseUrl, userId, recordingId),
+          layers: summary.layers,
+          segments: detail.segments,
+          otherTitle: "Lain-lain",
+          rename: (text) => withSpeakerNames(text, names),
+        })
+      : null;
+    mindMap = buildMindMap(layers, header.title, timeOf, { followUp: "Tindak lanjut", differences: "Perbedaan pendapat" }, map && map.concepts.length > 0 ? map : null);
+  }
 
   return {
     ok: true,

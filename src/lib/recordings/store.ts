@@ -34,19 +34,23 @@ export class AppQuotaExceeded extends Error {}
 export async function insertRecording(databaseUrl: string, userId: string, input: CreateRecordingInput): Promise<string | null> {
   return withUser(databaseUrl, userId, async (tx) => {
     const client = input.client;
-    if (client) {
-      // Percobaan ulang dengan kunci yang sama mengembalikan rekaman yang sudah dibuat, tanpa memakai jatah lagi.
-      if (client.requestId) {
-        const [existing] = await tx
-          .select({ id: recordings.id })
-          .from(recordings)
-          .where(and(eq(recordings.clientId, client.id), eq(recordings.clientRequestId, client.requestId), eq(recordings.ownerId, userId)));
-        if (existing) return existing.id;
-      }
-      const left = await tx.execute(sql`select api_client_quota_left(${client.id}::uuid) as n`);
-      if (!(z.object({ n: z.number().nullable() }).parse(left.rows[0]).n ?? 0)) throw new AppQuotaExceeded();
+    // Percobaan ulang dengan kunci yang sama mengembalikan rekaman yang sudah dibuat, tanpa memakai jatah lagi. Kunci
+    // transaksi membuat percobaan serentak menunggu yang pertama, jadi tidak ada pelanggaran indeks unik.
+    if (client?.requestId) {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`api-idem:${client.id}:${userId}:${client.requestId}`}, 0))`);
+      const [existing] = await tx
+        .select({ id: recordings.id })
+        .from(recordings)
+        .where(and(eq(recordings.clientId, client.id), eq(recordings.clientRequestId, client.requestId), eq(recordings.ownerId, userId)));
+      if (existing) return existing.id;
     }
     if (!(await takeRecordingQuota(tx, userId))) return null;
+    // Jatah aplikasi diambil sesudah jatah pengguna: bila habis, galatnya membatalkan transaksi, jadi jatah pengguna ikut
+    // kembali. Penghitungnya atomik dan tidak berkurang saat rekaman dihapus (migrasi 0044).
+    if (client) {
+      const taken = await tx.execute(sql`select api_client_take_quota(${client.id}::uuid) as ok`);
+      if (!z.object({ ok: z.boolean() }).parse(taken.rows[0]).ok) throw new AppQuotaExceeded();
+    }
     // Summary langsung diminta hanya bila "Buat summary otomatis" menyala (docs/PLAN.md bagian 29). Kolomnya selalu
     // diisi di sini, karena bawaan kolom (now()) hanya untuk rekaman dari kode lama.
     const [profile] = await tx.select({ autoSummary: profiles.autoSummary }).from(profiles).where(eq(profiles.id, userId));

@@ -309,6 +309,20 @@
       "when": 1798080472475,
       "tag": "0043_recordings_api_client",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798084285988,
+      "tag": "0044_api_fixes",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798084909819,
+      "tag": "0045_oauth_refresh_scopes",
+      "breakpoints": true
     }
   ]
 }
