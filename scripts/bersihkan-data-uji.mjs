@@ -7,9 +7,8 @@
 //   - tanpa `--hapus` hanya menampilkan daftar.
 //
 // Pakai:
-//   npm run test:db:bersihkan            → lihat daftar saja
-//   npm run test:db:bersihkan -- --hapus → hapus
-// atau: node --env-file=.env.local scripts/bersihkan-data-uji.mjs [--hapus]
+//   node --env-file=.env.local scripts/bersihkan-data-uji.mjs          → lihat daftar saja
+//   node --env-file=.env.local scripts/bersihkan-data-uji.mjs --hapus  → hapus
 import { neon } from "@neondatabase/serverless";
 
 const TEST_PROFILE = "^[a-z0-9]+-[0-9]{13}-[a-z0-9]+$";

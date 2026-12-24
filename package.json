@@ -59,7 +59,6 @@
     "db:migrate": "drizzle-kit migrate",
     "test:e2e": "playwright test",
     "test:db": "node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/db",
-    "test:db:bersihkan": "node --env-file=.env.local scripts/bersihkan-data-uji.mjs",
     "eval": "tsx --env-file=.env.local evals/set-uji.ts"
   },
   "overrides": {

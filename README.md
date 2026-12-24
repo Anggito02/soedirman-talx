@@ -66,7 +66,7 @@ Server lokal memakai database dan jatah AI yang sama dengan produksi. Hapus lagi
 | --- | --- |
 | `npm run check` | Tipe, lint, dan tes unit. Wajib lulus sebelum commit. |
 | `npm run test:db` | Tes hak akses dan kueri terhadap Neon (butuh `.env.local`). |
-| `npm run test:db:bersihkan` | Melihat sisa data tes database; tambahkan `-- --hapus` untuk menghapusnya. |
+| `node --env-file=.env.local scripts/bersihkan-data-uji.mjs` | Melihat sisa data tes database; tambahkan `--hapus` untuk menghapusnya. |
 | `npm run test:e2e` | Tes alur utama di Chrome. |
 | `npm run build` | Build produksi. |
 | `npm run db:generate` | Membuat migrasi dari `src/lib/db/schema.ts`. |
