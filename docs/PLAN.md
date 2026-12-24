@@ -85,10 +85,11 @@ Cloudflare. Perlu dipantau: log `[ai] kunci atau saldo DeepSeek bermasalah` (sal
      23 Desember 2026 (`main` = `ec633bd`): brain, saran koneksi, dan rekap suara di bawah Inti, penilaian summary di
      paling bawah, tab Brain dan Rekap dihapus. Belum diuji di produksi: tab Pembicara pada rekaman panjang dan sakelar
      tab di Pengaturan;
-   - **Bagian 41 tahap 1–3 (admin, OAuth, dan API v1)** selesai di `fase-1`, belum di-merge. Migrasi `0040`–`0045`
+   - **Bagian 41 tahap 1–3 (admin, OAuth, dan API v1) masuk produksi 24 Desember 2026** (`main` = `2f0b794`). Migrasi `0040`–`0045`
      sudah dijalankan, dan akun pemilik sudah superadmin. Release-gate pertama NO-GO (1 HIGH, 9 MEDIUM); temuannya
      diperbaiki (`75e2e8c`, migrasi `0044`–`0045`), dan release-gate kedua **GO dengan catatan** (1 MEDIUM sisa, 4 LOW;
-     `docs/RELEASE_REPORT.md`). Menunggu izin merge. Kelak (tahap 4):
+     `docs/RELEASE_REPORT.md`). Belum diuji di produksi: alur OAuth dengan aplikasi sungguhan dan `finish` lewat API v1.
+     Pemilik perlu memastikan verifikasi email Neon Auth diwajibkan (pengangkatan admin memakai email). Kelak (tahap 4):
      klien publik untuk aplikasi HP tanpa server, SSO, scope tambahan, dan pembatasan laju per detik;
    - **Bagian 38 masuk produksi 18 Desember 2026** (`main` = `3b071e3` sejak 19 Desember 2026, termasuk perbaikan temuan uji produksi, `src/proxy.ts`, dan tombol peta konsep yang disatukan): segel versi AI (MEDIUM `asli`), temuan LOW
      lama, pembaruan alat pengembangan, dan perbaikan semua temuan release-gate-nya. Migrasi `0036` dan `0037` sudah
