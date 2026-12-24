@@ -135,6 +135,7 @@ export function RecapPanel({ recordingId, recap }: { recordingId: string; recap:
               </div>
               <a
                 href={`${src}&unduh`}
+                download
                 className="tap inline-flex items-center gap-1.5 font-semibold text-nila hover:text-nila-pekat"
               >
                 <Download className="size-4" aria-hidden="true" />

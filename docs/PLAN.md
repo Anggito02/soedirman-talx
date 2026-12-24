@@ -2637,6 +2637,14 @@ setiap klik harus langsung terasa ditanggapi, dan pengembangan berikutnya wajib 
 - **Kerangka halaman** (`loading.tsx`) untuk setiap halaman, bentuknya mengikuti halamannya, dengan `LoadingAnnouncement`
   untuk pembaca layar. Halaman berlogin yang belum punya kerangka sendiri memakai kerangka cadangan
   `src/app/(app)/loading.tsx`.
+  - **Pengecualian:** halaman yang mengalihkan dari `page.tsx` lewat `redirect()` dan tidak dilindungi layout di
+    atasnya (saat ini `/oauth/authorize` dan `/undangan/[token]`) tidak boleh punya `loading.tsx` sendiri. Batas pemuatan
+    mengubah pengalihan HTTP 307 menjadi halaman 200 yang mengalihkan lewat browser. Untuk OAuth, pengalihan ke
+    aplikasi lain harus lewat HTTP. Halaman seperti ini cukup memakai bilah kemajuan. Tes Playwright memeriksa status
+    307-nya.
+  - Tautan unduhan memakai atribut `download`. Bilah juga mengabaikan alamat `/api/`, karena alamat halaman tidak
+    berganti. Perpindahan yang dibatalkan (Batal di konfirmasi "Tetap pindah?") memanggil
+    `cancelNavigationProgress()`.
 - **Tombol yang menunggu server** menampilkan `Spinner` dan dinonaktifkan selama menunggu; tautan bergaya tombol memakai
   `LinkPending`.
 - **Bagian halaman yang dimuat terpisah** memakai `Suspense` dengan kerangka (`Skeleton`), seperti daftar di Beranda.

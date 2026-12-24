@@ -82,7 +82,9 @@ export const PATCH = userRoute<{ id: string }>(async ({ request, params, user, d
 - **Setiap klik langsung terlihat ditanggapi** (PLAN bagian 42): halaman baru punya `loading.tsx` berkerangka
   (`Skeleton`, `LoadingAnnouncement`); tombol yang menunggu server menampilkan `Spinner` dan `disabled`; tautan bergaya
   tombol memakai `LinkPending`; `router.push` didahului `startNavigationProgress()`. Bilah kemajuan global menangani
-  semua klik tautan biasa.
+  semua klik tautan biasa. Halaman yang mengalihkan dari `page.tsx` tanpa layout pelindung (`/oauth/authorize`,
+  `/undangan/[token]`) tidak diberi `loading.tsx`, supaya pengalihannya tetap HTTP 307; tautan unduhan memakai
+  `download`.
 - **Dokumentasi ikut setiap perubahan**, dalam commit yang sama dengan kodenya: PLAN (keputusan dan bagian 0), FSD,
   API, DATABASE, ALUR, ARSITEKTUR, README, dan PEMAKAIAN-AI sesuai yang terpengaruh. Rinciannya di `CLAUDE.md`.
 
@@ -105,8 +107,9 @@ node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/db/quota.tes
 **Sisa data tes.** Tes database membuat profil dengan id `<awalan>-<13 digit waktu>-<nama>` dan menghapusnya lagi di
 `afterAll`. Bila tes terputus (sering karena koneksi ke Neon), sisanya tertinggal di database produksi. Lihat dulu
 dengan `node --env-file=.env.local scripts/bersihkan-data-uji.mjs`, lalu tambahkan `--hapus` untuk menghapusnya. Skrip ini hanya menyentuh
-profil berpola tes tanpa akun login dan bukan admin, serta aplikasi API tes yang tidak dibuat akun mana pun; ia berhenti
-bila ada audio di R2 yang terkait. Tes baru wajib memakai pola id yang sama supaya ikut terbersihkan.
+profil berpola tes tanpa akun login (admin tes ikut dan ditandai), serta aplikasi API tes yang dibuat profil tes atau
+tidak dibuat akun mana pun; ia berhenti bila ada audio atau rekap suara di R2 yang terkait (potongan palsu `uji/…` tidak
+dihitung). Tes baru wajib memakai pola id yang sama supaya ikut terbersihkan.
 
 ## 7. Yang sering menjebak
 

@@ -75,7 +75,9 @@ Disepakati selama pengembangan; berlaku untuk akun atau model mana pun yang mela
 - **Tanda pemuatan wajib** (PLAN bagian 42): setiap halaman baru punya `loading.tsx` dengan kerangka (`Skeleton`) yang
   bentuknya mengikuti halaman dan `LoadingAnnouncement`; setiap tombol yang menunggu server menampilkan `Spinner` dan
   dinonaktifkan; tautan bergaya tombol memakai `LinkPending`; pindah halaman lewat `router.push` didahului
-  `startNavigationProgress()`. Uji di browser bahwa klik selalu langsung terlihat ditanggapi.
+  `startNavigationProgress()`. Uji di browser bahwa klik selalu langsung terlihat ditanggapi. Pengecualian: halaman
+  yang mengalihkan dari `page.tsx` (mis. `/oauth/authorize`) tidak boleh punya `loading.tsx`, karena pengalihan HTTP 307
+  berubah menjadi halaman 200; tautan unduhan memakai atribut `download`.
 - **Dokumentasi wajib setiap perubahan** (seperti tim developer profesional; dokumen ikut dalam commit yang sama
   dengan kodenya, tidak boleh menyusul):
   - keputusan dan rancangan: `docs/PLAN.md` dulu, sebelum kode; status di bagian 0 setiap menutup pekerjaan;

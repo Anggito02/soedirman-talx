@@ -36,7 +36,7 @@ const LABEL_CONSTANTS = new Set([
 ]);
 const MESSAGE_CALLS = new Set(["jsonError", "UserFacingError", "ShareError"]);
 /** Komponen yang menerjemahkan prop `label`-nya sendiri. */
-const LABEL_COMPONENTS = new Set(["LoadingAnnouncement", "AuthFormSkeleton", "CardPageSkeleton"]);
+const LABEL_COMPONENTS = new Set(["LoadingAnnouncement", "AuthFormSkeleton"]);
 /** Bukan teks antarmuka: skema database (`brains`) dan prompt AI (label sesi untuk model, tetap bahasa Indonesia). */
 const SKIP_FILES = new Set(["schema.ts", "prompts.ts"]);
 /** Properti yang berisi kunci, alamat, atau kelas CSS, bukan teks. */

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { cancelNavigationProgress } from "@/components/nav/navigation-progress";
 
 export const LEAVE_MESSAGE =
   "Perekaman sedang berjalan. Kalau kamu pindah halaman sekarang, rekaman berhenti. Bagian yang sudah terekam tetap tersimpan di perangkat ini dan bisa di-upload dari halaman Rekam. Tetap pindah?";
@@ -35,6 +36,8 @@ export function useLeaveGuard(active: boolean) {
       if (!window.confirm(LEAVE_MESSAGE)) {
         event.preventDefault();
         event.stopPropagation();
+        // Bilah kemajuan bisa sudah mulai dari klik yang sama (listener-nya terpasang lebih dulu), jadi dihentikan lagi.
+        cancelNavigationProgress();
       }
     };
     window.addEventListener("beforeunload", warn);

@@ -19,6 +19,19 @@ test("halaman persetujuan OAuth membawa tamu masuk lalu kembali", async ({ page 
   await expect(page).toHaveURL(/\/masuk\?next=%2Foauth%2Fauthorize/);
 });
 
+// Pengalihan dari server harus tetap HTTP 307, bukan halaman 200 yang mengalihkan lewat browser. Halaman yang
+// mengalihkan dari page.tsx tidak boleh punya loading.tsx sendiri (docs/PLAN.md bagian 42).
+test("halaman OAuth dan undangan mengalihkan tamu dengan HTTP 307", async ({ request }) => {
+  for (const path of [
+    "/oauth/authorize?response_type=code&client_id=00000000-0000-4000-8000-000000000000&redirect_uri=https%3A%2F%2Fa.test%2Fcb",
+    `/undangan/${"A".repeat(43)}`,
+  ]) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(307);
+    expect(response.headers().location, path).toMatch(/\/masuk/);
+  }
+});
+
 test("Kelola Link dan API link berbagi menolak tamu", async ({ page, request }) => {
   const id = "00000000-0000-4000-8000-000000000000";
   await page.goto(`/rekaman/${id}/link`);

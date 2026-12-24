@@ -1822,8 +1822,4 @@ export const EN: Record<string, string> = {
     "Loading share links",
   "Memuat summary":
     "Loading summary",
-  "Memuat permintaan izin":
-    "Loading permission request",
-  "Memuat undangan":
-    "Loading invitation",
 };

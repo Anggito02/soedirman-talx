@@ -1,9 +1,11 @@
 // Menghapus sisa data tes database yang tidak sempat dibersihkan (mis. karena koneksi ke Neon putus di tengah tes).
 // Database lokal sama dengan produksi, jadi skrip ini sangat berhati-hati:
 //   - hanya profil dengan id pola tes `<awalan>-<13 digit waktu>-<nama>` (lihat `const run` di tests/db/*.test.ts),
-//     hanya yang TIDAK punya akun login Neon Auth dan BUKAN admin;
-//   - hanya aplikasi API yang namanya berakhiran pola tes `<awalan>-<13 digit>` dan tidak dibuat akun mana pun;
-//   - berhenti bila ada audio di R2 yang ikut terkait (tes tidak pernah mengunggah audio sungguhan);
+//     hanya yang TIDAK punya akun login Neon Auth. Admin tes (tests/db/admin.test.ts) ikut, dan ditandai di daftar;
+//   - hanya aplikasi API yang namanya berakhiran pola tes `<awalan>-<13 digit>` dan dibuat oleh profil tes atau tidak
+//     dibuat akun mana pun;
+//   - berhenti bila ada audio atau rekap suara di R2 yang ikut terkait. Potongan palsu tes (`r2_key` berawalan `uji/`)
+//     tidak dihitung, karena tidak ada objeknya di R2;
 //   - tanpa `--hapus` hanya menampilkan daftar.
 //
 // Pakai:
@@ -24,19 +26,22 @@ const sql = neon(process.env.DATABASE_URL);
 const profiles = await sql`
   select p.id, p.name,
          (select count(*)::int from recordings r where r.owner_id = p.id) as rekaman,
-         (select count(*)::int from recording_chunks c join recordings r on r.id = c.recording_id where r.owner_id = p.id) as audio
+         (select count(*)::int from recording_chunks c join recordings r on r.id = c.recording_id
+            where r.owner_id = p.id and c.r2_key not like 'uji/%')
+         + (select count(*)::int from recaps x join recordings r on r.id = x.recording_id
+            where r.owner_id = p.id and x.r2_key is not null and x.r2_key not like 'uji/%') as audio,
+         exists (select 1 from admin_roles a where a.user_id = p.id) as admin
   from profiles p
   where p.id ~ ${TEST_PROFILE}
     and not exists (select 1 from neon_auth."user" u where u.id::text = p.id)
-    and not exists (select 1 from admin_roles a where a.user_id = p.id)
   order by p.created_at`;
+const ids = profiles.map((p) => p.id);
 const clients = await sql`
   select c.id, c.name, (select count(*)::int from recordings r where r.client_id = c.id) as rekaman
   from api_clients c
-  where c.name ~ ${TEST_CLIENT} and c.created_by is null
+  where c.name ~ ${TEST_CLIENT} and (c.created_by is null or c.created_by = any(${ids}))
   order by c.created_at`;
 
-const ids = profiles.map((p) => p.id);
 const clientIds = clients.map((c) => c.id);
 const [extra] = await sql`
   select (select count(*)::int from brains where owner_id = any(${ids})) as brain,
@@ -45,7 +50,7 @@ const [extra] = await sql`
             where r.owner_id = any(${ids}) and not (b.owner_id = any(${ids}))) as di_brain_lain`;
 
 console.log(`Profil tes: ${profiles.length} (${profiles.reduce((n, p) => n + p.rekaman, 0)} rekaman, ${extra.brain} brain, ${extra.workspace} workspace)`);
-for (const p of profiles) console.log(`  - ${p.id} (${p.name}), ${p.rekaman} rekaman`);
+for (const p of profiles) console.log(`  - ${p.id} (${p.name}), ${p.rekaman} rekaman${p.admin ? ", admin tes" : ""}`);
 console.log(`Aplikasi API tes: ${clients.length}`);
 for (const c of clients) console.log(`  - ${c.name}, ${c.rekaman} rekaman`);
 
@@ -55,7 +60,7 @@ if (profiles.length === 0 && clients.length === 0) {
 }
 const audio = profiles.reduce((n, p) => n + p.audio, 0);
 if (audio > 0) {
-  console.error(`Berhenti: ${audio} potongan audio di R2 terkait profil di atas. Tes tidak mengunggah audio, jadi periksa dulu secara manual.`);
+  console.error(`Berhenti: ${audio} potongan audio atau rekap suara di R2 terkait profil di atas. Tes tidak mengunggah audio, jadi periksa dulu secara manual.`);
   process.exit(1);
 }
 if (extra.di_brain_lain > 0) {

@@ -5,13 +5,23 @@ import { useEffect, useRef, useState } from "react";
 
 /** Kejadian untuk memulai bilah dari kode yang berpindah halaman lewat `router.push`. */
 const START_EVENT = "stx:navigasi-mulai";
+/** Kejadian untuk menghentikan bilah bila perpindahan dibatalkan (mis. pengguna memilih Batal di `useLeaveGuard`). */
+const CANCEL_EVENT = "stx:navigasi-batal";
 
 /** Memulai bilah kemajuan sebelum `router.push` atau `window.location.assign` (docs/PLAN.md bagian 42). */
 export function startNavigationProgress() {
   window.dispatchEvent(new Event(START_EVENT));
 }
 
-/** Tautan internal yang akan membuka halaman lain di tab ini (bukan tab baru, unduhan, atau jangkar di halaman sama). */
+/** Menghentikan bilah kemajuan yang sudah mulai, untuk perpindahan yang dibatalkan. */
+export function cancelNavigationProgress() {
+  window.dispatchEvent(new Event(CANCEL_EVENT));
+}
+
+/**
+ * Tautan internal yang akan membuka halaman lain di tab ini: bukan tab baru, unduhan, jangkar di halaman sama, atau
+ * alamat `/api/` (berkas, bukan halaman, jadi alamatnya tidak berganti dan bilah tidak akan selesai).
+ */
 function navigatesAway(event: MouseEvent): boolean {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false;
   const anchor = (event.target as Element | null)?.closest?.("a[href]");
@@ -19,7 +29,7 @@ function navigatesAway(event: MouseEvent): boolean {
   if (anchor.target && anchor.target !== "_self") return false;
   if (anchor.hasAttribute("download")) return false;
   const url = new URL(anchor.href, window.location.href);
-  if (url.origin !== window.location.origin) return false;
+  if (url.origin !== window.location.origin || url.pathname.startsWith("/api/")) return false;
   return url.pathname !== window.location.pathname || url.search !== window.location.search;
 }
 
@@ -49,11 +59,17 @@ export function NavigationProgress() {
     const onClick = (event: MouseEvent) => {
       if (navigatesAway(event)) start();
     };
+    const cancel = () => {
+      clear();
+      setState("idle");
+    };
     document.addEventListener("click", onClick, true);
     window.addEventListener(START_EVENT, start);
+    window.addEventListener(CANCEL_EVENT, cancel);
     return () => {
       document.removeEventListener("click", onClick, true);
       window.removeEventListener(START_EVENT, start);
+      window.removeEventListener(CANCEL_EVENT, cancel);
       clear();
     };
   }, []);
