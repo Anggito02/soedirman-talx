@@ -79,6 +79,10 @@ export const PATCH = userRoute<{ id: string }>(async ({ request, params, user, d
   permintaan itu juga, karena jatahnya tidak boleh kembali setelah AI terpakai.
 - **Teks untuk pengguna** ditulis utuh di `t("…")`, `jsonError`, atau `UserFacingError`, supaya tes kamus menemukannya.
 - **Galat untuk pengguna** memakai `UserFacingError`; galat lain hanya masuk log.
+- **Setiap klik langsung terlihat ditanggapi** (PLAN bagian 42): halaman baru punya `loading.tsx` berkerangka
+  (`Skeleton`, `LoadingAnnouncement`); tombol yang menunggu server menampilkan `Spinner` dan `disabled`; tautan bergaya
+  tombol memakai `LinkPending`; `router.push` didahului `startNavigationProgress()`. Bilah kemajuan global menangani
+  semua klik tautan biasa.
 - **Dokumentasi ikut setiap perubahan**, dalam commit yang sama dengan kodenya: PLAN (keputusan dan bagian 0), FSD,
   API, DATABASE, ALUR, ARSITEKTUR, README, dan PEMAKAIAN-AI sesuai yang terpengaruh. Rinciannya di `CLAUDE.md`.
 

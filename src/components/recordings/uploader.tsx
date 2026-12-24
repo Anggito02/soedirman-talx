@@ -20,6 +20,7 @@ import {
 import { cn } from "@/lib/utils";
 import { SessionFields, type BrainChoice, type SessionFieldValues } from "./session-fields";
 import { useT } from "@/lib/i18n/client";
+import { startNavigationProgress } from "@/components/nav/navigation-progress";
 
 
 interface Item {
@@ -201,7 +202,10 @@ export function Uploader({ brains = [] }: { brains?: BrainChoice[] }) {
           }
         }
       }
-      if (created.length === 1 && usable.length === 1) router.push(`/rekaman/${created[0]}`);
+      if (created.length === 1 && usable.length === 1) {
+        startNavigationProgress();
+        router.push(`/rekaman/${created[0]}`);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("Upload gagal. Coba lagi."));
       setItems((list) => list.map((item) => (item.state === "working" ? { ...item, state: "failed" } : item)));

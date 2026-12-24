@@ -9,6 +9,7 @@ import { ROLE_LABEL, ROLE_NOTE } from "@/lib/brains/labels";
 import type { BrainInvite, BrainPerson, BrainRole } from "@/lib/brains/queries";
 import { useT } from "@/lib/i18n/client";
 import { INTL_LOCALE, type Translate } from "@/lib/i18n/locales";
+import { startNavigationProgress } from "@/components/nav/navigation-progress";
 
 
 const ROLES: BrainRole[] = ["owner", "editor", "viewer"];
@@ -107,7 +108,10 @@ export function MembersPanel({
       self ? t("Gagal keluar dari brain. Coba lagi.") : t("{nama} gagal dikeluarkan. Coba lagi.", { nama: person.name }),
     );
     if (!response) return;
-    if (self) router.push("/beranda");
+    if (self) {
+      startNavigationProgress();
+      router.push("/beranda");
+    }
     else router.refresh();
   }
 

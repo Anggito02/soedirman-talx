@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n/client";
+import { startNavigationProgress } from "@/components/nav/navigation-progress";
 
 
 /** Menerima undangan Collective Brain, lalu membuka brain-nya. */
@@ -29,6 +30,7 @@ export function JoinBrainButton({ token }: { token: string }) {
       setError(t(body?.error ?? "Gagal bergabung. Coba lagi."));
       return;
     }
+    startNavigationProgress();
     router.push(`/brain/${body.brainId}`);
   }
 

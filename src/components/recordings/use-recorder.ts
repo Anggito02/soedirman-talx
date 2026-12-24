@@ -9,6 +9,7 @@ import type { SessionFieldValues } from "./session-fields";
 import { useChunkUploads } from "./use-chunk-uploads";
 import { useLevelMeter } from "./use-level-meter";
 import { useWakeLock } from "./use-wake-lock";
+import { startNavigationProgress } from "@/components/nav/navigation-progress";
 
 export type RecorderPhase = "setup" | "starting" | "recording" | "stopping" | "error";
 
@@ -119,6 +120,7 @@ export function useRecorder({
     }
     try {
       await finishRecording(recordingId, durationMs);
+      startNavigationProgress();
       router.push(`/rekaman/${recordingId}${interrupted ? "?terhenti=1" : ""}`);
     } catch (cause) {
       setError(cause instanceof Error ? t(cause.message) : t("Rekaman tidak bisa diproses."));

@@ -72,6 +72,10 @@ Disepakati selama pengembangan; berlaku untuk akun atau model mana pun yang mela
   - jalankan `npm run test:db` bila menyentuh database;
   - untuk perubahan tampilan, uji di browser (`.claude/launch.json`, nama `dev`);
   - perbarui dokumen yang terpengaruh (lihat "Dokumentasi wajib setiap perubahan").
+- **Tanda pemuatan wajib** (PLAN bagian 42): setiap halaman baru punya `loading.tsx` dengan kerangka (`Skeleton`) yang
+  bentuknya mengikuti halaman dan `LoadingAnnouncement`; setiap tombol yang menunggu server menampilkan `Spinner` dan
+  dinonaktifkan; tautan bergaya tombol memakai `LinkPending`; pindah halaman lewat `router.push` didahului
+  `startNavigationProgress()`. Uji di browser bahwa klik selalu langsung terlihat ditanggapi.
 - **Dokumentasi wajib setiap perubahan** (seperti tim developer profesional; dokumen ikut dalam commit yang sama
   dengan kodenya, tidak boleh menyusul):
   - keputusan dan rancangan: `docs/PLAN.md` dulu, sebelum kode; status di bagian 0 setiap menutup pekerjaan;

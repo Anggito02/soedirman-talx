@@ -2625,3 +2625,19 @@ Security tetap berlaku. Di atas itu, aplikasi hanya melihat rekaman yang dibuatn
   yang kedaluwarsa lebih dari sehari (`purge_oauth`); intisari hanya menghitung peta konsep bila mind map pembelajaran
   memakainya; kursor daftar memakai waktu sampai mikrodetik.
 
+## 42. Tanda pemuatan di setiap klik (24 Desember 2026)
+
+Keluhan pemilik: saat tombol atau halaman lain diklik, tidak ada tanda bahwa sesuatu sedang dimuat. Keputusan pemilik:
+setiap klik harus langsung terasa ditanggapi, dan pengembangan berikutnya wajib memperhitungkannya.
+
+- **Bilah kemajuan global** (`src/components/nav/navigation-progress.tsx`, dipasang di `src/app/layout.tsx`): garis tipis
+  di atas layar yang mulai saat tautan internal diklik dan selesai saat alamat halaman berganti. Kode yang pindah halaman
+  lewat `router.push` memanggil `startNavigationProgress()` lebih dulu. Tidak diumumkan ke pembaca layar, dan geraknya
+  dihentikan bila pengguna meminta gerak dikurangi.
+- **Kerangka halaman** (`loading.tsx`) untuk setiap halaman, bentuknya mengikuti halamannya, dengan `LoadingAnnouncement`
+  untuk pembaca layar. Halaman berlogin yang belum punya kerangka sendiri memakai kerangka cadangan
+  `src/app/(app)/loading.tsx`.
+- **Tombol yang menunggu server** menampilkan `Spinner` dan dinonaktifkan selama menunggu; tautan bergaya tombol memakai
+  `LinkPending`.
+- **Bagian halaman yang dimuat terpisah** memakai `Suspense` dengan kerangka (`Skeleton`), seperti daftar di Beranda.
+

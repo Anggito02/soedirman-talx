@@ -121,6 +121,9 @@ Panahnya berarti "memakai", dan hanya hubungan utama yang digambar.
 | `db/` | Skema Drizzle, `withUser`, `readAsUser`, `firstRow` |
 | `i18n/`, `theme/`, `pwa/`, `security/` | Bahasa, tema, pemakaian di HP, header keamanan |
 
+Tanda pemuatan ada di `src/components/loading/` (kerangka), `src/components/nav/link-pending.tsx`, dan
+`src/components/nav/navigation-progress.tsx` (bilah kemajuan global); aturannya di PLAN bagian 42.
+
 ## 4. Kelas pemrosesan dan penyedia AI
 
 ```mermaid

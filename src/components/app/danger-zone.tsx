@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { sameName } from "@/lib/confirm-name";
 import { useT } from "@/lib/i18n/client";
+import { startNavigationProgress } from "@/components/nav/navigation-progress";
 
 /**
  * Zona berbahaya di bagian bawah halaman (docs/PLAN.md bagian 32): menghapus rekaman atau brain setelah pengguna
@@ -36,6 +37,7 @@ export function DangerZone({ kind, id, name }: { kind: "rekaman" | "brain"; id: 
       setBusy(false);
       return;
     }
+    startNavigationProgress();
     router.push("/beranda");
     router.refresh();
   }

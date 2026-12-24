@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n/client";
+import { startNavigationProgress } from "@/components/nav/navigation-progress";
 
 
 const KINDS = [
@@ -44,6 +45,7 @@ export function BrainCreate() {
       return;
     }
     const { id } = (await response.json()) as { id: string };
+    startNavigationProgress();
     router.push(`/brain/${id}`);
   }
 

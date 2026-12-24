@@ -298,3 +298,13 @@
     animation: none;
   }
 }
+
+/* Bilah kemajuan perpindahan halaman (docs/PLAN.md bagian 42): melaju cepat lalu melambat, tidak pernah penuh sendiri. */
+@keyframes stx-progress {
+  from {
+    transform: scaleX(0.08);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}

@@ -2,7 +2,9 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import "./globals.css";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import { Suspense } from "react";
 import { InstallPromptListener } from "@/components/app/install-app";
+import { NavigationProgress } from "@/components/nav/navigation-progress";
 import { I18nProvider } from "@/lib/i18n/client";
 import { getLocale, messagesFor } from "@/lib/i18n/server";
 import { readTheme, THEME_COOKIE, themeClass } from "@/lib/theme/theme";
@@ -44,6 +46,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <I18nProvider locale={locale} messages={messagesFor(locale)}>
           {children}
         </I18nProvider>
+        {/* Bilah kemajuan setiap pindah halaman (docs/PLAN.md bagian 42); Suspense karena membaca query alamat. */}
+        <Suspense fallback={null}>
+          <NavigationProgress />
+        </Suspense>
         <InstallPromptListener />
       </body>
     </html>

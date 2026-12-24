@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/lib/i18n/client";
 import { finishRecording, uploadChunk } from "@/lib/recordings/client";
 import { listPending, removePending, type PendingChunk } from "@/lib/recordings/pending-store";
+import { startNavigationProgress } from "@/components/nav/navigation-progress";
 
 /** Potongan yang tertinggal di perangkat dari perekaman sebelumnya, dan cara mengunggahnya lagi. */
 export function useLeftovers(setError: (message: string | null) => void) {
@@ -33,7 +34,10 @@ export function useLeftovers(setError: (message: string | null) => void) {
         lastId = recordingId;
       }
       setLeftovers([]);
-      if (lastId) router.push(`/rekaman/${lastId}`);
+      if (lastId) {
+        startNavigationProgress();
+        router.push(`/rekaman/${lastId}`);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? t(cause.message) : t("Upload ulang gagal. Coba lagi."));
       await refresh();

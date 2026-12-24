@@ -1812,4 +1812,18 @@ export const EN: Record<string, string> = {
     "Recorded with {aplikasi}.",
   "Gagal menyalin. Pilih teksnya lalu salin manual.":
     "Couldn't copy. Select the text and copy it manually.",
+  "Memuat halaman":
+    "Loading page",
+  "Memuat pengaturan":
+    "Loading settings",
+  "Memuat halaman admin":
+    "Loading admin page",
+  "Memuat link berbagi":
+    "Loading share links",
+  "Memuat summary":
+    "Loading summary",
+  "Memuat permintaan izin":
+    "Loading permission request",
+  "Memuat undangan":
+    "Loading invitation",
 };
