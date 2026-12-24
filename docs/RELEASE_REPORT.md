@@ -1,101 +1,98 @@
 # Release Report — Soedirman-Talx
 
-## Putaran ketiga: tata letak halaman rekaman (23 Desember 2026)
+- **Tanggal:** 24 Desember 2026
+- **Commit:** `68825ef` di `fase-1`, dibandingkan dengan `ec633bd` (produksi)
+- **Cakupan:** PLAN bagian 41 tahap 1–3: peran admin dan halaman `/admin`, akun nonaktif (`set_app_user`), OAuth 2.0
+  (persetujuan, token, pencabutan, "Aplikasi terhubung"), dan API v1 (rekaman, potongan, status, intisari, OpenAPI).
+  Migrasi `0040`–`0043` sudah dijalankan di database bersama.
+- **Vonis:** **NO-GO** (0 CRITICAL, 1 HIGH, 9 MEDIUM, 13 LOW)
 
-- **Commit:** `da843e4` di `fase-1`, dibandingkan dengan `db6ddfe` (produksi). Cakupan `4c9d315..da843e4`: brain, saran
-  koneksi, dan rekap suara di bawah Inti; penilaian summary di paling bawah; tab Brain dan Rekap dihapus; bar lama
-  bicara di tab Pembicara sejajar.
-- **Vonis:** **GO dengan catatan** (0 CRITICAL, 0 HIGH, 2 LOW baru)
-- **Tahap 1:** `npm run check` lulus (339), build lulus, `npm run test:db` lulus (154), Playwright lulus (14), tidak
-  ada file rahasia ter-track. Uji browser lokal: urutan Inti → brain → saran koneksi → rekap suara → navbar → tab →
-  penilaian summary benar, dan ketiga bar lama bicara mulai di posisi yang sama.
-- **Audit dependency:** `npm audit --omit=dev` kini 8 high dan 14 moderate (kemarin 0 high), karena advisory baru.
-  Kedelapan high berasal dari satu celah `domutils` (CPU berlebihan pada HTML bertingkat dalam), lewat rantai
-  `@neondatabase/auth` → `@neondatabase/auth-ui` → `@daveyplate/better-auth-ui` → `@react-email/*` → `html-to-text`.
-  Paket-paket itu tidak ada di build server (`dist`) dan tidak dipakai kode `src`, jadi tidak terjangkau di produksi.
-  Perbaikannya butuh versi mayor `@neondatabase/auth`. Dicatat sebagai LOW; ditinjau lagi saat pembaruan Neon Auth.
-- **Tahap 2:** code-reviewer dan react-reviewer, sesuai cakupan perubahan tampilan saja (tanpa API, database, atau
-  pemrosesan). Keduanya tanpa CRITICAL, HIGH, atau MEDIUM. Satu LOW yang sama: asersi tes tertulis dua kali di
-  `src/lib/prefs/tabs.test.ts:9-10` setelah tab brain dihapus.
-
-Laporan putaran kedua di bawah ini tetap berlaku untuk temuan lainnya.
-
-- **Tanggal:** 22 Desember 2026 (putaran kedua)
-- **Commit:** `b1dc7cc` di `fase-1`, dibandingkan dengan `f2f1298` (produksi)
-- **Cakupan:** PLAN bagian 40, halaman rekaman bertab dan pengaturan tab per akun (migrasi `0039`), ditambah perbaikan
-  temuan putaran pertama (`078e4b9..b1dc7cc`). Putaran pertama (`078e4b9`) memberi NO-GO dengan 2 HIGH dan 6 MEDIUM
-  baru; laporannya ada di `git show 078e4b9:docs/RELEASE_REPORT.md`.
-- **Vonis:** **GO dengan catatan** (0 CRITICAL, 0 HIGH, 2 MEDIUM lama, 6 LOW baru)
+Laporan sebelumnya (bagian 40 dan tata letak halaman rekaman) ada di `git show 1e0aaeb:docs/RELEASE_REPORT.md`.
 
 ## Tahap 1 — Kesehatan build
 
 | Pemeriksaan | Hasil |
 |---|---|
-| `npm run check` (tipe, lint, unit) | Lulus: 339 tes |
+| `npm run check` (tipe, lint, unit) | Lulus: 360 tes |
 | `npm run build` | Lulus |
-| `npm run test:db` | Lulus: 154 tes. Satu putaran sebelumnya gagal karena koneksi ke Neon terputus ("Connection terminated unexpectedly"); diulang dan lulus semua |
-| `npx playwright test` | Lulus: 14 tes, termasuk penolakan tamu untuk `GET /api/recordings/[id]/speakers/[speaker]` |
-| `npm audit --omit=dev` | 0 critical, 0 high, 14 moderate (sama seperti sebelumnya) |
+| `npm run test:db` | 170 dari 175 lulus. Kelima kegagalan adalah galat jaringan ke Neon ("fetch failed", "non-101 status code"); kelima berkasnya diulang dan lulus semua (71 tes) |
+| `npx playwright test` | Lulus: 15 tes, termasuk penolakan tamu untuk rute admin, OAuth, dan v1 |
+| `npm audit --omit=dev` | 0 critical, 8 high, 14 moderate. Kedelapan high sama dengan laporan sebelumnya: satu celah `domutils` lewat rantai UI `@neondatabase/auth`, tidak ada di build server |
 | `git ls-files` rahasia | Bersih (hanya `.env.example`) |
 
-Uji browser di server lokal dengan akun pemilik, tanpa menulis data:
-- tab Pembicara memuat ucapan saat dibuka; jumlahnya sama dengan sebelumnya, dan HTML halaman tidak lagi memuatnya;
-- halaman tidak menggulir sendiri saat dibuka, juga di lebar HP;
-- di HP navbar bergeser ke samping saat tab diganti, tanpa menggulir halaman;
-- cap waktu di Poin Kunci membuka Transkrip, dan fokus pindah ke segmen tujuan yang terlihat;
-- berpindah versi summary (Main Brain ↔ Collective Brain) tetap menampilkan tab terpilih dan isinya;
-- peringatan React "kunci ganda" di tab Pembicara ditemukan saat uji dan sudah diperbaiki.
+Uji ujung ke ujung di server lokal dengan aplikasi uji sementara (sudah dihapus beserta rekaman, audio, izin, dan
+tokennya): halaman persetujuan, tukar kode, kode dipakai ulang mencabut tokennya, "Cabut izin" di Pengaturan, membuat
+rekaman dengan `Idempotency-Key`, unggah WAV, penolakan isi bukan audio, status, daftar, intisari tanpa summary (409),
+dan label "Direkam lewat …". `finish` tidak dipanggil supaya jatah AI tidak terpakai.
 
-**Belum diuji:** menyalakan atau mematikan tab lewat browser (mengubah data akun pemilik; penyimpanannya lulus di tes
-database).
-
-## Tahap 2 — Review perbaikan (`078e4b9..b1dc7cc`)
+## Tahap 2 — Review
 
 | Agent | Vonis |
 |---|---|
-| code-reviewer | HIGH 1–2 dan MEDIUM 1–6 diperbaiki; 1 LOW |
-| security-reviewer | AMAN |
-| performance-optimizer | Duplikasi transkrip hilang; 2 LOW |
-| typescript-reviewer | 2 LOW |
-| react-reviewer | HIGH dan MEDIUM diperbaiki; 4 LOW |
-| database-reviewer | 1 LOW |
+| code-reviewer | 1 HIGH, 3 MEDIUM, 4 LOW |
+| security-reviewer | 3 LOW; tidak ada celah CRITICAL, HIGH, atau MEDIUM |
+| performance-optimizer | 2 MEDIUM, 2 LOW |
+| typescript-reviewer | 1 HIGH, 1 MEDIUM, 5 LOW |
+| react-reviewer | 3 MEDIUM, 4 LOW |
+| database-reviewer | 1 HIGH, 3 MEDIUM, 2 LOW |
+
+Temuan yang sama digabung dan diberi tingkat tertinggi yang dilaporkan.
 
 ## Temuan
 
-### MEDIUM (lama, dari laporan 21 Desember 2026, belum dikerjakan)
+### HIGH
 
-1. Satu rekaman dari browser yang dimodifikasi masih bisa melewati batas 5 jam audio.
-2. Transkrip 3 jam dirender utuh, satu komponen klien per segmen.
+1. **`Idempotency-Key` bisa menghasilkan galat 500** — `db/migrations/0043_recordings_api_client.sql:5`,
+   `src/lib/recordings/store.ts:39`. Indeks unik hanya `(client_id, client_request_id)`, padahal pencarian ulang
+   menyaring pemilik. Dua pengguna satu aplikasi yang memakai kunci sama, atau dua percobaan serentak, kena pelanggaran
+   unik yang tidak ditangani. Saran: migrasi baru dengan indeks unik `(client_id, owner_id, client_request_id)`, kunci
+   per aplikasi sebelum mencari, dan pelanggaran unik dibaca ulang sebagai rekaman yang sudah ada.
 
-### LOW baru (temuan yang sama digabung)
+### MEDIUM
 
-1. **Tab terpilih bisa di luar navbar saat halaman dibuka di HP** — `recording-tabs.tsx:81`. Penjaga `mounted` melewati
-   geseran pertama, padahal kini hanya navbar yang digeser. Saran: hapus penjaga itu.
-2. **Tab berpindah sendiri saat data dimuat ulang** bila pengguna belum memilih tab, misalnya dari Pembicara ke Poin
-   Kunci ketika summary selesai dibuat — `recording-tabs.tsx:43`.
-3. **Muat ulang ucapan yang gagal menghapus daftar yang sudah tampil** — `speaker-panel.tsx:349`. Saran: pertahankan
-   daftar lama bila muat ulang gagal.
-4. **Fokus keyboard hilang setelah "Coba lagi"** di tab Pembicara — `speaker-panel.tsx:370`.
-5. **Satu permintaan per label pembicara gabungan** setiap kali tab dibuka. Tidak mengenai batas 50 permintaan keluar
-   karena tiap permintaan dipanggil terpisah.
-6. **`listSpeakerLines` belum punya tes database** (pemilik, anggota brain, orang luar). Akses tabelnya sudah teruji di
-   `tests/db/collective.test.ts`.
+1. **Scope yang dicabut admin tetap berlaku pada token lama** — `oauth_resolve_access` (0041), `oauth_refresh` (0042).
+   Saran: iriskan scope token dengan scope aplikasi saat ini.
+2. **Kode dan token OAuth tidak pernah dibersihkan** — tiap refresh menambah 2 baris; perkiraan ~0,7 GB per tahun untuk
+   100 koneksi aktif, melebihi 0,5 GB Neon gratis. Saran: fungsi pembersih yang dipanggil Cron yang sudah ada.
+3. **Jatah harian aplikasi bisa dilewati** — dihitung tanpa kunci (permintaan serentak lolos), dan rekaman yang dihapus
+   mengembalikan jatah. Saran: kunci per aplikasi, atau penghitung harian seperti `daily_usage`.
+4. **Jawaban idempoten tidak mencerminkan rekaman asli** — `src/app/api/v1/recordings/route.ts`: `layout` dan `status`
+   dihitung dari permintaan baru.
+5. **Pembaruan sesi membuang alur persetujuan OAuth** — `safeLocalPath` di `src/lib/auth/next-path.ts` menolak `+` dan
+   `:`, jadi pengguna yang sesinya perlu diperbarui dikembalikan ke Beranda. `safeNextPath` juga menolak `*`.
+6. **Tombol "Tersalin" terbawa ke secret baru, dan tampil walau penyalinan gagal** —
+   `src/components/admin/client-manager.tsx`. Secret hanya tampil sekali, jadi admin bisa kehilangannya.
+7. **Fokus dan pengumuman kotak secret** — fokus jatuh ke body setelah dialog, kotak bisa di luar layar, dan
+   `role="status"` ikut membacakan secret.
+8. **Intisari menyusun peta konsep di setiap permintaan** — `src/lib/api-v1/recordings.ts:198`. Tiruan 3.000 segmen:
+   35–60 ms CPU, berisiko galat 1102 untuk rekaman 3 jam (belum diukur di Workers; halaman web menghitung hal yang sama).
+9. **Kursor daftar rekaman memotong mikrodetik** — rekaman di batas halaman bisa terlewat (jarang).
 
-### LOW dari putaran pertama yang masih ada
+### LOW
 
-- Cabang `collapsible` di `transcript-section.tsx` tidak dipakai lagi.
-- Link pilihan versi membuang `?bagian=`.
-- Semua sakelar di Pengaturan dinonaktifkan saat satu sedang disimpan.
-- Balasan sukses yang tidak bisa dibaca dianggap tersimpan — `recording-tab-settings.tsx:40`.
-- Daftar Konsep sebagai komponen server menambah ~0,4–0,8 MB data halaman untuk ~415 konsep.
-- Pencarian hubungan per konsep O(konsep × hubungan) di server — `concept-list.tsx:96`.
-- Sesama anggota Collective Brain bisa membaca kolom `recording_tabs` di tingkat database (hanya pilihan tampilan).
-- Zona Berbahaya bisa menjadi tab yang terbuka otomatis pada rekaman yang belum punya transkrip.
+1. Kursor buatan (mis. 36 tanda hubung) lolos validasi lalu menghasilkan 500.
+2. Peta konsep tetap dihitung walau mind map hasil suntingan yang dipakai.
+3. Intisari memakai 11 permintaan Neon (13 dengan `?brain=`); rekap dan seluruh transkrip ikut diambil.
+4. Akun nonaktif hanya dijelaskan di Beranda dan halaman persetujuan; halaman lain menampilkan galat umum.
+5. `/admin` belum ada di matcher proxy, jadi pembaruan sesi di halaman admin kembali ke Beranda.
+6. Pesan "Izin admin … disimpan" tetap tampil setelah admin itu dicabut.
+7. Tombol berulang ("Nonaktifkan", "Cabut", "Ubah") tanpa nama sasarannya untuk pembaca layar.
+8. `code: ProblemCode | string` di `src/lib/api-v1/http.ts` menghapus pengecekan union.
+9. Cast yang tidak perlu di `src/lib/admin/page.ts` dan halaman persetujuan.
+10. Dokumen tidak sesuai kode: PLAN menyebut `api_client_recordings_today` (yang ada `api_client_quota_left`); OpenAPI
+    belum mencantumkan 400 di beberapa rute dan `account_disabled`.
+11. `base64url` dan `pgCode` ditulis dua kali (admin dan oauth).
+12. FK `oauth_codes.user_id`, `oauth_codes.client_id`, dan `oauth_tokens.client_id` tanpa indeks.
+13. Celah `domutils` (8 high di audit) lewat rantai UI Neon Auth, tidak terjangkau di produksi.
 
-Temuan LOW yang lebih lama tetap tercatat di `git show f2f1298:docs/RELEASE_REPORT.md`.
+**Catatan pemilik:** verifikasi email di Neon Auth tidak bisa dipastikan dari kode. Bila tidak diwajibkan, `admin_grant`
+lewat email bisa mengenai akun yang didaftarkan orang lain dengan email calon admin. Periksa pengaturannya di konsol
+Neon.
 
 ## Langkah berikutnya
 
-1. Dengan izin pemilik, merge `fase-1` ke `main` (deploy otomatis), lalu cek kesehatan produksi.
-2. Uji di produksi: tab Pembicara pada rekaman panjang, dan sakelar tab di Pengaturan.
-3. Sesudahnya: LOW 1–4 kecil dan bisa dikerjakan sekaligus; MEDIUM 2 (transkrip dimuat bertahap) tetap yang terbesar.
+1. Pemilik memutuskan perbaikan: minimal HIGH 1, lalu release-gate ulang untuk berkas yang diubah.
+2. Saran: MEDIUM 1–7 dan 9 kecil dan bisa dikerjakan sekaligus, sebagian lewat satu migrasi tambahan (`0044`). MEDIUM 8
+   perlu diukur dulu dengan rekaman panjang.
+3. Setelah GO dan izin pemilik, merge ke `main`. Migrasi `0040`–`0043` sudah berjalan, jadi kode baru bisa langsung
+   di-deploy.

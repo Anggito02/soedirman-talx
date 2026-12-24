@@ -86,7 +86,8 @@ Cloudflare. Perlu dipantau: log `[ai] kunci atau saldo DeepSeek bermasalah` (sal
      paling bawah, tab Brain dan Rekap dihapus. Belum diuji di produksi: tab Pembicara pada rekaman panjang dan sakelar
      tab di Pengaturan;
    - **Bagian 41 tahap 1–3 (admin, OAuth, dan API v1)** selesai di `fase-1`, belum di-merge. Migrasi `0040`–`0043`
-     sudah dijalankan, dan akun pemilik sudah superadmin. Berikutnya: release-gate, lalu izin merge. Kelak (tahap 4):
+     sudah dijalankan, dan akun pemilik sudah superadmin. Release-gate 24 Desember 2026: **NO-GO** (1 HIGH, 9 MEDIUM;
+     `docs/RELEASE_REPORT.md`), menunggu keputusan pemilik soal perbaikan. Kelak (tahap 4):
      klien publik untuk aplikasi HP tanpa server, SSO, scope tambahan, dan pembatasan laju per detik;
    - **Bagian 38 masuk produksi 18 Desember 2026** (`main` = `3b071e3` sejak 19 Desember 2026, termasuk perbaikan temuan uji produksi, `src/proxy.ts`, dan tombol peta konsep yang disatukan): segel versi AI (MEDIUM `asli`), temuan LOW
      lama, pembaruan alat pengembangan, dan perbaikan semua temuan release-gate-nya. Migrasi `0036` dan `0037` sudah
