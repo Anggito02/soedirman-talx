@@ -85,8 +85,9 @@ Cloudflare. Perlu dipantau: log `[ai] kunci atau saldo DeepSeek bermasalah` (sal
      23 Desember 2026 (`main` = `ec633bd`): brain, saran koneksi, dan rekap suara di bawah Inti, penilaian summary di
      paling bawah, tab Brain dan Rekap dihapus. Belum diuji di produksi: tab Pembicara pada rekaman panjang dan sakelar
      tab di Pengaturan;
-   - **Bagian 41 tahap 1 (peran admin, akun nonaktif, aplikasi API, halaman `/admin`)** selesai di `fase-1`, belum
-     di-merge. Migrasi `0040` sudah dijalankan, dan akun pemilik sudah superadmin. Berikutnya: tahap 2 (OAuth);
+   - **Bagian 41 tahap 1 (peran admin, akun nonaktif, aplikasi API, halaman `/admin`)** dan **tahap 2 (OAuth: halaman
+     persetujuan, endpoint token dan pencabutan, "Aplikasi terhubung")** selesai di `fase-1`, belum di-merge.
+     Migrasi `0040`–`0042` sudah dijalankan, dan akun pemilik sudah superadmin. Berikutnya: tahap 3 (API v1);
    - **Bagian 38 masuk produksi 18 Desember 2026** (`main` = `3b071e3` sejak 19 Desember 2026, termasuk perbaikan temuan uji produksi, `src/proxy.ts`, dan tombol peta konsep yang disatukan): segel versi AI (MEDIUM `asli`), temuan LOW
      lama, pembaruan alat pengembangan, dan perbaikan semua temuan release-gate-nya. Migrasi `0036` dan `0037` sudah
      dijalankan. Diuji di produksi 18 Desember 2026 (lulus): dialog konfirmasi penyunting peta, modal Bagikan,
@@ -2550,3 +2551,34 @@ lewat tanya jawab:
   4. kelak: klien publik (HP/desktop), SSO, dan scope tambahan.
 - **Paket gratis:** jatah Workers AI 10.000 neuron per hari dipakai bersama oleh semua pengguna dan aplikasi. Batas
   rekaman per aplikasi menjaga jatah itu selama fase testing.
+
+### 41.2 Tahap 2: OAuth (23 Desember 2026)
+
+Rancangan teknis server otorisasi, mengikuti OAuth 2.0 (RFC 6749), PKCE (RFC 7636), dan pencabutan token (RFC 7009):
+
+- **Alur:** authorization code dengan PKCE `S256` wajib, untuk klien rahasia (`client_secret`). `client_id` adalah id
+  aplikasi di `api_clients`.
+- **Halaman persetujuan** `/oauth/authorize?response_type=code&client_id=…&redirect_uri=…&scope=…&state=…&
+  code_challenge=…&code_challenge_method=S256`:
+  - belum masuk: ke `/masuk`, lalu kembali ke halaman ini (`next` hanya menerima `/undangan/…` dan `/oauth/authorize?…`);
+  - `client_id` atau `redirect_uri` tidak sah: halaman galat, tanpa mengalihkan ke mana pun;
+  - galat lain (scope, PKCE): dialihkan ke `redirect_uri` dengan `error=…` dan `state`;
+  - pengguna melihat nama aplikasi, keterangannya, dan izin yang diminta, lalu memilih "Izinkan" atau "Tolak".
+- **Kode otorisasi:** berlaku 10 menit dan sekali pakai. Kode yang dipakai ulang mencabut semua token hasil kode itu.
+- **`POST /api/oauth/token`** (tanpa sesi; klien masuk lewat `client_secret_basic` atau `client_secret_post`, isian
+  `application/x-www-form-urlencoded` atau JSON):
+  - `grant_type=authorization_code`: `code`, `redirect_uri`, `code_verifier`;
+  - `grant_type=refresh_token`: `refresh_token`. Token refresh diputar setiap dipakai; token lama yang dipakai lagi
+    mencabut seluruh rangkaiannya (deteksi pencurian token);
+  - jawaban: `access_token` (1 jam), `refresh_token` (30 hari), `token_type: "Bearer"`, `expires_in`, `scope`;
+  - galat format RFC 6749: `invalid_client` (401), `invalid_grant`, `invalid_request`, `unsupported_grant_type` (400).
+- **`POST /api/oauth/revoke`** (RFC 7009): mencabut token beserta rangkaiannya; selalu 200 untuk token yang tidak dikenal.
+- **Penyimpanan:** `oauth_grants` (izin pengguna per aplikasi), `oauth_codes`, dan `oauth_tokens` (hash SHA-256 saja,
+  dengan `family_id` untuk rangkaian rotasi). Tabel kode dan token tidak bisa dibaca atau ditulis aplikasi secara
+  langsung; semuanya lewat fungsi SECURITY DEFINER `oauth_*` yang memeriksa aplikasi aktif, secret, alamat redirect,
+  PKCE, masa berlaku, izin yang belum dicabut, dan akun yang tidak nonaktif.
+- **Token akses untuk API v1 (tahap 3):** `oauth_resolve_access` mengembalikan pengguna, aplikasi, dan scope dari token
+  yang masih sah.
+- **Pengaturan → "Aplikasi terhubung":** daftar aplikasi yang diberi izin, dengan tombol "Cabut izin" yang mencabut izin
+  dan semua tokennya.
+- **CSRF:** persetujuan dikirim sebagai JSON dari halaman sendiri, dan rute memeriksa header `Origin`.

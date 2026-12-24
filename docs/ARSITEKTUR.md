@@ -115,6 +115,7 @@ Panahnya berarti "memakai", dan hanya hubungan utama yang digambar.
 | `feedback/`, `prefs/` | Penilaian summary; preferensi summary |
 | `auth/`, `account/` | Sesi login; pembuatan profil dan Main Brain |
 | `admin/` | Peran admin, aplikasi API dan secret-nya, daftar pengguna untuk admin |
+| `oauth/` | Server otorisasi OAuth 2.0: PKCE, token, endpoint token, aplikasi terhubung |
 | `api/` | Pembungkus rute (`userRoute`), pembaca isi permintaan, bentuk galat |
 | `db/` | Skema Drizzle, `withUser`, `readAsUser`, `firstRow` |
 | `i18n/`, `theme/`, `pwa/`, `security/` | Bahasa, tema, pemakaian di HP, header keamanan |
@@ -207,6 +208,9 @@ Pemeriksaan jatah hanya ada di rute yang membuat rekaman atau memakai AI.
   `userRoute` menerjemahkan penolakannya menjadi 403.
 - **Admin** tidak melewati RLS: izinnya diperiksa fungsi database (`admin_can`), dan data pengguna untuk admin hanya
   berupa nama, email, dan angka pemakaian. Secret aplikasi API disimpan sebagai hash SHA-256.
+- **OAuth** memakai authorization code dengan PKCE S256 wajib. Kode, token akses, dan token refresh hanya disimpan
+  sebagai hash; token refresh diputar dan pemakaian ulangnya mencabut seluruh rangkaian. Persetujuan dikirim sebagai
+  JSON dengan pemeriksaan `Origin`.
 
 ## 6. Batas paket gratis yang membentuk rancangan
 

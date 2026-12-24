@@ -10,8 +10,9 @@ summary berlapis, mind map, peta konsep, dan peta pengetahuan per brain. Antarmu
 - Menyunting mind map dan peta konsep.
 - Mengumpulkan rekaman dalam brain pribadi atau brain bersama tim.
 - Membagikan summary lewat link berbatas waktu.
-- Halaman admin: superadmin dan admin per bidang mengelola aplikasi API dan pengguna. Open API untuk merekam dari
-  aplikasi lain sedang dibangun (`docs/PLAN.md` bagian 41).
+- Halaman admin: superadmin dan admin per bidang mengelola aplikasi API dan pengguna.
+- Menghubungkan aplikasi lain lewat OAuth 2.0 ("Aplikasi terhubung" di Pengaturan). API untuk merekam dari aplikasi
+  lain sedang dibangun (`docs/PLAN.md` bagian 41).
 
 ## Cara kerjanya
 

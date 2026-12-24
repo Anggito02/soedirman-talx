@@ -14,6 +14,11 @@ for (const path of ["/beranda", "/rekam", "/unggah"]) {
   });
 }
 
+test("halaman persetujuan OAuth membawa tamu masuk lalu kembali", async ({ page }) => {
+  await page.goto("/oauth/authorize?response_type=code&client_id=00000000-0000-4000-8000-000000000000&redirect_uri=https%3A%2F%2Fa.test%2Fcb");
+  await expect(page).toHaveURL(/\/masuk\?next=%2Foauth%2Fauthorize/);
+});
+
 test("Kelola Link dan API link berbagi menolak tamu", async ({ page, request }) => {
   const id = "00000000-0000-4000-8000-000000000000";
   await page.goto(`/rekaman/${id}/link`);
@@ -67,6 +72,18 @@ test("API umpan balik dan preferensi summary menolak tamu", async ({ request }) 
     const res = await request.fetch(path, { method, data: method === "DELETE" ? undefined : {} });
     expect([401, 403]).toContain(res.status());
   }
+  // OAuth (docs/PLAN.md bagian 41.2): persetujuan dan pencabutan butuh login; endpoint token butuh kredensial aplikasi.
+  const consent = await request.post("/api/oauth/authorize", { data: {} });
+  expect([401, 403]).toContain(consent.status());
+  const disconnect = await request.delete(`/api/pengaturan/aplikasi/${fake}`);
+  expect([401, 403]).toContain(disconnect.status());
+  const token = await request.post("/api/oauth/token", { form: { grant_type: "authorization_code", code: "x" } });
+  expect(token.status()).toBe(401);
+  expect((await token.json()).error).toBe("invalid_client");
+  const wrongSecret = await request.post("/api/oauth/token", {
+    form: { grant_type: "refresh_token", refresh_token: "x", client_id: fake, client_secret: "salah" },
+  });
+  expect(wrongSecret.status()).toBe(401);
 });
 
 test("API Collective Brain menolak tamu, dan tautan undangan mengarahkan tamu ke halaman masuk", async ({ page, request }) => {

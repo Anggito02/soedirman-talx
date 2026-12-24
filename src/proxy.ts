@@ -21,5 +21,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/beranda", "/rekam", "/unggah", "/masuk", "/daftar", "/pengaturan", "/rekaman/:path*", "/brain/:path*", "/undangan/:path*", "/bagikan/:path*"],
+  matcher: ["/", "/beranda", "/rekam", "/unggah", "/masuk", "/daftar", "/pengaturan", "/rekaman/:path*", "/brain/:path*", "/undangan/:path*", "/bagikan/:path*", "/oauth/:path*"],
 };

@@ -33,7 +33,8 @@ export async function readAsUser(databaseUrl: string, userId: string, query: Rea
 /**
  * Tanpa identitas pengguna (penerima link berbagi, Cron Trigger): berpindah ke `app_user` tanpa `app.user_id`, jadi
  * Row Level Security menolak semua baris. Hanya untuk memanggil fungsi SECURITY DEFINER yang memang publik
- * (`open_share_link`, `purge_share_links`; docs/PLAN.md bagian 27). Mengembalikan baris hasil `query`.
+ * (`open_share_link`, `purge_share_links`; docs/PLAN.md bagian 27) dan fungsi OAuth `oauth_*` yang memeriksa
+ * aplikasi lewat secret-nya (bagian 41.2). Mengembalikan baris hasil `query`.
  */
 export async function callAsAnonymous(databaseUrl: string, query: ReadQuery): Promise<unknown[]> {
   const client = neon(databaseUrl);

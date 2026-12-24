@@ -262,3 +262,27 @@ sequenceDiagram
 
 Halaman admin memeriksa peran lewat `requireAdmin` (404 bila tidak berhak), tetapi izin sebenarnya selalu diperiksa
 lagi oleh database: kebijakan `api_clients` dan fungsi `admin_*` (`docs/PLAN.md` bagian 41).
+
+## 11. Menghubungkan aplikasi lain (OAuth)
+
+```mermaid
+sequenceDiagram
+  participant A as Aplikasi lain
+  participant P as Pengguna
+  participant S as Soedirman-Talx
+  participant D as Database
+  A->>P: buka /oauth/authorize + code_challenge
+  P->>S: masuk (bila belum), lihat nama aplikasi dan izinnya
+  P->>S: Izinkan
+  S->>D: oauth_authorize: izin dicatat, kode 10 menit
+  S-->>A: redirect_uri?code=…&state=…
+  A->>S: POST /api/oauth/token (secret + code_verifier)
+  S->>D: oauth_exchange_code: secret, PKCE, redirect, sekali pakai
+  S-->>A: access_token 1 jam + refresh_token 30 hari
+  A->>S: POST /api/oauth/token (refresh_token)
+  S->>D: oauth_refresh: token lama dicabut, pasangan baru diberikan
+```
+
+Kode atau token refresh yang dipakai ulang mencabut seluruh rangkaiannya tanpa melempar galat, supaya pencabutan itu
+tidak ikut dibatalkan (migrasi `0042`). Mencabut izin di Pengaturan, menonaktifkan aplikasi, atau menonaktifkan akun
+langsung mematikan semua tokennya.

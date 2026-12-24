@@ -2,6 +2,8 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { readAdminRole } from "@/lib/admin/store";
+import { ConnectedApps } from "@/components/app/connected-apps";
+import { listConnectedApps } from "@/lib/oauth/store";
 import { InstallApp } from "@/components/app/install-app";
 import { LanguageSettings } from "@/components/app/language-switch";
 import { SummarySettings } from "@/components/app/summary-settings";
@@ -26,10 +28,11 @@ export default async function PengaturanPage() {
   const t = await getT();
   const { user, databaseUrl } = await requirePageUser();
   const theme = readTheme((await cookies()).get(THEME_COOKIE)?.value);
-  const [autoSummary, recordingTabs, adminRole] = await Promise.all([
+  const [autoSummary, recordingTabs, adminRole, connectedApps] = await Promise.all([
     readAutoSummary(databaseUrl, user.id),
     readRecordingTabs(databaseUrl, user.id),
     readAdminRole(databaseUrl, user.id),
+    listConnectedApps(databaseUrl, user.id),
   ]);
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-5 py-10 sm:px-8 lg:py-12">
@@ -79,6 +82,15 @@ export default async function PengaturanPage() {
           </p>
         </div>
         <InstallApp />
+      </section>
+      <section aria-labelledby="aplikasi-terhubung" className="flex flex-col gap-4 rounded-2xl border border-border bg-card px-5 py-5 sm:px-6">
+        <div>
+          <h2 id="aplikasi-terhubung" className="text-xl font-bold text-nila-pekat">
+            {t("Aplikasi terhubung")}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t("Aplikasi lain yang kamu izinkan merekam dan membaca intisari rekaman yang dibuatnya.")}</p>
+        </div>
+        <ConnectedApps initial={connectedApps} />
       </section>
       {adminRole && (
         <section aria-labelledby="admin" className="flex flex-col gap-4 rounded-2xl border border-border bg-card px-5 py-5 sm:px-6">

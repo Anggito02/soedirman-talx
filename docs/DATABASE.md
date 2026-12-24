@@ -19,6 +19,9 @@ erDiagram
   profiles ||--o{ daily_usage : ""
   profiles ||--o| admin_roles : ""
   profiles |o--o{ api_clients : membuat
+  profiles ||--o{ oauth_grants : mengizinkan
+  api_clients ||--o{ oauth_grants : ""
+  api_clients ||--o{ oauth_tokens : ""
   profiles {
     text id PK "sama dengan id Neon Auth"
     text name
@@ -40,6 +43,19 @@ erDiagram
     text secret_hash "SHA-256"
     text status "active, disabled"
     int daily_recording_limit
+  }
+  oauth_grants {
+    text user_id PK
+    uuid client_id PK
+    text_array scopes
+    timestamptz revoked_at
+  }
+  oauth_tokens {
+    text token_hash PK "SHA-256"
+    text kind "access, refresh"
+    uuid family_id "rangkaian rotasi"
+    timestamptz expires_at
+    timestamptz revoked_at
   }
   brains {
     uuid id PK
@@ -218,6 +234,10 @@ dihapus oleh rute `DELETE /api/recordings/[id]`.
 lewat `admin_grant` dan `admin_revoke`. Superadmin diisi lewat `scripts/set-superadmin.mjs`. `api_clients` hanya untuk
 admin dengan izin `apps`.
 
+**OAuth (bagian 41.2).** `oauth_codes` dan `oauth_tokens` tidak bisa dibaca atau ditulis aplikasi sama sekali, dan
+`oauth_grants` hanya bisa dibaca baris sendiri. Semua perubahan lewat fungsi `oauth_*`. Yang disimpan hanya hash
+SHA-256 kode dan token.
+
 ## 4. Cara mengakses
 
 ```mermaid
@@ -250,6 +270,10 @@ flowchart TD
 | `admin_can` | Izin admin (`apps`, `users`, `superadmin`); dipakai kebijakan `api_clients` |
 | `admin_users`, `admin_set_user_disabled` | Daftar pengguna untuk admin (tanpa isi rekaman) dan menonaktifkan akun |
 | `admin_list_admins`, `admin_grant`, `admin_revoke` | Mengelola admin, khusus superadmin |
+| `oauth_client_info`, `oauth_authorize` | Keterangan publik aplikasi; persetujuan pengguna dan kode otorisasi |
+| `oauth_exchange_code`, `oauth_refresh`, `oauth_revoke_token` | Endpoint token: memeriksa secret, PKCE, redirect, masa berlaku; memutar refresh dan mencabut rangkaian yang dipakai ulang |
+| `oauth_resolve_access` | Pemilik token akses yang masih sah (untuk API v1) |
+| `oauth_my_grants`, `oauth_revoke_grant` | "Aplikasi terhubung" di Pengaturan |
 
 ## 5. Mengubah skema
 

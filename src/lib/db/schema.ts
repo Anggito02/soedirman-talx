@@ -1098,3 +1098,75 @@ export const apiClients = pgTable(
     pgPolicy("api_clients_admin", { for: "all", using: sql`admin_can('apps')`, withCheck: sql`admin_can('apps')` }),
   ],
 ).enableRLS();
+
+/**
+ * Izin OAuth pengguna untuk satu aplikasi (docs/PLAN.md bagian 41.2). Pengguna hanya membaca izinnya sendiri; menulis
+ * lewat fungsi `oauth_authorize` dan `oauth_revoke_grant` (migrasi 0041).
+ */
+export const oauthGrants = pgTable(
+  "oauth_grants",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    clientId: uuid("client_id")
+      .notNull()
+      .references(() => apiClients.id, { onDelete: "cascade" }),
+    scopes: text("scopes").array().notNull().default(sql`'{}'::text[]`),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.clientId] }),
+    index("oauth_grants_client_idx").on(t.clientId),
+    pgPolicy("oauth_grants_self_read", { for: "select", using: sql`user_id = ${currentUser}` }),
+  ],
+).enableRLS();
+
+/** Kode otorisasi sekali pakai (10 menit). Hanya hash-nya yang disimpan; tidak terbaca aplikasi. */
+export const oauthCodes = pgTable(
+  "oauth_codes",
+  {
+    codeHash: text("code_hash").primaryKey(),
+    clientId: uuid("client_id")
+      .notNull()
+      .references(() => apiClients.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    redirectUri: text("redirect_uri").notNull(),
+    scopes: text("scopes").array().notNull(),
+    codeChallenge: text("code_challenge").notNull(),
+    /** Rangkaian token hasil kode ini; dicabut semua bila kodenya dipakai ulang. */
+    familyId: uuid("family_id"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("oauth_codes_expires_idx").on(t.expiresAt)],
+).enableRLS();
+
+/** Token akses (1 jam) dan refresh (30 hari). Hanya hash-nya yang disimpan; tidak terbaca aplikasi. */
+export const oauthTokens = pgTable(
+  "oauth_tokens",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    kind: text("kind").notNull(),
+    clientId: uuid("client_id")
+      .notNull()
+      .references(() => apiClients.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    scopes: text("scopes").array().notNull(),
+    familyId: uuid("family_id").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("oauth_tokens_kind_valid", sql`kind in ('access', 'refresh')`),
+    index("oauth_tokens_family_idx").on(t.familyId),
+    index("oauth_tokens_user_client_idx").on(t.userId, t.clientId),
+  ],
+).enableRLS();

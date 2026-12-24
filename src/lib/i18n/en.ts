@@ -1770,4 +1770,42 @@ export const EN: Record<string, string> = {
     "Read recording status and highlights",
   "Akun ini dinonaktifkan admin.":
     "An admin disabled this account.",
+  "Aplikasi terhubung":
+    "Connected apps",
+  "Aplikasi lain yang kamu izinkan merekam dan membaca intisari rekaman yang dibuatnya.":
+    "Other apps you allowed to record and read the highlights of the recordings they create.",
+  "Aplikasi atau alamat kembali tidak dikenal.":
+    "Unknown app or return address.",
+  "Aplikasi tidak ditemukan.":
+    "App not found.",
+  "Hubungkan aplikasi":
+    "Connect an app",
+  "Permintaan izin tidak valid":
+    "Invalid permission request",
+  "Aplikasi ini tidak terdaftar, sedang dinonaktifkan, atau alamat kembalinya tidak cocok. Hubungi pembuat aplikasi tersebut.":
+    "This app isn't registered, is disabled, or its return address doesn't match. Contact the app's developer.",
+  "Akun yang dinonaktifkan admin tidak bisa menghubungkan aplikasi.":
+    "An account disabled by an admin can't connect apps.",
+  "{nama} ingin mengakses akun Soedirman-Talx-mu":
+    "{nama} wants to access your Soedirman-Talx account",
+  "Aplikasi ini akan bisa:":
+    "This app will be able to:",
+  "Aplikasi ini hanya bisa membaca rekaman yang dibuatnya sendiri, bukan rekaman dan brain-mu yang lain. Izin bisa dicabut kapan saja di Pengaturan.":
+    "This app can only read the recordings it creates, not your other recordings or brains. You can revoke access anytime in Settings.",
+  "Masuk sebagai {email}":
+    "Signed in as {email}",
+  "Cabut izin {nama}? Aplikasi itu langsung tidak bisa lagi merekam atau membaca intisari atas namamu.":
+    "Revoke {nama}'s access? The app immediately loses the ability to record or read highlights on your behalf.",
+  "Cabut izin":
+    "Revoke access",
+  "Izin gagal dicabut. Coba lagi.":
+    "Couldn't revoke access. Try again.",
+  "Belum ada aplikasi lain yang terhubung ke akunmu.":
+    "No other apps are connected to your account yet.",
+  "Terhubung sejak {tanggal}":
+    "Connected since {tanggal}",
+  "Persetujuan gagal dikirim. Coba lagi.":
+    "Couldn't send your answer. Try again.",
+  "Izinkan":
+    "Allow",
 };

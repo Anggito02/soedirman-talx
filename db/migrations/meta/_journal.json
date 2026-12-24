@@ -288,6 +288,20 @@
       "when": 1798008886101,
       "tag": "0040_admin_api_clients",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798013436911,
+      "tag": "0041_oauth",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798013744764,
+      "tag": "0042_oauth_reuse_revoke",
+      "breakpoints": true
     }
   ]
 }

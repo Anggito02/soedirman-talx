@@ -70,6 +70,7 @@ Semua rute ada di `src/app/api/`. Kecuali disebut lain, rute butuh login dan mem
 | `POST /api/pengaturan/bahasa` | Menyimpan bahasa antarmuka | Ya |
 | `POST /api/pengaturan/summary` | Menyalakan atau mematikan summary otomatis | Ya |
 | `POST /api/pengaturan/tab-rekaman` | Menyalakan atau mematikan tab halaman rekaman | Ya |
+| `DELETE /api/pengaturan/aplikasi/[clientId]` | Mencabut izin aplikasi terhubung beserta semua tokennya | Ya |
 | `GET /api/health` | Pemeriksaan hidup | Tidak |
 
 ## Admin
@@ -86,3 +87,27 @@ Semua butuh login. Izinnya dijaga database: tanpa izin yang sesuai jawabannya 40
 | `DELETE /api/admin/admin/[id]` | Mencabut peran admin | superadmin |
 
 Akun yang dinonaktifkan mendapat 403 "Akun ini dinonaktifkan admin." dari semua rute yang butuh login.
+
+## OAuth
+
+Server otorisasi OAuth 2.0 untuk aplikasi lain (`docs/PLAN.md` bagian 41.2). Semua balasan memakai `no-store`.
+
+| Rute | Kegunaan | Masuk dengan |
+|---|---|---|
+| `GET /oauth/authorize` | Halaman persetujuan. Parameter: `response_type=code`, `client_id`, `redirect_uri`, `scope`, `state`, `code_challenge`, `code_challenge_method=S256` | Sesi pengguna |
+| `POST /api/oauth/authorize` | Jawaban "Izinkan" atau "Tolak" dari halaman persetujuan; hanya dari situs sendiri (`Origin`) | Sesi pengguna |
+| `POST /api/oauth/token` | `grant_type=authorization_code` (`code`, `redirect_uri`, `code_verifier`) atau `refresh_token` | `client_secret_basic` atau `client_secret_post` |
+| `POST /api/oauth/revoke` | Mencabut token beserta rangkaiannya (RFC 7009); token tak dikenal tetap 200 | `client_secret_basic` atau `client_secret_post` |
+
+Contoh menukar kode:
+
+```http
+POST /api/oauth/token
+Authorization: Basic base64(client_id:client_secret)
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=authorization_code&code=stx_code_…&redirect_uri=https%3A%2F%2Faplikasi.example.com%2Fcallback&code_verifier=…
+```
+
+Jawaban: `{ "access_token": "stx_at_…", "token_type": "Bearer", "expires_in": 3600, "refresh_token": "stx_rt_…", "scope": "recordings:read" }`.
+Galat mengikuti RFC 6749: `invalid_client` (401), `invalid_grant`, `invalid_request`, `unsupported_grant_type` (400).

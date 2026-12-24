@@ -73,6 +73,7 @@ flowchart TD
   beranda --> brain["/brain/:id<br/>summary, peta, anggota, kamus"]
   beranda --> pengaturan["/pengaturan"]
   pengaturan -->|"hanya admin"| admin["/admin<br/>aplikasi API, pengguna, admin"]
+  luar["Aplikasi lain"] -.->|"OAuth"| izin["/oauth/authorize<br/>persetujuan"]
   rekam --> rekaman
   unggah --> rekaman
   brain --> rekaman
@@ -189,7 +190,9 @@ Nomor FR dipakai sebagai rujukan. Kolom "Kode" menunjuk pintu masuk utamanya.
 | FR-91 | Admin `apps` mendaftarkan aplikasi lain: nama, alamat redirect (https), izin, dan batas rekaman per hari. Secret tampil sekali dan disimpan sebagai hash; bisa dibuat ulang dan aplikasinya bisa dinonaktifkan | `src/components/admin/client-manager.tsx`, `src/lib/admin/store.ts` |
 | FR-92 | Admin `users` melihat daftar pengguna (nama, email, pemakaian hari ini, jumlah rekaman) dan menonaktifkan akun. Akun nonaktif ditolak database untuk semua data; Beranda menjelaskannya | `src/app/(app)/admin/pengguna/`, migrasi `0040` |
 | FR-93 | Superadmin mengangkat admin lewat email dan mencabutnya | `src/components/admin/admin-manager.tsx` |
-| FR-94 | (Direncanakan) Aplikasi lain menghubungkan akun pengguna lewat OAuth 2.0, merekam lewat mikrofon perangkatnya, lalu membaca status dan intisari rekaman yang dibuatnya | `docs/PLAN.md` bagian 41 |
+| FR-94 | (Direncanakan, tahap 3) Aplikasi lain merekam lewat mikrofon perangkatnya, lalu membaca status dan intisari rekaman yang dibuatnya | `docs/PLAN.md` bagian 41 |
+| FR-95 | Aplikasi lain menghubungkan akun pengguna lewat OAuth 2.0 dengan PKCE: pengguna melihat nama aplikasi dan izinnya, lalu mengizinkan atau menolak. Token akses 1 jam, token refresh 30 hari dan diputar | `src/app/oauth/authorize/`, `src/app/api/oauth/` |
+| FR-96 | Pengaturan → "Aplikasi terhubung" menampilkan aplikasi yang diberi izin, dan "Cabut izin" langsung mematikan semua tokennya | `src/components/app/connected-apps.tsx` |
 
 ## 6. Status rekaman
 
@@ -256,6 +259,8 @@ Dijaga oleh Row Level Security di database, bukan hanya oleh tampilan. Rincianny
 9. Link berbagi hanya memuat salinan summary dan peta.
 10. Admin hanya melihat nama, email, dan angka pemakaian pengguna, tidak pernah isi rekaman.
 11. Akun yang dinonaktifkan admin tidak bisa membaca atau menulis data apa pun.
+12. Aplikasi lain hanya memegang token yang dibuat atas izin pengguna; mencabut izin, menonaktifkan aplikasi, atau
+    menonaktifkan akun langsung mematikan tokennya.
 
 ## 9. Kebutuhan nonfungsional
 
