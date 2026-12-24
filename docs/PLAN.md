@@ -85,9 +85,9 @@ Cloudflare. Perlu dipantau: log `[ai] kunci atau saldo DeepSeek bermasalah` (sal
      23 Desember 2026 (`main` = `ec633bd`): brain, saran koneksi, dan rekap suara di bawah Inti, penilaian summary di
      paling bawah, tab Brain dan Rekap dihapus. Belum diuji di produksi: tab Pembicara pada rekaman panjang dan sakelar
      tab di Pengaturan;
-   - **Bagian 41 tahap 1 (peran admin, akun nonaktif, aplikasi API, halaman `/admin`)** dan **tahap 2 (OAuth: halaman
-     persetujuan, endpoint token dan pencabutan, "Aplikasi terhubung")** selesai di `fase-1`, belum di-merge.
-     Migrasi `0040`–`0042` sudah dijalankan, dan akun pemilik sudah superadmin. Berikutnya: tahap 3 (API v1);
+   - **Bagian 41 tahap 1–3 (admin, OAuth, dan API v1)** selesai di `fase-1`, belum di-merge. Migrasi `0040`–`0043`
+     sudah dijalankan, dan akun pemilik sudah superadmin. Berikutnya: release-gate, lalu izin merge. Kelak (tahap 4):
+     klien publik untuk aplikasi HP tanpa server, SSO, scope tambahan, dan pembatasan laju per detik;
    - **Bagian 38 masuk produksi 18 Desember 2026** (`main` = `3b071e3` sejak 19 Desember 2026, termasuk perbaikan temuan uji produksi, `src/proxy.ts`, dan tombol peta konsep yang disatukan): segel versi AI (MEDIUM `asli`), temuan LOW
      lama, pembaruan alat pengembangan, dan perbaikan semua temuan release-gate-nya. Migrasi `0036` dan `0037` sudah
      dijalankan. Diuji di produksi 18 Desember 2026 (lulus): dialog konfirmasi penyunting peta, modal Bagikan,
@@ -2514,8 +2514,9 @@ lewat tanya jawab:
 - **Jenis aplikasi:** aplikasi dengan server sendiri (klien rahasia: `client_secret` + PKCE) lebih dulu. Aplikasi HP atau
   desktop tanpa server (klien publik, PKCE tanpa secret) menyusul.
 - **Merekam:** aplikasi merekam lewat mikrofon perangkatnya, lalu mengirim audio per potongan selama rekaman berjalan,
-  memakai alur potongan yang sama dengan perekam web: buat rekaman, unggah potongan ke R2 lewat tautan bertanda tangan,
-  lalu selesaikan. Batas 5 jam audio per hari, transkripsi bergiliran, ukuran, dan pemeriksaan jenis file tetap berlaku.
+  memakai alur potongan yang sama dengan perekam web: buat rekaman, unggah potongan lewat Worker (yang memeriksa isi
+  dan ukuran sebelum menyimpan ke R2), lalu selesaikan. (Koreksi 24 Desember 2026: alur yang ada tidak memakai tautan R2
+  bertanda tangan.) Batas 5 jam audio per hari, transkripsi bergiliran, ukuran, dan pemeriksaan jenis file tetap berlaku.
   Rekaman masuk ke Main Brain pengguna seperti rekaman biasa, dengan label sumber aplikasinya.
 - **Jangkauan baca:** aplikasi hanya membaca rekaman yang dibuatnya sendiri, beserta versi summary-nya di Team Brain
   tempat rekaman itu dimuat. Rekaman lain milik pengguna tidak terbaca. (Tafsiran ini perlu dikonfirmasi pemilik.)
@@ -2582,3 +2583,31 @@ Rancangan teknis server otorisasi, mengikuti OAuth 2.0 (RFC 6749), PKCE (RFC 763
 - **Pengaturan → "Aplikasi terhubung":** daftar aplikasi yang diberi izin, dengan tombol "Cabut izin" yang mencabut izin
   dan semua tokennya.
 - **CSRF:** persetujuan dikirim sebagai JSON dari halaman sendiri, dan rute memeriksa header `Origin`.
+
+### 41.3 Tahap 3: API v1 (24 Desember 2026)
+
+Semua rute `/api/v1/…` memakai token akses OAuth di header `Authorization: Bearer stx_at_…`. Token diperiksa lewat
+`oauth_resolve_access`, lalu semua kueri berjalan atas nama penggunanya (`readAsUser`/`withUser`), jadi Row Level
+Security tetap berlaku. Di atas itu, aplikasi hanya melihat rekaman yang dibuatnya sendiri (`recordings.client_id`).
+
+| Rute | Scope | Kegunaan |
+|---|---|---|
+| `POST /api/v1/recordings` | `recordings:write` | Membuat rekaman. Header `Idempotency-Key` membuat percobaan ulang mengembalikan rekaman yang sama |
+| `PUT /api/v1/recordings/{id}/chunks/{seq}` | `recordings:write` | Mengunggah satu potongan audio (sama dengan perekam web) |
+| `POST /api/v1/recordings/{id}/finish` | `recordings:write` | Menutup unggahan dan memulai pemrosesan |
+| `GET /api/v1/recordings` | `recordings:read` | Daftar rekaman buatan aplikasi ini, terbaru dulu, dengan `cursor` |
+| `GET /api/v1/recordings/{id}` | `recordings:read` | Status dan kemajuan; `Retry-After` selama diproses |
+| `GET /api/v1/recordings/{id}/intisari` | `recordings:read` | Data rekaman, Inti, poin kunci dengan cap waktu, dan mind map (pohon JSON). `?brain=` untuk versi Team Brain |
+| `GET /api/v1/openapi.json` | tanpa token | Spesifikasi OpenAPI 3.1 |
+
+- **Isi intisari** sama dengan yang dilihat pengguna: nama pembicara diterapkan, dan mind map memakai suntingan
+  pengguna bila ada, selain itu mind map susunan AI. Versi Team Brain hanya untuk Collective Brain yang memuat rekaman
+  itu dan sudah punya summary versinya.
+- **Jatah:** batas rekaman per hari milik aplikasi (`api_clients.daily_recording_limit`, untuk semua penggunanya)
+  dihitung lewat fungsi `api_client_recordings_today`, ditambah jatah harian pengguna dan batas 5 jam audio yang sudah
+  ada. Pembatasan laju per detik belum dibuat; jatah harian yang menjadi pengaman biaya selama fase testing.
+- **Galat:** RFC 9457 (`application/problem+json`) dengan `code` yang stabil, misalnya `invalid_token` (401),
+  `insufficient_scope` (403), `not_found` (404), `quota_exceeded` (429).
+- **Kolom baru di `recordings`:** `client_id` (aplikasi pembuat, `null` untuk rekaman dari web) dan `client_request_id`
+  (kunci idempoten, unik per aplikasi). Label sumber aplikasi tampil di halaman rekaman.
+

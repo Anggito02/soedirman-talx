@@ -1808,4 +1808,6 @@ export const EN: Record<string, string> = {
     "Couldn't send your answer. Try again.",
   "Izinkan":
     "Allow",
+  "Direkam lewat {aplikasi}.":
+    "Recorded with {aplikasi}.",
 };

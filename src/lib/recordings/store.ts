@@ -23,11 +23,29 @@ export interface CreateRecordingInput {
   inMainBrain: boolean;
   /** Brain tambahan (bagian 26). */
   brainIds: string[];
+  /** Rekaman dari aplikasi Open API (docs/PLAN.md bagian 41.3): aplikasinya dan kunci idempotennya. */
+  client?: { id: string; requestId: string | null };
 }
+
+/** Jatah harian aplikasi Open API sudah habis (docs/PLAN.md bagian 41.3). */
+export class AppQuotaExceeded extends Error {}
 
 /** Membuat rekaman kosong dan keanggotaan brain-nya. `null` bila batas harian sudah tercapai (bagian 39). */
 export async function insertRecording(databaseUrl: string, userId: string, input: CreateRecordingInput): Promise<string | null> {
   return withUser(databaseUrl, userId, async (tx) => {
+    const client = input.client;
+    if (client) {
+      // Percobaan ulang dengan kunci yang sama mengembalikan rekaman yang sudah dibuat, tanpa memakai jatah lagi.
+      if (client.requestId) {
+        const [existing] = await tx
+          .select({ id: recordings.id })
+          .from(recordings)
+          .where(and(eq(recordings.clientId, client.id), eq(recordings.clientRequestId, client.requestId), eq(recordings.ownerId, userId)));
+        if (existing) return existing.id;
+      }
+      const left = await tx.execute(sql`select api_client_quota_left(${client.id}::uuid) as n`);
+      if (!(z.object({ n: z.number().nullable() }).parse(left.rows[0]).n ?? 0)) throw new AppQuotaExceeded();
+    }
     if (!(await takeRecordingQuota(tx, userId))) return null;
     // Summary langsung diminta hanya bila "Buat summary otomatis" menyala (docs/PLAN.md bagian 29). Kolomnya selalu
     // diisi di sini, karena bawaan kolom (now()) hanya untuk rekaman dari kode lama.
@@ -42,6 +60,8 @@ export async function insertRecording(databaseUrl: string, userId: string, input
         languageHint: input.languageHint,
         originalFilename: input.originalFilename,
         layout: input.layout,
+        clientId: client?.id ?? null,
+        clientRequestId: client?.requestId ?? null,
         summaryRequestedAt: profile?.autoSummary ? new Date() : null,
         ...(input.recordedAt ? { recordedAt: input.recordedAt } : {}),
       })
@@ -135,14 +155,14 @@ export async function readProgress(databaseUrl: string, userId: string, recordin
   return firstRow(progressRow, rows);
 }
 
-const ownRow = z.object({ status: z.string(), layout: z.string() });
+const ownRow = z.object({ status: z.string(), layout: z.string(), client_id: z.string().nullable() });
 
 /** Status dan tata letak rekaman milik pengguna sendiri; `null` juga untuk rekaman yang hanya dibagikan kepadanya. */
 export async function readOwnRecording(databaseUrl: string, userId: string, recordingId: string): Promise<z.infer<typeof ownRow> | null> {
   const rows = await readAsUser(
     databaseUrl,
     userId,
-    (sql) => sql`select status, layout from recordings where id = ${recordingId} and owner_id = ${userId}`,
+    (sql) => sql`select status, layout, client_id from recordings where id = ${recordingId} and owner_id = ${userId}`,
   );
   return firstRow(ownRow, rows);
 }

@@ -286,3 +286,33 @@ sequenceDiagram
 Kode atau token refresh yang dipakai ulang mencabut seluruh rangkaiannya tanpa melempar galat, supaya pencabutan itu
 tidak ikut dibatalkan (migrasi `0042`). Mencabut izin di Pengaturan, menonaktifkan aplikasi, atau menonaktifkan akun
 langsung mematikan semua tokennya.
+
+## 12. Merekam dari aplikasi lain (API v1)
+
+```mermaid
+sequenceDiagram
+  participant A as Aplikasi lain
+  participant V as Rute /api/v1
+  participant D as Database
+  participant R2 as R2
+  participant W as RecordingPipeline
+  A->>V: POST /recordings (Bearer, Idempotency-Key)
+  V->>D: oauth_resolve_access, lalu jatah aplikasi dan jatah pengguna
+  V-->>A: 201 id dan layout
+  loop tiap potongan
+    A->>V: PUT /recordings/{id}/chunks/{seq}
+    V->>V: acceptChunk: ukuran, jenis dari isi, milik aplikasi ini
+    V->>R2: simpan audio
+  end
+  A->>V: POST /recordings/{id}/finish
+  V->>W: mulai Workflow (sama dengan rekaman web)
+  loop polling
+    A->>V: GET /recordings/{id}
+    V-->>A: status + Retry-After
+  end
+  A->>V: GET /recordings/{id}/intisari
+  V-->>A: Inti, poin kunci, mind map
+```
+
+Perekam web dan API v1 memakai fungsi unggah yang sama (`src/lib/recordings/chunk-upload.ts`), jadi pemeriksaan
+ukuran dan jenis file tidak bisa berbeda.

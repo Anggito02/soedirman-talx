@@ -238,6 +238,10 @@ admin dengan izin `apps`.
 `oauth_grants` hanya bisa dibaca baris sendiri. Semua perubahan lewat fungsi `oauth_*`. Yang disimpan hanya hash
 SHA-256 kode dan token.
 
+**API v1 (bagian 41.3).** `recordings.client_id` mencatat aplikasi pembuat rekaman (`null` untuk rekaman dari web)
+dan `recordings.client_request_id` kunci idempotennya (unik per aplikasi). Aplikasi hanya membaca rekaman dengan
+`client_id` miliknya, di atas Row Level Security pemilik rekaman.
+
 ## 4. Cara mengakses
 
 ```mermaid
@@ -274,6 +278,7 @@ flowchart TD
 | `oauth_exchange_code`, `oauth_refresh`, `oauth_revoke_token` | Endpoint token: memeriksa secret, PKCE, redirect, masa berlaku; memutar refresh dan mencabut rangkaian yang dipakai ulang |
 | `oauth_resolve_access` | Pemilik token akses yang masih sah (untuk API v1) |
 | `oauth_my_grants`, `oauth_revoke_grant` | "Aplikasi terhubung" di Pengaturan |
+| `api_client_quota_left`, `api_client_name` | Sisa jatah harian aplikasi (semua penggunanya); nama aplikasi untuk label sumber rekaman |
 
 ## 5. Mengubah skema
 

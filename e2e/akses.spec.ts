@@ -84,6 +84,23 @@ test("API umpan balik dan preferensi summary menolak tamu", async ({ request }) 
     form: { grant_type: "refresh_token", refresh_token: "x", client_id: fake, client_secret: "salah" },
   });
   expect(wrongSecret.status()).toBe(401);
+  // API v1 (docs/PLAN.md bagian 41.3): tanpa token Bearer selalu 401 problem+json; spesifikasinya publik.
+  for (const [method, path] of [
+    ["GET", "/api/v1/recordings"],
+    ["POST", "/api/v1/recordings"],
+    ["GET", `/api/v1/recordings/${fake}`],
+    ["PUT", `/api/v1/recordings/${fake}/chunks/0`],
+    ["POST", `/api/v1/recordings/${fake}/finish`],
+    ["GET", `/api/v1/recordings/${fake}/intisari`],
+  ] as const) {
+    const res = await request.fetch(path, { method, headers: { authorization: "Bearer stx_at_palsu" } });
+    expect(res.status()).toBe(401);
+    expect(res.headers()["content-type"]).toContain("application/problem+json");
+    expect((await res.json()).code).toBe("invalid_token");
+  }
+  const spec = await request.get("/api/v1/openapi.json");
+  expect(spec.status()).toBe(200);
+  expect((await spec.json()).openapi).toBe("3.1.0");
 });
 
 test("API Collective Brain menolak tamu, dan tautan undangan mengarahkan tamu ke halaman masuk", async ({ page, request }) => {

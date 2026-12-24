@@ -86,7 +86,9 @@ export default async function RekamanPage({ params, searchParams }: Props) {
               <StatusBadge status={recording.status} />
               <span>
                 {t(SESSION_LABEL[recording.sessionType])}, {formatDate(recording.recordedAt, t)}, {formatDuration(recording.durationMs, t)}.{" "}
-                {recording.source === "recorded"
+                {recording.clientName
+                  ? t("Direkam lewat {aplikasi}.", { aplikasi: recording.clientName })
+                  : recording.source === "recorded"
                   ? t("Rekam langsung.")
                   : recording.originalFilename
                     ? t("Di-upload dari {v0}.", { v0: recording.originalFilename })

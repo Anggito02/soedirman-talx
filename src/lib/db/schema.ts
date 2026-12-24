@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { RECORDING_STATUSES } from "@/lib/recordings/status";
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
@@ -306,10 +307,16 @@ export const recordings = pgTable(
      * menyusun ulang, bukan selesai dengan summary lama.
      */
     resummaryPending: boolean("resummary_pending").notNull().default(false),
+    /** Aplikasi Open API yang membuat rekaman ini (docs/PLAN.md bagian 41.3); `null` untuk rekaman dari web. */
+    clientId: uuid("client_id").references((): AnyPgColumn => apiClients.id, { onDelete: "set null" }),
+    /** Kunci idempoten dari header `Idempotency-Key`, unik per aplikasi. */
+    clientRequestId: text("client_request_id"),
     ...timestamps,
   },
   (t) => [
     index("recordings_owner_created_idx").on(t.ownerId, t.createdAt),
+    index("recordings_client_created_idx").on(t.clientId, t.createdAt).where(sql`client_id is not null`),
+    uniqueIndex("recordings_client_request_idx").on(t.clientId, t.clientRequestId).where(sql`client_request_id is not null`),
     // Cari judul dengan `ilike '%…%'` (docs/PLAN.md bagian 32); butuh ekstensi pg_trgm (migrasi 0027).
     index("recordings_title_trgm_idx").using("gin", t.title.op("gin_trgm_ops")),
     pgPolicy("recordings_owner", {

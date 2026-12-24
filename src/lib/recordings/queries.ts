@@ -87,6 +87,7 @@ const headerRow = listRow.extend({
   layout: z.enum(["standalone", "stream"]),
   mine: z.boolean(),
   has_summary: z.boolean(),
+  client_name: z.string().nullable(),
 });
 
 export interface RecordingHeader {
@@ -104,6 +105,8 @@ export interface RecordingHeader {
   mine: boolean;
   /** Summary dasar (Main Brain pemilik) sudah ada. */
   hasSummary: boolean;
+  /** Nama aplikasi Open API yang membuat rekaman ini (docs/PLAN.md bagian 41.3); `null` untuk rekaman dari web. */
+  clientName: string | null;
 }
 
 /**
@@ -117,7 +120,8 @@ export async function getRecordingHeader(databaseUrl: string, userId: string, re
     (sql) => sql`select r.id, r.title, r.status, r.session_type, r.duration_ms, r.recorded_at, r.progress, r.error, r.source,
                         r.original_filename, r.layout, r.owner_id = current_setting('app.user_id', true) as mine,
                         exists (select 1 from summaries s join brains b on b.id = s.brain_id and b.type = 'main'
-                                where s.recording_id = r.id) as has_summary
+                                where s.recording_id = r.id) as has_summary,
+                        case when r.client_id is not null then api_client_name(r.client_id) end as client_name
                  from recordings r where r.id = ${recordingId}`,
   );
   if (rows.length === 0) return null;
@@ -136,6 +140,7 @@ export async function getRecordingHeader(databaseUrl: string, userId: string, re
     layout: r.layout,
     mine: r.mine,
     hasSummary: r.has_summary,
+    clientName: r.client_name,
   };
 }
 

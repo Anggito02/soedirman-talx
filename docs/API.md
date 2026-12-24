@@ -111,3 +111,22 @@ grant_type=authorization_code&code=stx_code_…&redirect_uri=https%3A%2F%2Faplik
 
 Jawaban: `{ "access_token": "stx_at_…", "token_type": "Bearer", "expires_in": 3600, "refresh_token": "stx_rt_…", "scope": "recordings:read" }`.
 Galat mengikuti RFC 6749: `invalid_client` (401), `invalid_grant`, `invalid_request`, `unsupported_grant_type` (400).
+
+## API v1 untuk aplikasi lain
+
+Butuh token akses OAuth di `Authorization: Bearer stx_at_…` (`docs/PLAN.md` bagian 41.3). Aplikasi hanya melihat
+rekaman yang dibuatnya sendiri. Spesifikasi lengkap: `GET /api/v1/openapi.json` (OpenAPI 3.1, publik).
+
+| Rute | Scope | Kegunaan |
+|---|---|---|
+| `POST /api/v1/recordings` | `recordings:write` | Membuat rekaman; `Idempotency-Key` membuat percobaan ulang aman |
+| `PUT /api/v1/recordings/{id}/chunks/{seq}` | `recordings:write` | Mengunggah satu potongan audio (`?startMs=&endMs=`), paling besar 25 MB |
+| `POST /api/v1/recordings/{id}/finish` | `recordings:write` | Menutup unggahan dan memulai pemrosesan (202) |
+| `GET /api/v1/recordings` | `recordings:read` | Daftar rekaman buatan aplikasi ini (`?limit=`, `?cursor=`) |
+| `GET /api/v1/recordings/{id}` | `recordings:read` | Status dan kemajuan; `Retry-After` selama diproses |
+| `GET /api/v1/recordings/{id}/intisari` | `recordings:read` | Data rekaman, Inti, poin kunci, mind map; `?brain=` untuk versi Team Brain |
+| `GET /api/v1/openapi.json` | — | Spesifikasi OpenAPI |
+
+Galat memakai RFC 9457 (`application/problem+json`) dengan `code` stabil: `invalid_token` (401), `insufficient_scope`
+(403), `not_found` (404), `conflict` (409), `summary_unavailable` (409), `payload_too_large` (413), `unsupported_media`
+(415), `quota_exceeded` dan `app_quota_exceeded` (429).

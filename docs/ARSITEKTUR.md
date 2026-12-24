@@ -116,6 +116,7 @@ Panahnya berarti "memakai", dan hanya hubungan utama yang digambar.
 | `auth/`, `account/` | Sesi login; pembuatan profil dan Main Brain |
 | `admin/` | Peran admin, aplikasi API dan secret-nya, daftar pengguna untuk admin |
 | `oauth/` | Server otorisasi OAuth 2.0: PKCE, token, endpoint token, aplikasi terhubung |
+| `api-v1/` | API untuk aplikasi lain: pembungkus token Bearer (`v1Route`), intisari, dan dokumen OpenAPI |
 | `api/` | Pembungkus rute (`userRoute`), pembaca isi permintaan, bentuk galat |
 | `db/` | Skema Drizzle, `withUser`, `readAsUser`, `firstRow` |
 | `i18n/`, `theme/`, `pwa/`, `security/` | Bahasa, tema, pemakaian di HP, header keamanan |

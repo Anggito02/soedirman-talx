@@ -190,9 +190,11 @@ Nomor FR dipakai sebagai rujukan. Kolom "Kode" menunjuk pintu masuk utamanya.
 | FR-91 | Admin `apps` mendaftarkan aplikasi lain: nama, alamat redirect (https), izin, dan batas rekaman per hari. Secret tampil sekali dan disimpan sebagai hash; bisa dibuat ulang dan aplikasinya bisa dinonaktifkan | `src/components/admin/client-manager.tsx`, `src/lib/admin/store.ts` |
 | FR-92 | Admin `users` melihat daftar pengguna (nama, email, pemakaian hari ini, jumlah rekaman) dan menonaktifkan akun. Akun nonaktif ditolak database untuk semua data; Beranda menjelaskannya | `src/app/(app)/admin/pengguna/`, migrasi `0040` |
 | FR-93 | Superadmin mengangkat admin lewat email dan mencabutnya | `src/components/admin/admin-manager.tsx` |
-| FR-94 | (Direncanakan, tahap 3) Aplikasi lain merekam lewat mikrofon perangkatnya, lalu membaca status dan intisari rekaman yang dibuatnya | `docs/PLAN.md` bagian 41 |
+| FR-94 | Aplikasi lain merekam lewat mikrofon perangkatnya (buat rekaman, unggah potongan, selesaikan), lalu membaca status dan intisari rekaman yang dibuatnya lewat API v1 dengan token OAuth | `src/app/api/v1/`, `src/lib/api-v1/` |
 | FR-95 | Aplikasi lain menghubungkan akun pengguna lewat OAuth 2.0 dengan PKCE: pengguna melihat nama aplikasi dan izinnya, lalu mengizinkan atau menolak. Token akses 1 jam, token refresh 30 hari dan diputar | `src/app/oauth/authorize/`, `src/app/api/oauth/` |
 | FR-96 | Pengaturan → "Aplikasi terhubung" menampilkan aplikasi yang diberi izin, dan "Cabut izin" langsung mematikan semua tokennya | `src/components/app/connected-apps.tsx` |
+| FR-97 | Intisari API v1 memuat data rekaman, Inti, poin kunci dengan cap waktu, dan mind map (pohon JSON; suntingan pengguna bila ada), juga untuk versi Team Brain | `src/lib/api-v1/recordings.ts` |
+| FR-98 | Rekaman dari aplikasi lain masuk Main Brain pengguna dan diberi label "Direkam lewat {aplikasi}"; tiap aplikasi punya batas rekaman per hari | `src/lib/recordings/store.ts` |
 
 ## 6. Status rekaman
 

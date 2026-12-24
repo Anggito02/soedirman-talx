@@ -1,9 +1,9 @@
-import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { parseBody, userRoute } from "@/lib/api/route";
 import { jsonError } from "@/lib/api/server";
 import { getAccount } from "@/lib/account/bootstrap";
 import { recordingQuotaExceeded } from "@/lib/quota/route";
+import { decideLayout } from "@/lib/recordings/layout";
 import { insertRecording } from "@/lib/recordings/store";
 
 const createSchema = z.object({
@@ -19,15 +19,6 @@ const createSchema = z.object({
   // Masuk Main Brain (bagian 30). Klien lama tidak mengirimnya, jadi bawaannya tetap masuk.
   mainBrain: z.boolean().optional(),
 });
-
-/**
- * Tata letak satu aliran hanya dipakai bila transkripsinya Deepgram (docs/PLAN.md bagian 19); bahasa
- * Jawa dan Sunda tetap Whisper, yang butuh potongan berdiri sendiri.
- */
-function decideLayout(requested: "standalone" | "stream" | undefined, languageHint: string | null) {
-  const deepgram = Boolean(env.DEEPGRAM_API_KEY) && languageHint !== "jv" && languageHint !== "su";
-  return requested === "stream" && deepgram ? "stream" : "standalone";
-}
 
 /** Membuat rekaman kosong; audionya menyusul lewat PUT /api/recordings/[id]/chunks/[seq]. */
 export const POST = userRoute(async ({ request, user, db }) => {
