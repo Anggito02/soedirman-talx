@@ -88,6 +88,7 @@ export const PATCH = userRoute<{ id: string }>(async ({ request, params, user, d
 |---|---|---|
 | `npm run check` | Tipe, lint, dan tes unit | Sebelum setiap commit |
 | `npm run test:db` | Hak akses dan kueri terhadap Neon | Bila menyentuh database |
+| `npm run test:db:bersihkan` | Menampilkan sisa data tes database; `-- --hapus` untuk menghapusnya | Bila `test:db` gagal di tengah jalan (mis. koneksi putus) |
 | `npm run test:e2e` | Halaman dan penolakan tamu di Chrome | Sebelum rilis |
 | `npm run eval` | Mutu summary terhadap set uji | Bila instruksi atau model AI berubah |
 
@@ -96,6 +97,12 @@ Satu berkas tes database saja:
 ```powershell
 node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/db/quota.test.ts
 ```
+
+**Sisa data tes.** Tes database membuat profil dengan id `<awalan>-<13 digit waktu>-<nama>` dan menghapusnya lagi di
+`afterAll`. Bila tes terputus (sering karena koneksi ke Neon), sisanya tertinggal di database produksi. Lihat dulu
+dengan `npm run test:db:bersihkan`, lalu hapus dengan `npm run test:db:bersihkan -- --hapus`. Skrip ini hanya menyentuh
+profil berpola tes tanpa akun login dan bukan admin, serta aplikasi API tes yang tidak dibuat akun mana pun; ia berhenti
+bila ada audio di R2 yang terkait. Tes baru wajib memakai pola id yang sama supaya ikut terbersihkan.
 
 ## 7. Yang sering menjebak
 

@@ -95,7 +95,8 @@ Disepakati selama pengembangan; berlaku untuk akun atau model mana pun yang mela
 ## Hal yang mudah menjebak
 
 - **Database bersama:** server lokal (`npm run dev`) memakai database Neon yang sama dengan produksi. Data uji yang
-  dibuat di browser harus dihapus lagi. Migrasi (`node --env-file=.env.local node_modules/drizzle-kit/bin.cjs
+  dibuat di browser harus dihapus lagi. Bila `npm run test:db` gagal di tengah jalan, periksa sisanya dengan
+  `npm run test:db:bersihkan` lalu hapus dengan `-- --hapus`; tes baru wajib memakai pola id `<awalan>-${Date.now()}-<nama>`. Migrasi (`node --env-file=.env.local node_modules/drizzle-kit/bin.cjs
   migrate`) langsung berlaku di produksi, jadi migrasi harus bersifat menambah dan tidak merusak kode yang sedang
   berjalan.
 - **Jatah Workers AI:**
