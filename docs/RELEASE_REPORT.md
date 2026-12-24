@@ -1,5 +1,73 @@
 # Release Report — Soedirman-Talx
 
+## Tanda pemuatan dan perbaikan CI (24 Desember 2026)
+
+- **Commit:** `56c306a` di `fase-1`, dibandingkan dengan `2f0b794` (produksi). Cakupan: PLAN bagian 41.3 dan 42,
+  skrip `scripts/bersihkan-data-uji.mjs`, override `domutils ^4.1.2`, dan dokumen. Tidak ada migrasi.
+- **Vonis:** **NO-GO** (0 CRITICAL, 1 HIGH, 3 MEDIUM, 5 LOW)
+- **Tahap 1:**
+  - `npm run check` lulus (361 tes);
+  - `npm run build` lulus;
+  - Playwright lulus (15 dari 15);
+  - `npm audit --omit=dev --audit-level=high` lulus (0 high, 0 critical);
+  - tidak ada file rahasia yang dilacak git;
+  - `npm run test:db`: 171 dari 179 lulus di putaran penuh. Seluruh kegagalan adalah galat jaringan ke Neon (`fetch
+    failed`). Kesembilan berkas yang gagal lulus semua saat diulang satu per satu (103 tes). Sisa data dari putaran
+    yang putus sudah dihapus: 15 profil tes, 3 aplikasi API tes, termasuk dua admin tes yang tidak tertangkap skrip
+    (lihat MEDIUM 3).
+- **Tahap 2:** code-reviewer, security-reviewer (AMAN), react-reviewer, typescript-reviewer, performance-optimizer,
+  dan database-reviewer.
+
+### HIGH
+
+1. **`loading.tsx` baru mengubah redirect server menjadi redirect sisi klien di `/oauth/authorize` dan
+   `/undangan/[token]`.** `src/app/oauth/authorize/loading.tsx`, `src/app/undangan/[token]/loading.tsx`.
+   - **Bukti:** tamu yang membuka `/oauth/authorize?client_id=x&response_type=code` mendapat 307 ke `/masuk?next=…`
+     di produksi, tetapi 200 di lokal dengan `<meta http-equiv="refresh" content="1;url=/masuk">`. `/undangan/abc` sama.
+     `/admin`, `/pengaturan`, dan `/rekaman/[id]/link` tetap 307, karena pemeriksaannya ada di layout di atas
+     `loading.tsx`.
+   - **Dampak:** halaman persetujuan OAuth juga mengalihkan ke `redirect_uri` aplikasi lain (galat dan penolakan).
+     Dengan batas Suspense, pengalihan itu menjadi 200 dan meta refresh, bukan 302/307. Klien OAuth non-browser,
+     pemeriksa tautan, dan aturan OAuth tentang pengalihan lewat HTTP tidak lagi terpenuhi. Pengguna melihat kerangka
+     sekitar 1 detik sebelum dialihkan.
+   - **Saran:** hapus kedua `loading.tsx` itu, atau pindahkan pemeriksaan yang mengalihkan ke layout segmen, di atas
+     batas pemuatan. Tambahkan tes Playwright yang memeriksa status 307 tanpa mengikuti pengalihan.
+
+### MEDIUM
+
+1. **Bilah kemajuan menggantung 20 detik saat mengunduh rekap suara.** `src/components/recordings/recap-panel.tsx:136`
+   (dipicu `src/components/nav/navigation-progress.tsx:15-24`). Tautan "Unduh" satu origin tanpa atribut `download`,
+   dan server membalas `content-disposition: attachment`, jadi alamat tidak berganti. Saran: tambahkan `download`.
+2. **Bilah tetap jalan bila pengguna memilih Batal pada konfirmasi "Tetap pindah?" saat merekam.**
+   `src/components/nav/navigation-progress.tsx:52-55` bersama `src/lib/recordings/leave-guard.ts:25-32`. Listener
+   capture bilah terdaftar lebih dulu, jadi `preventDefault` dari leave-guard belum terlihat. Saran: leave-guard
+   mengirim kejadian "batal" yang mereset bilah, atau bilah memeriksa `defaultPrevented` setelah listener lain.
+3. **Skrip pembersih melewatkan sisa tes admin dan dua jenis sisa lain.** `scripts/bersihkan-data-uji.mjs:36-60`.
+   - Profil tes yang punya `admin_roles` (mis. superadmin tes `admin-…-sari`) dan aplikasi buatannya (`created_by`
+     terisi) dilewati tanpa pesan. Terbukti di putaran ini: dua profil admin tes dan satu aplikasi tertinggal dan
+     dihapus manual.
+   - Potongan palsu `uji/…` dari `collective.test.ts` dan `recordings.test.ts` dihitung sebagai audio R2, sehingga
+     seluruh pembersihan batal.
+   - Saran: ikutkan profil tes berpola yang admin (atau tampilkan terpisah), aplikasi yang `created_by`-nya profil
+     tes, dan abaikan `r2_key like 'uji/%'` dalam hitungan penghenti.
+
+### LOW
+
+1. Bilah tersangkut bila pengguna mengklik B lalu, sebelum B tampil, mengklik tautan ke halaman yang sedang tampil
+   (`navigation-progress.tsx:23`, `49-65`).
+2. `window.location.assign` di `auth-form.tsx:80`, `sign-out-button.tsx:26`, dan `consent-buttons.tsx:29` tidak
+   didahului `startNavigationProgress()`, padahal komentar `navigation-progress.tsx:9` memintanya.
+3. Pengaman audio skrip pembersih tidak memeriksa `recaps.r2_key`; rekap audio tes bisa meninggalkan objek R2.
+4. Skrip pembersih tidak memberi batas umur, jadi `--hapus` saat `npm run test:db` berjalan di tempat lain ikut
+   menghapus fixture yang sedang dipakai.
+5. Override `domutils` 3 ke 4 adalah lompatan versi mayor. Jalurnya hanya `@neondatabase/auth` → auth-ui →
+   react-email, yang tidak diimpor `src/`; build dan tes lulus.
+
+### Langkah berikutnya
+
+Dengan persetujuan pemilik: perbaiki HIGH 1 (dan MEDIUM bila disetujui), ulang release-gate, lalu merge ke `main`.
+Status 307 halaman OAuth dan undangan perlu dicek ulang setelah perbaikan, di lokal dan di produksi.
+
 ## Putaran kedua bagian 41 (24 Desember 2026)
 
 - **Commit:** `75e2e8c` di `fase-1`. Cakupan perbaikan: `aa38db3..75e2e8c`, migrasi `0044`–`0045` (sudah dijalankan).
