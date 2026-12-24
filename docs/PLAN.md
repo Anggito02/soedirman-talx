@@ -2603,6 +2603,10 @@ Security tetap berlaku. Di atas itu, aplikasi hanya melihat rekaman yang dibuatn
 | `GET /api/v1/recordings/{id}/intisari` | `recordings:read` | Data rekaman, Inti, poin kunci dengan cap waktu, dan mind map (pohon JSON). `?brain=` untuk versi Team Brain |
 | `GET /api/v1/openapi.json` | tanpa token | Spesifikasi OpenAPI 3.1 |
 
+- **Summary rekaman dari aplikasi lain mengikuti pengaturan pengguna** (keputusan pemilik 24 Desember 2026): disusun
+  langsung bila "Buat summary otomatis" menyala; bila mati, rekaman berhenti di `transcribed` sampai pengguna menekan
+  "Buat summary" di web. API v1 tidak punya rute untuk meminta summary. Panduan pengembang menyarankan pengguna aplikasi
+  lain menyalakan pengaturan itu (`docs/INTEGRASI-API.md` bagian 6).
 - **Isi intisari** sama dengan yang dilihat pengguna: nama pembicara diterapkan, dan mind map memakai suntingan
   pengguna bila ada, selain itu mind map susunan AI. Versi Team Brain hanya untuk Collective Brain yang memuat rekaman
   itu dan sudah punya summary versinya.
