@@ -11,6 +11,7 @@
 | [API.md](API.md) | Rute apa yang tersedia? |
 | [PANDUAN-KODE.md](PANDUAN-KODE.md) | Di mana kodenya, dan bagaimana mengubahnya? |
 | [PEMAKAIAN-AI.md](PEMAKAIAN-AI.md) | Model AI mana yang dipakai di tahap mana? |
+| [INTEGRASI-API.md](INTEGRASI-API.md) | Bagaimana aplikasi lain menghubungkan akun, merekam, dan membaca intisari lewat API? |
 
 Orang baru sebaiknya mulai dari FSD, lalu Arsitektur, lalu Panduan kode.
 

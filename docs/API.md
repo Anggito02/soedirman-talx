@@ -115,7 +115,8 @@ Galat mengikuti RFC 6749: `invalid_client` (401), `invalid_grant`, `invalid_requ
 ## API v1 untuk aplikasi lain
 
 Butuh token akses OAuth di `Authorization: Bearer stx_at_…` (`docs/PLAN.md` bagian 41.3). Aplikasi hanya melihat
-rekaman yang dibuatnya sendiri. Spesifikasi lengkap: `GET /api/v1/openapi.json` (OpenAPI 3.1, publik).
+rekaman yang dibuatnya sendiri. Spesifikasi lengkap: `GET /api/v1/openapi.json` (OpenAPI 3.1, publik). Panduan
+langkah demi langkah untuk pengembang aplikasi lain: [INTEGRASI-API.md](INTEGRASI-API.md).
 
 | Rute | Scope | Kegunaan |
 |---|---|---|

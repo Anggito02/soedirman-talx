@@ -76,7 +76,8 @@ Disepakati selama pengembangan; berlaku untuk akun atau model mana pun yang mela
   dengan kodenya, tidak boleh menyusul):
   - keputusan dan rancangan: `docs/PLAN.md` dulu, sebelum kode; status di bagian 0 setiap menutup pekerjaan;
   - fitur, batas, peran, atau status yang tampak bagi pengguna: `docs/FSD.md` (nomor FR baru bila perlu);
-  - rute API baru atau berubah: `docs/API.md`;
+  - rute API baru atau berubah: `docs/API.md`; untuk Open API (OAuth dan `/api/v1`) juga `docs/INTEGRASI-API.md` dan
+    `src/lib/api-v1/openapi.ts`;
   - tabel, kolom, fungsi database, atau hak akses: `docs/DATABASE.md` (termasuk diagram ER);
   - alur di balik tombol atau tahap pemrosesan: `docs/ALUR.md`;
   - modul, lapisan, atau aturan keamanan baru: `docs/ARSITEKTUR.md`;

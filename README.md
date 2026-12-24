@@ -12,7 +12,8 @@ summary berlapis, mind map, peta konsep, dan peta pengetahuan per brain. Antarmu
 - Membagikan summary lewat link berbatas waktu.
 - Halaman admin: superadmin dan admin per bidang mengelola aplikasi API dan pengguna.
 - Open API untuk aplikasi lain: menghubungkan akun lewat OAuth 2.0, merekam lewat API v1, dan membaca intisari
-  (Inti, poin kunci, mind map). Spesifikasi di `/api/v1/openapi.json`.
+  (Inti, poin kunci, mind map). Panduan pengembang di [docs/INTEGRASI-API.md](docs/INTEGRASI-API.md), spesifikasi di
+  `/api/v1/openapi.json`.
 
 ## Cara kerjanya
 
