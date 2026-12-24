@@ -1,5 +1,33 @@
 # Release Report — Soedirman-Talx
 
+## Putaran kedua bagian 41 (24 Desember 2026)
+
+- **Commit:** `75e2e8c` di `fase-1`. Cakupan perbaikan: `aa38db3..75e2e8c`, migrasi `0044`–`0045` (sudah dijalankan).
+- **Vonis:** **GO dengan catatan** (0 CRITICAL, 0 HIGH, 1 MEDIUM sisa, 4 LOW baru)
+- **Tahap 1:** `npm run check` lulus (361), build lulus. `npm run test:db`: 169 dari 179 lulus di putaran penuh; seluruh
+  kegagalan adalah galat jaringan ke Neon, dan berkas yang gagal lulus semua saat diulang (81 tes). Playwright: 14 dari 15
+  di putaran pertama (tes tombol bahasa di halaman masuk kehabisan waktu saat server masih dingin), 15 dari 15 saat
+  diulang. Tes database baru: kunci idempoten sama dari dua pengguna dan percobaan serentak, jatah aplikasi serentak dan
+  setelah rekaman dihapus, scope yang dicabut admin (juga setelah refresh), dan pembersihan kode serta token.
+- **Tahap 2:** code-reviewer, security-reviewer, database-reviewer, dan react-reviewer meninjau perbaikannya.
+  - **HIGH 1 serta MEDIUM 1–7 dan 9 diperbaiki.** Migrasi `0045` memperbaiki bug di `0044` yang ditemukan tes
+    (`ANY (subquery)` di `oauth_refresh`).
+  - **MEDIUM 8, sebagian:** intisari kini hanya menghitung peta konsep bila mind map pembelajaran memakainya, sama dengan
+    syarat `buildMindMap`. Rekaman pembelajaran yang punya bagian contoh dan belum disunting masih menghitungnya di
+    setiap permintaan, seperti halaman web. Risiko galat CPU 1102 untuk rekaman pembelajaran 3 jam belum diukur di
+    Workers.
+  - **LOW baru:**
+    1. kursor bertanggal mustahil (mis. `2026-99-99 99:99:99+00`) lolos validasi bentuk lalu menjadi 500. Pemeriksaan
+       `Date.parse` lama ikut terbuang oleh perbaikan kursor;
+    2. fokus jatuh ke body bila kotak secret ditutup saat formulir "Aplikasi baru" terbuka;
+    3. keberhasilan menyalin secret tidak lagi diumumkan andal ke pembaca layar;
+    4. fungsi `api_client_quota_left` tidak dipakai lagi (kode mati di database).
+  - Temuan LOW putaran pertama yang belum disentuh tetap tercatat di bawah.
+- **Langkah berikutnya:** dengan izin pemilik, merge `fase-1` ke `main`. Semua migrasi (`0040`–`0045`) sudah berjalan,
+  jadi kode baru bisa langsung di-deploy. Sesudahnya: ukur intisari rekaman pembelajaran panjang, lalu LOW di atas.
+
+## Putaran pertama bagian 41
+
 - **Tanggal:** 24 Desember 2026
 - **Commit:** `68825ef` di `fase-1`, dibandingkan dengan `ec633bd` (produksi)
 - **Cakupan:** PLAN bagian 41 tahap 1–3: peran admin dan halaman `/admin`, akun nonaktif (`set_app_user`), OAuth 2.0
