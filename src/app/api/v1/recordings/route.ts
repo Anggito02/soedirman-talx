@@ -30,6 +30,7 @@ export const POST = v1Route("recordings:write", async ({ request, grant, db }) =
       mainBrainId: account.mainBrain.id,
       inMainBrain: true,
       brainIds: [],
+      autoSummary: input.autoSummary,
       client: { id: grant.clientId, requestId: key },
     });
     if (id === null) return problem(429, "quota_exceeded", "Batas harian pengguna ini sudah tercapai: 10 rekaman atau 5 jam audio per hari.");
