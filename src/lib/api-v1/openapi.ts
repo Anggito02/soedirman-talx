@@ -236,6 +236,21 @@ export function openApiDocument(origin: string) {
           },
         },
       },
+      "/api/v1/recordings/{id}/summary": {
+        post: {
+          summary: "Meminta penyusunan summary untuk rekaman berstatus Transkrip siap",
+          security: [{ oauth2: ["recordings:write"] }],
+          parameters: [idParam],
+          responses: {
+            "202": { description: "Masuk antrean; pantau GET /api/v1/recordings/{id}" },
+            "409": problemResponse("Summary sudah diminta atau transkrip belum siap (conflict)"),
+            "503": problemResponse("Pemrosesan belum bisa dimulai (service_unavailable)"),
+            ...common401,
+            ...common403,
+            ...common404,
+          },
+        },
+      },
       "/api/v1/recordings/{id}/intisari": {
         get: {
           summary: "Intisari rekaman: Inti, poin kunci, dan mind map",

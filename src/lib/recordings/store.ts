@@ -23,6 +23,8 @@ export interface CreateRecordingInput {
   inMainBrain: boolean;
   /** Brain tambahan (bagian 26). */
   brainIds: string[];
+  /** Override pengaturan auto-summary pengguna untuk rekaman ini (misalnya dari Open API). */
+  autoSummary?: boolean;
   /** Rekaman dari aplikasi Open API (docs/PLAN.md bagian 41.3): aplikasinya dan kunci idempotennya. */
   client?: { id: string; requestId: string | null };
 }
@@ -54,6 +56,7 @@ export async function insertRecording(databaseUrl: string, userId: string, input
     // Summary langsung diminta hanya bila "Buat summary otomatis" menyala (docs/PLAN.md bagian 29). Kolomnya selalu
     // diisi di sini, karena bawaan kolom (now()) hanya untuk rekaman dari kode lama.
     const [profile] = await tx.select({ autoSummary: profiles.autoSummary }).from(profiles).where(eq(profiles.id, userId));
+    const wantSummary = input.autoSummary ?? profile?.autoSummary ?? false;
     const [row] = await tx
       .insert(recordings)
       .values({
@@ -66,7 +69,7 @@ export async function insertRecording(databaseUrl: string, userId: string, input
         layout: input.layout,
         clientId: client?.id ?? null,
         clientRequestId: client?.requestId ?? null,
-        summaryRequestedAt: profile?.autoSummary ? new Date() : null,
+        summaryRequestedAt: wantSummary ? new Date() : null,
         ...(input.recordedAt ? { recordedAt: input.recordedAt } : {}),
       })
       .returning({ id: recordings.id });

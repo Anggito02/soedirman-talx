@@ -13,6 +13,7 @@ describe("OpenAPI v1", () => {
       "/api/v1/recordings/{id}/chunks/{seq}",
       "/api/v1/recordings/{id}/finish",
       "/api/v1/recordings/{id}/intisari",
+      "/api/v1/recordings/{id}/summary",
     ]);
     expect(doc.components.securitySchemes.oauth2.flows.authorizationCode.tokenUrl).toBe("https://contoh.test/api/oauth/token");
   });
@@ -25,8 +26,9 @@ describe("OpenAPI v1", () => {
 
   it("isian rekaman diturunkan dari skema Zod yang dipakai rute", () => {
     const schema = doc.components.schemas.CreateRecording as { properties: Record<string, unknown>; required?: string[] };
-    expect(Object.keys(schema.properties).sort()).toEqual(["languageHint", "layout", "recordedAt", "sessionType", "title"]);
+    expect(Object.keys(schema.properties).sort()).toEqual(["autoSummary", "languageHint", "layout", "recordedAt", "sessionType", "title"]);
     expect(schema.required).toEqual(["title"]);
+    expect(createRecordingBody.safeParse({ title: "x", autoSummary: true }).success).toBe(true);
     expect(createRecordingBody.safeParse({ title: "x", rahasia: 1 }).success).toBe(false);
   });
 

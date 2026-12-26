@@ -13,6 +13,10 @@ export const createRecordingBody = z
       .enum(["standalone", "stream"])
       .default("standalone")
       .describe("standalone: tiap potongan berkas audio utuh. stream: irisan berurutan dari satu berkas (hanya untuk bahasa Indonesia)"),
+    autoSummary: z
+      .boolean()
+      .optional()
+      .describe("Bila true, summary langsung dibuat setelah transkripsi selesai tanpa menunggu tombol Buat summary; bila tidak diisi, mengikuti pengaturan pengguna"),
   })
   .strict();
 
