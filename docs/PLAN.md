@@ -81,7 +81,8 @@ Cloudflare. Perlu dipantau: log `[ai] kunci atau saldo DeepSeek bermasalah` (sal
      3 dari 5 butir perbedaan rekap brain masih bukan perbedaan nyata. "Selesai jika" bagian 43 belum terpenuhi.
      Sesudahnya (28 Desember): penyaring "koma hilang", permintaan ulang DeepSeek saat jawaban terpotong, dan rekap
      brain bertab dengan poin kunci bernomor (bagian 44) sudah di `fase-1`. Rekap Team Brain uji 3 belum disusun
-     ulang dengan aturan keterkaitan yang dikembalikan. Hasil
+     ulang dengan aturan keterkaitan yang dikembalikan. Sudah disusun ulang: keterkaitan kembali; perbedaan kini dari
+     draf dikurangi butir yang ditandai pemeriksa (bagian 43). Hasil
      perbandingannya ada di laporan swarm (artifact pribadi pemilik). Sebelum merge: release-gate, lalu pemilik
      memastikan secret `DEEPGRAM_API_KEY` di Cloudflare sudah kunci baru (`npx wrangler secret put DEEPGRAM_API_KEY`).
      Data uji swarm (5 akun, 3 Team Brain, 45 rekaman) dibiarkan sampai pemilik menyuruh hapus;
@@ -2749,6 +2750,14 @@ Pemilik menyetujui rekomendasi berikut (25 Desember 2026). DeepSeek boleh dipaka
     - hasil uji: semua langkah dijawab DeepSeek, tetapi tulis ulang mengosongkan seluruh keterkaitan yang benar di
       draf. Karena itu hanya `perbedaan` yang boleh menjadi kosong saat tulis ulang; keterkaitan kembali wajib tetap
       terisi seperti tema, poin kunci, dan tindak lanjut;
+  - **perbedaan dari draf (28 Desember 2026, disetujui pemilik):** saat disusun ulang, tulis ulang menghapus semua
+    butir perbedaan, termasuk perbedaan tanggal Musdes yang nyata. Kini bagian perbedaan yang disimpan selalu diambil
+    dari draf, lalu butir yang ditandai pemeriksa (bagian `perbedaan`, kutipannya cocok dengan teks butir) dibuang
+    oleh kode (`settleDifferences`). Perbedaan versi tulis ulang tidak dipakai. Aturan ini juga berlaku bila tulis
+    ulang gagal atau ditolak penjaga isi;
+    hasil uji 28 Desember: keterkaitan kembali (6 butir, rantai air bersih → stunting dan sampah → irigasi
+    tertangkap), draf memuat 2 perbedaan dan keduanya ditandai pemeriksa sehingga bagian perbedaan kosong; tulis ulang
+    dua kali ditolak `keepsDraftContent`. Log `perbedaan summary brain` mencatat jumlah draf, ditandai, dan disimpan;
   - pemeriksaan kini juga memeriksa setiap butir `perbedaan` dan `keterkaitan` terhadap bahan;
   - tulis ulang wajib menghapus atau membetulkan setiap butir yang disebut pemeriksa, tidak boleh mempertahankannya;
   - analisis diminta mencari rantai sebab-akibat antara tema yang dibahas di rekaman berbeda (mis. hasil satu program

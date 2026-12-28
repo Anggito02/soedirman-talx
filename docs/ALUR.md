@@ -188,6 +188,7 @@ sequenceDiagram
   opt ada masalah
     W->>AI: tulis ulang sekali dengan daftar masalah
   end
+  Note over W: perbedaan dari draf, buang yang ditandai pemeriksa
   W->>D: simpan, tandai done
   loop sampai selesai
     U->>A: GET status

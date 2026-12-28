@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DeepgramAccountError, DeepgramTranscriber, deepgramUrl, pickKeyterms } from "@/lib/ai/deepgram";
 import { brainAnalysisPrompt, brainCheckPrompt, brainSummaryPrompt, extractionPrompt, kamusBlock } from "./prompts";
-import { cleanBrainSummary, isDecimalSlip, keepsDraftContent } from "./postprocess";
+import { cleanBrainSummary, isDecimalSlip, keepsDraftContent, settleDifferences } from "./postprocess";
 import { BRAIN_SUMMARY_EXAMPLE, brainCheckSchema, brainSummarySchema, speakerSummarySchema, SUMMARY_EXAMPLE, summarySchema } from "./schemas";
 
 /** Glosarium untuk Deepgram dan prompt, serta summary brain tiga langkah (docs/PLAN.md bagian 43). */
@@ -138,6 +138,20 @@ describe("penjaga tulis ulang summary brain", () => {
   it("membuang perbedaan yang hanya merujuk satu rekaman", () => {
     const one = { ...draft, perbedaan: [{ teks: "x", rekaman: [1] }, ...draft.perbedaan] };
     expect(cleanBrainSummary(one, 3).perbedaan).toEqual(draft.perbedaan);
+  });
+  it("perbedaan dari draf: hanya butir yang ditandai pemeriksa yang dibuang", () => {
+    const items = [
+      { teks: "Rekaman 1 dan 2 menyebut Musdes 15 Januari; rekaman 4 menyebut tanggal 20.", rekaman: [1, 2, 4] },
+      { teks: "Rekaman 6 menyebut iuran air 25 ribu, rekaman 9 juga 25 ribu per bulan untuk 420 pelanggan.", rekaman: [6, 9] },
+    ];
+    const issues = [
+      { bagian: "perbedaan", kutipan: "iuran air 25 ribu, rekaman 9 juga 25 ribu" },
+      { bagian: "poinKunci", kutipan: "Musdes 15 Januari" },
+    ];
+    expect(settleDifferences(items, issues)).toEqual([items[0]]);
+    expect(settleDifferences(items, [{ bagian: "Perbedaan", kutipan: "Rekaman 6 menyebut iuran air 25 ribu per bulan" }])).toEqual([items[0]]);
+    expect(settleDifferences(items, [])).toEqual(items);
+    expect(settleDifferences(items, [{ bagian: "perbedaan", kutipan: "" }])).toEqual(items);
   });
   it("membuang perbedaan yang hanya beda koma yang hilang", () => {
     expect(isDecimalSlip("Rekaman 2 menyebut Rp1,12 miliar, sedangkan rekaman 10 menyebut 112 miliar.")).toBe(true);

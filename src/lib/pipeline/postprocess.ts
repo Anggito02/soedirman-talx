@@ -208,6 +208,39 @@ export function cleanBrainSummary(summary: BrainSummary, recordingCount: number)
   };
 }
 
+const wordList = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 1);
+
+/**
+ * Perbedaan yang disimpan (docs/PLAN.md bagian 43): butir draf, dikurangi yang ditandai pemeriksa. Sebuah butir
+ * dianggap ditandai bila masalahnya di bagian perbedaan dan kutipannya cocok dengan teks butir: salah satu memuat yang
+ * lain, atau minimal 60% kata kutipan ada di butir itu. Tulis ulang AI sering menghapus semua perbedaan, termasuk yang
+ * benar, jadi bagian ini disaring kode.
+ */
+export function settleDifferences(
+  draft: BrainSummary["perbedaan"],
+  issues: ReadonlyArray<{ bagian: string; kutipan: string }>,
+): BrainSummary["perbedaan"] {
+  const quotes = issues
+    .filter((issue) => issue.bagian.toLowerCase().startsWith("perbedaan") && issue.kutipan.trim())
+    .map((issue) => wordList(issue.kutipan));
+  return draft.filter((item) => {
+    const text = wordList(item.teks);
+    const joined = text.join(" ");
+    const vocab = new Set(text);
+    return !quotes.some((quote) => {
+      if (quote.length === 0) return false;
+      const q = quote.join(" ");
+      if (joined.includes(q) || q.includes(joined)) return true;
+      return quote.filter((w) => vocab.has(w)).length / quote.length >= 0.6;
+    });
+  });
+}
+
 /**
  * Butir perbedaan yang dua angkanya hanya berbeda karena pemisah desimal, misalnya "1,12 miliar" dan "112 miliar":
  * tanda transkrip kehilangan koma, bukan perbedaan antarrekaman (docs/PLAN.md bagian 43).

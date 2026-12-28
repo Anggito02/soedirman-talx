@@ -10,7 +10,7 @@ import { loadBrainSource, loadConceptEdits, saveBrainSummary, updateBrainSummary
 import { conceptDocToPeta } from "@/lib/maps/concept-doc";
 import { buildKhusus, hasFormat, loadKhusus } from "./format";
 import { formatTime } from "./parts";
-import { cleanBrainSummary, keepsDraftContent } from "./postprocess";
+import { cleanBrainSummary, keepsDraftContent, settleDifferences } from "./postprocess";
 import { loadBrainFocus, updateSummaryJob } from "./brain-recording";
 import { brainAnalysisPrompt, brainCheckPrompt, brainSummaryPrompt, conceptMatchPrompt, PROMPT_VERSION, type BrainFeedback } from "./prompts";
 import { summarizeWithCheck } from "./summarize";
@@ -186,7 +186,15 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
 
       await step.do("simpan", DB_STEP, async () => {
         const source = await load();
-        const layers = final.layers.poinKunci.length === 0 && final.layers.tema.length === 0 ? draft.layers : final.layers;
+        const chosen = final.layers.poinKunci.length === 0 && final.layers.tema.length === 0 ? draft.layers : final.layers;
+        // Perbedaan selalu dari draf, tanpa butir yang ditandai pemeriksa (docs/PLAN.md bagian 43).
+        const layers = { ...chosen, perbedaan: settleDifferences(draft.layers.perbedaan, feedback?.masalah ?? []) };
+        console.info("perbedaan summary brain", {
+          brainId,
+          draf: draft.layers.perbedaan.length,
+          ditandai: (feedback?.masalah ?? []).filter((m) => m.bagian.toLowerCase().startsWith("perbedaan")).length,
+          disimpan: layers.perbedaan.length,
+        });
         if (layers.poinKunci.length === 0 && layers.tema.length === 0) {
           throw new UserFacingError("Hasil summary brain tidak merujuk rekaman mana pun. Coba lagi.");
         }
