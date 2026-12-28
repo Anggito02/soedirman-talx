@@ -2758,6 +2758,10 @@ Pemilik menyetujui rekomendasi berikut (25 Desember 2026). DeepSeek boleh dipaka
     hasil uji 28 Desember: keterkaitan kembali (6 butir, rantai air bersih → stunting dan sampah → irigasi
     tertangkap), draf memuat 2 perbedaan dan keduanya ditandai pemeriksa sehingga bagian perbedaan kosong; tulis ulang
     dua kali ditolak `keepsDraftContent`. Log `perbedaan summary brain` mencatat jumlah draf, ditandai, dan disimpan;
+    pengecekan penanda (susun ulang berikutnya, isi dicatat sementara di log lokal): draf memuat 4 perbedaan, pemeriksa
+    benar menandai 2 yang bukan perbedaan (keripik telur dan tas anyaman; pengalihan anggaran dan biaya TPS3R). Yang
+    disimpan: tanggal Musdes 15 dan 28 Januari (perbedaan nyata) serta harga gelas plastik bank sampah dan pengepul
+    (dua pembeli berbeda, jadi perbandingan, bukan pertentangan; luput dari pemeriksa);
   - pemeriksaan kini juga memeriksa setiap butir `perbedaan` dan `keterkaitan` terhadap bahan;
   - tulis ulang wajib menghapus atau membetulkan setiap butir yang disebut pemeriksa, tidak boleh mempertahankannya;
   - analisis diminta mencari rantai sebab-akibat antara tema yang dibahas di rekaman berbeda (mis. hasil satu program
