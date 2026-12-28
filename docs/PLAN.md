@@ -78,7 +78,10 @@ Cloudflare. Perlu dipantau: log `[ai] kunci atau saldo DeepSeek bermasalah` (sal
      produksi.** Tanpa migrasi. Uji swarm kedua memakai Team Brain baru "Suara Warga Desa Sukamaju (uji 2)" dengan 37
      istilah glosarium. Uji 3 (Team Brain "(uji 3)", keyterm Deepgram dimatikan, prompt perbedaan diperketat):
      sisipan glosarium di transkrip turun dari 41 ke 1, tetapi summary belum lebih baik (6 dari 15 rekaman dinilai) dan
-     3 dari 5 butir perbedaan rekap brain masih bukan perbedaan nyata. "Selesai jika" bagian 43 belum terpenuhi. Hasil
+     3 dari 5 butir perbedaan rekap brain masih bukan perbedaan nyata. "Selesai jika" bagian 43 belum terpenuhi.
+     Sesudahnya (28 Desember): penyaring "koma hilang", permintaan ulang DeepSeek saat jawaban terpotong, dan rekap
+     brain bertab dengan poin kunci bernomor (bagian 44) sudah di `fase-1`. Rekap Team Brain uji 3 belum disusun
+     ulang dengan aturan keterkaitan yang dikembalikan. Hasil
      perbandingannya ada di laporan swarm (artifact pribadi pemilik). Sebelum merge: release-gate, lalu pemilik
      memastikan secret `DEEPGRAM_API_KEY` di Cloudflare sudah kunci baru (`npx wrangler secret put DEEPGRAM_API_KEY`).
      Data uji swarm (5 akun, 3 Team Brain, 45 rekaman) dibiarkan sampai pemilik menyuruh hapus;
