@@ -27,18 +27,48 @@ export async function upsertLearnedTerms(tx: UserTransaction, brainId: string, l
   }
 }
 
-/** Istilah dari semua brain yang memuat rekaman ini, untuk petunjuk transkripsi. */
-export async function glossaryHints(tx: UserTransaction, recordingId: string): Promise<string[]> {
+/** Satu istilah kamus beserta ejaan keliru yang pernah muncul dan artinya, untuk prompt AI (docs/PLAN.md bagian 43). */
+export interface GlossaryEntry {
+  term: string;
+  aliases: string[];
+  meaning: string | null;
+}
+
+/** Istilah dari semua brain yang memuat rekaman ini, untuk petunjuk transkripsi dan kamus prompt AI. */
+export async function glossaryEntries(tx: UserTransaction, recordingId: string): Promise<GlossaryEntry[]> {
   const result = await tx.execute(sql`
-    select term from glossary_terms
-    where brain_id in (select brain_id from brain_recordings where recording_id = ${recordingId})
-       -- Kamus Main Brain pemilik tetap dipakai walau rekamannya tidak masuk Main Brain (docs/PLAN.md bagian 30).
-       or brain_id in (select b.id from brains b join recordings r on r.owner_id = b.owner_id
-                       where r.id = ${recordingId} and b.type = 'main')
-    group by lower(term), term
-    order by max(updated_at) desc
+    select term, aliases, meaning from (
+      select distinct on (lower(term)) term, aliases, meaning, updated_at from glossary_terms
+      where brain_id in (select brain_id from brain_recordings where recording_id = ${recordingId})
+         -- Kamus Main Brain pemilik tetap dipakai walau rekamannya tidak masuk Main Brain (docs/PLAN.md bagian 30).
+         or brain_id in (select b.id from brains b join recordings r on r.owner_id = b.owner_id
+                         where r.id = ${recordingId} and b.type = 'main')
+      order by lower(term), updated_at desc
+    ) t
+    order by updated_at desc
     limit ${MAX_GLOSSARY_HINTS}`);
-  return result.rows.map((r) => String(r.term));
+  return result.rows.map(toEntry);
+}
+
+/** Kamus satu brain, untuk summary brain. */
+export async function brainGlossary(tx: UserTransaction, brainId: string): Promise<GlossaryEntry[]> {
+  const result = await tx.execute(sql`
+    select term, aliases, meaning from glossary_terms where brain_id = ${brainId}
+    order by updated_at desc limit ${MAX_GLOSSARY_HINTS}`);
+  return result.rows.map(toEntry);
+}
+
+function toEntry(row: Record<string, unknown>): GlossaryEntry {
+  return {
+    term: String(row.term),
+    aliases: Array.isArray(row.aliases) ? row.aliases.map(String) : [],
+    meaning: typeof row.meaning === "string" && row.meaning.trim() ? row.meaning.trim() : null,
+  };
+}
+
+/** Istilah saja, untuk petunjuk ejaan model transkripsi. */
+export async function glossaryHints(tx: UserTransaction, recordingId: string): Promise<string[]> {
+  return (await glossaryEntries(tx, recordingId)).map((e) => e.term);
 }
 
 /** Menambah istilah. `null` bila istilahnya sudah ada; ditolak database bila brain-nya tidak boleh disunting. */

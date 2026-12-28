@@ -1,6 +1,6 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep, type WorkflowStepConfig } from "cloudflare:workers";
 import { NonRetryableError } from "cloudflare:workflows";
-import { textGenerator } from "@/lib/ai/text";
+import { reasoner, textGenerator } from "@/lib/ai/text";
 import type { JsonGenerator } from "@/lib/ai/types";
 import { AiProviderError, aiRunner, WorkersAiEmbedder } from "@/lib/ai/workers-ai";
 import { brainMaterial } from "@/lib/concepts/merge";
@@ -10,10 +10,11 @@ import { loadBrainSource, loadConceptEdits, saveBrainSummary, updateBrainSummary
 import { conceptDocToPeta } from "@/lib/maps/concept-doc";
 import { buildKhusus, hasFormat, loadKhusus } from "./format";
 import { formatTime } from "./parts";
-import { cleanBrainSummary, cleanSummary } from "./postprocess";
+import { cleanBrainSummary, keepsDraftContent } from "./postprocess";
 import { loadBrainFocus, updateSummaryJob } from "./brain-recording";
-import { brainSummaryPrompt, conceptMatchPrompt, summaryPrompt } from "./prompts";
-import { brainSummarySchema, conceptMatchSchema, summarySchema } from "./schemas";
+import { brainAnalysisPrompt, brainCheckPrompt, brainSummaryPrompt, conceptMatchPrompt, PROMPT_VERSION, type BrainFeedback } from "./prompts";
+import { summarizeWithCheck } from "./summarize";
+import { brainCheckSchema, brainSummarySchema, conceptMatchSchema } from "./schemas";
 import { loadExtractions, loadExtractionsOf, loadJob, loadSegments, logUsage, saveSummary, seqSet } from "./store";
 
 export interface BrainParams {
@@ -98,27 +99,94 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
     }
 
     try {
-      await step.do("susun", AI_STEP, async () => {
-        const source = await loadBrainSource(db, ownerId, brainId);
-        if (!source) throw new UserFacingError("Brain tidak ditemukan.");
-        if (source.recordings.length === 0) {
-          throw new UserFacingError("Belum ada rekaman yang selesai diproses di brain ini.");
+      // Bahan dimuat di dalam tiap langkah, bukan dikembalikan dari langkah: hasil langkah Workflow dibatasi 1 MB.
+      const load = async () => {
+        const loaded = await loadBrainSource(db, ownerId, brainId);
+        if (!loaded) throw new UserFacingError("Brain tidak ditemukan.");
+        if (loaded.recordings.length === 0) throw new UserFacingError("Belum ada rekaman yang selesai diproses di brain ini.");
+        return loaded;
+      };
+      const count = await step.do("hitung-bahan", DB_STEP, async () => (await load()).recordings.length);
+      const invalidShape = (cause: unknown) => {
+        // Bentuk keluaran yang salah tidak membaik dengan mengulang persis yang sama; gagal lebih cepat.
+        if (cause instanceof AiProviderError && !cause.retryable) {
+          throw new UserFacingError("Model menyusun ringkasan dalam bentuk yang tidak dikenali. Coba lagi.");
         }
-        const result = await text
-          .generate({
-            ...brainSummaryPrompt(source),
-            schema: brainSummarySchema,
-            maxTokens: 6000,
-          })
-          .catch((cause: unknown) => {
-            // Bentuk keluaran yang salah tidak membaik dengan mengulang persis yang sama; gagal lebih cepat.
-            if (cause instanceof AiProviderError && !cause.retryable) {
-              throw new UserFacingError("Model menyusun ringkasan dalam bentuk yang tidak dikenali. Coba lagi.");
-            }
-            throw cause;
+        throw cause;
+      };
+
+      // Langkah 1 (docs/PLAN.md bagian 43): analisis lintas rekaman dengan model berpikir. Bila gagal, rekap tetap
+      // disusun tanpa analisis.
+      const thinker = reasoner(this.env);
+      let analisis: string | null = null;
+      if (thinker && count > 1) {
+        try {
+          analisis = await step.do("analisis", LONG_AI_STEP, async () => {
+            // Token berpikir ikut dihitung di max_tokens; 16K habis untuk berpikir pada bahan 15 rekaman (uji swarm 2).
+            const result = await thinker.generateText({ ...brainAnalysisPrompt(await load()), maxTokens: 32_000 });
+            await logUsage(db, ownerId, { recordingId: null, stage: "brain-analisis", model: result.model, usage: result.usage });
+            return result.text.slice(0, 40_000);
           });
+        } catch (cause) {
+          console.error("analisis brain gagal", { brainId, error: describeError(cause) });
+        }
+      }
+
+      // Langkah 2: penulisan dari bahan dan analisis.
+      const draft = await step.do("susun", LONG_AI_STEP, async () => {
+        const result = await text
+          .generate({ ...brainSummaryPrompt({ ...(await load()), analisis }), schema: brainSummarySchema, maxTokens: 8000 })
+          .catch(invalidShape);
         await logUsage(db, ownerId, { recordingId: null, stage: "brain", model: result.model, usage: result.usage });
-        const layers = cleanBrainSummary(result.data, source.recordings.length);
+        return { layers: cleanBrainSummary(result.data, count), model: result.model };
+      });
+
+      // Langkah 3: pemeriksaan angka, nama, dan cakupan; bila ada masalah, satu kali tulis ulang.
+      let final = draft;
+      let feedback: BrainFeedback | null = null;
+      try {
+        feedback = await step.do("periksa", AI_STEP, async () => {
+          const result = await text.generate({
+            ...brainCheckPrompt({ ...(await load()), draft: draft.layers }),
+            schema: brainCheckSchema,
+            maxTokens: 3000,
+          });
+          await logUsage(db, ownerId, { recordingId: null, stage: "brain-periksa", model: result.model, usage: result.usage });
+          return {
+            masalah: result.data.masalah.slice(0, 20),
+            rekamanTerlewat: result.data.rekamanTerlewat.filter((n) => n >= 1 && n <= count),
+          };
+        });
+      } catch (cause) {
+        console.error("pemeriksaan summary brain gagal", { brainId, error: describeError(cause) });
+      }
+      if (feedback && (feedback.masalah.length > 0 || feedback.rekamanTerlewat.length > 0)) {
+        const issues = feedback;
+        try {
+          final = await step.do("tulis-ulang", LONG_AI_STEP, async () => {
+            const result = await text.generate({
+              ...brainSummaryPrompt({ ...(await load()), analisis, feedback: issues }),
+              schema: brainSummarySchema,
+              maxTokens: 8000,
+            });
+            await logUsage(db, ownerId, { recordingId: null, stage: "brain-tulis-ulang", model: result.model, usage: result.usage });
+            const layers = cleanBrainSummary(result.data, count);
+            // Tulis ulang yang membuang bagian draf (mis. dijawab model cadangan) lebih buruk daripada drafnya.
+            if (!keepsDraftContent(draft.layers, layers)) {
+              console.error("tulis ulang summary brain membuang isi draf; draf dipakai", { brainId, model: result.model });
+              return draft;
+            }
+            return { layers, model: draft.model };
+          });
+        } catch (cause) {
+          // Draf pertama tetap dipakai daripada rekap gagal seluruhnya.
+          console.error("tulis ulang summary brain gagal", { brainId, error: describeError(cause) });
+        }
+      }
+
+      await step.do("simpan", DB_STEP, async () => {
+        const source = await load();
+        const layers = final.layers.poinKunci.length === 0 && final.layers.tema.length === 0 ? draft.layers : final.layers;
         if (layers.poinKunci.length === 0 && layers.tema.length === 0) {
           throw new UserFacingError("Hasil summary brain tidak merujuk rekaman mana pun. Coba lagi.");
         }
@@ -126,7 +194,7 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
           layers,
           recordingIds: source.recordings.map((r) => r.id),
           sourceAt: source.sourceAt,
-          model: result.model,
+          model: final.model,
         });
       });
     } catch (cause) {
@@ -154,28 +222,36 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
         // Aturan 7: versi Collective Brain disusun tanpa konteks Main Brain dan tanpa preferensi pribadi siapa pun.
         const shared = target.type === "collective";
         if (extracted.length === 0) throw new UserFacingError("Rekaman ini belum selesai diproses.");
-        const result = await text
-          .generate({
-            ...summaryPrompt({
-              sessionType: job.sessionType,
-              title: job.title,
-              durationText: formatTime(segments[segments.length - 1]?.endMs ?? 0),
-              context: { summary: shared ? target.contextSummary : job.brainSummary },
-              parts: extracted,
-              prefs: shared ? DEFAULT_PREFS : job.prefs,
-              brainFocus: target.focus,
+        // Tahap 6 dan 7 seperti versi Main Brain: summary, pemeriksaan mutu, dan satu kali tulis ulang bila perlu
+        // (docs/PLAN.md bagian 43).
+        const result = await summarizeWithCheck(text, {
+          base: {
+            sessionType: job.sessionType,
+            title: job.title,
+            durationText: formatTime(segments[segments.length - 1]?.endMs ?? 0),
+            context: { summary: shared ? target.contextSummary : job.brainSummary },
+            parts: extracted,
+            prefs: shared ? DEFAULT_PREFS : job.prefs,
+            brainFocus: target.focus,
+            kamus: job.kamus,
+          },
+          extracted,
+          transcript: new Map(segments.map((s) => [s.seq, s.text])),
+          validSeqs: seqSet(segments),
+          onUsage: (entry) =>
+            logUsage(db, ownerId, {
+              recordingId,
+              stage: entry.stage === "summary" ? "summary-brain" : `${entry.stage}-brain`,
+              model: entry.model,
+              usage: entry.usage,
             }),
-            schema: summarySchema,
-            maxTokens: 6000,
-          })
-          .catch((cause: unknown) => {
-            if (cause instanceof AiProviderError && !cause.retryable) {
-              throw new UserFacingError("Model menyusun summary dalam bentuk yang tidak dikenali. Coba lagi.");
-            }
-            throw cause;
-          });
-        await logUsage(db, ownerId, { recordingId, stage: "summary-brain", model: result.model, usage: result.usage });
-        const cleaned = cleanSummary(result.data, seqSet(segments));
+        }).catch((cause: unknown) => {
+          if (cause instanceof AiProviderError && !cause.retryable) {
+            throw new UserFacingError("Model menyusun summary dalam bentuk yang tidak dikenali. Coba lagi.");
+          }
+          throw cause;
+        });
+        const cleaned = { layers: result.layers };
         // Tahap 6b (docs/PLAN.md bagian 23): bagian khusus ikut disusun untuk versi ini. Bila gagal, summary
         // versi brain tetap disimpan tanpa bagian khusus.
         let layers = cleaned.layers;
@@ -186,6 +262,7 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
             parts: extracted,
             summary: cleaned.layers,
             validSeqs: seqSet(segments),
+            kamus: job.kamus,
           }).catch((cause: unknown) => {
             console.error("bagian khusus versi brain gagal disusun", recordingId, cause);
             return null;
@@ -199,7 +276,13 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
             if (previous) layers = { ...layers, khusus: previous };
           }
         }
-        await saveSummary(db, ownerId, { recordingId, brainId, layers, quality: null, model: result.model });
+        await saveSummary(db, ownerId, {
+          recordingId,
+          brainId,
+          layers,
+          quality: { ...result.quality, dropped: result.dropped, rewritten: result.rewritten, promptVersion: PROMPT_VERSION, konteks: shared ? "netral" : "pribadi" },
+          model: result.model,
+        });
         await updateSummaryJob(db, ownerId, recordingId, brainId, { status: "done" });
       });
     } catch (cause) {
@@ -208,4 +291,9 @@ export class BrainPipeline extends WorkflowEntrypoint<Env, BrainParams> {
       throw cause;
     }
   }
+}
+
+/** Nama dan pesan galat untuk log. Pesan galat penyedia AI hanya memuat nama model dan status, bukan isi rekaman. */
+function describeError(cause: unknown): string {
+  return cause instanceof Error ? `${cause.name}: ${cause.message.slice(0, 160)}` : "unknown";
 }

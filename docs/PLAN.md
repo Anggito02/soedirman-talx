@@ -10,7 +10,7 @@ berubah di tengah jalan, ubah dokumen ini dulu, baru kodenya.
 
 ---
 
-## 0. Status terkini (22 Desember 2026)
+## 0. Status terkini (25 Desember 2026)
 
 Ringkasan untuk siapa pun yang melanjutkan. Perbarui bagian ini setiap kali menutup pekerjaan.
 
@@ -74,6 +74,14 @@ Cloudflare. Perlu dipantau: log `[ai] kunci atau saldo DeepSeek bermasalah` (sal
 
 **Belum selesai, urut prioritas:**
 1. **Menunggu keputusan pemilik:**
+   - **Bagian 43 (glosarium untuk Deepgram dan rekap Team Brain yang lebih tajam) selesai di `fase-1`, belum di
+     produksi.** Tanpa migrasi. Uji swarm kedua memakai Team Brain baru "Suara Warga Desa Sukamaju (uji 2)" dengan 37
+     istilah glosarium. Uji 3 (Team Brain "(uji 3)", keyterm Deepgram dimatikan, prompt perbedaan diperketat):
+     sisipan glosarium di transkrip turun dari 41 ke 1, tetapi summary belum lebih baik (6 dari 15 rekaman dinilai) dan
+     3 dari 5 butir perbedaan rekap brain masih bukan perbedaan nyata. "Selesai jika" bagian 43 belum terpenuhi. Hasil
+     perbandingannya ada di laporan swarm (artifact pribadi pemilik). Sebelum merge: release-gate, lalu pemilik
+     memastikan secret `DEEPGRAM_API_KEY` di Cloudflare sudah kunci baru (`npx wrangler secret put DEEPGRAM_API_KEY`).
+     Data uji swarm (5 akun, 3 Team Brain, 45 rekaman) dibiarkan sampai pemilik menyuruh hapus;
    - **Bagian 39 (paket A sampai D) masuk produksi 21 Desember 2026** (`main` = `4ccc4d8`, di-merge atas izin
      pemilik). Release-gate: GO dengan catatan (`docs/RELEASE_REPORT.md`);
    - **Transkripsi bergiliran** (bagian 39 A) dan dokumentasi kode (`docs/README.md`) masuk produksi 22 Desember 2026
@@ -2653,3 +2661,86 @@ setiap klik harus langsung terasa ditanggapi, dan pengembangan berikutnya wajib 
   `LinkPending`.
 - **Bagian halaman yang dimuat terpisah** memakai `Suspense` dengan kerangka (`Skeleton`), seperti daftar di Beranda.
 
+
+## 43. Glosarium untuk Deepgram dan rekap Team Brain yang lebih tajam (25 Desember 2026)
+
+Latar: uji swarm 24 Desember 2026 (5 akun uji, 1 Team Brain, 15 rekaman sintetis tentang desa fiktif). Hasilnya:
+- summary per rekaman rata-rata 3,3/5, dengan 62% fakta kunci tertangkap;
+- rekap Team Brain 3/5: angkanya akurat, tetapi sintesisnya dangkal;
+- salah dengar nama terbawa ke semua lapisan ("Kerajaan" untuk dusun Krajan).
+
+Pemilik menyetujui rekomendasi berikut (25 Desember 2026). DeepSeek boleh dipakai lebih banyak untuk mutu (bagian 37).
+
+**Deepgram dan glosarium**
+- **Keyterm:** istilah glosarium (brain rekaman dan Main Brain pemilik, yang sama dengan petunjuk Whisper) dikirim ke
+  Deepgram nova-3 sebagai parameter `keyterm`.
+  - Paling banyak 50 istilah, dengan total di bawah batas 500 token Deepgram (diperkirakan dari panjang teks).
+  - Uji 25 Desember pada satu rekaman: "Krajan" dari 0 menjadi 9 kali benar, dan "Kerajaan" dari 12 menjadi 3.
+  - **Dimatikan setelah uji swarm 2 (25 Desember 2026, keputusan pemilik):** di audio yang kurang jelas Deepgram
+    menyisipkan istilah glosarium di tempat kata lain ("QRIS" untuk "kilo", "Ngemplak" untuk "blok", "Bu Endang
+    Sulastri" untuk "BUMDes"). Sisipan itu ikut ke summary, dan halusinasi naik dari 22 ke 39. Kini glosarium tidak
+    dikirim ke Deepgram; kemampuannya tetap ada di `DeepgramTranscriber` (opsi `keyterms`, bawaan mati). Whisper tetap
+    memakai glosarium sebagai `initial_prompt`, dan ejaan baku dijaga oleh kamus di prompt AI.
+- **Kamus di prompt AI:** transkrip tidak diubah otomatis, tetapi istilah beserta ejaan lain dan artinya ikut ke prompt
+  ekstraksi, summary, ringkasan pembicara, pemeriksaan mutu, dan rekap brain. AI menulis bentuk baku istilah itu, dan
+  transkrip asli tetap utuh sebagai bukti.
+- **Angka desimal:** Deepgram menulis "sembilan koma dua" sebagai "92", baik `smart_format` aktif maupun nonaktif, dan
+  `numerals` tidak tersedia untuk bahasa Indonesia (diuji 25 Desember). Penanganannya di prompt:
+  - angka yang tidak masuk akal di konteksnya ditulis dengan tanda, misalnya "92 kg (kemungkinan 9,2 kg)";
+  - angka tidak boleh diubah diam-diam.
+- **Cadangan Whisper:** bila Deepgram menolak karena akun (401, 402, atau 403), potongan rekaman ditranskripsi Whisper
+  tanpa pemisahan pembicara.
+  - Kolom `transcriber` rekaman dicatat sebagai Whisper, dan halaman rekaman memberi tanda "tanpa pemisahan pembicara".
+  - Galatnya dicatat di log tanpa isi rekaman.
+  - Rekaman berlayout satu aliran (`stream`) tetap butuh Deepgram dan gagal dengan pesan yang jelas.
+- **Usulan nama pembicara:** ringkasan pembicara mengisi `nama` bila orang itu menyebut namanya sendiri ("saya Bu
+  Sumini").
+  - Usulan disimpan di `summary` pembicara, bukan di kolom `name`, jadi tidak perlu migrasi.
+  - Halaman menampilkannya sebagai usulan yang bisa dipakai atau diganti. Nama dari pengguna tetap diutamakan.
+
+**Rekap Team Brain (dan semua summary brain)**
+- **Bahan lebih kaya:** per rekaman ikut jenis sesi, isi tiap topik (bukan hanya judulnya), tindak lanjut lengkap, dan
+  pokok tiap pembicara, ditambah kamus glosarium brain.
+- **Tiga langkah, masing-masing satu langkah Workflow:**
+  1. *Analisis* dengan `deepseek-reasoner` (mode berpikir, teks bebas, tanpa JSON). Isinya:
+     - tabel fakta per tema beserta nomor rekaman;
+     - hubungan sebab-akibat antartema yang dikatakan di bahan;
+     - angka, tanggal, atau keputusan yang berbeda antarrekaman;
+     - daftar rekaman yang belum terwakili.
+
+     Bila langkah ini gagal, rekap tetap disusun tanpa analisis.
+  2. *Penulisan* dengan `deepseek-chat` (JSON) dari bahan dan hasil analisis.
+  3. *Pemeriksaan* dengan `deepseek-chat`: setiap angka dan nama dicocokkan dengan bahan, dan setiap rekaman harus
+     terwakili. Bila ada masalah, rekap ditulis ulang sekali dengan daftar masalahnya.
+
+  Jumlahnya 3–4 panggilan DeepSeek, tetapi tetap dihitung 1 jatah AI pengguna.
+
+  **Penyesuaian setelah uji swarm 2 (25 Desember 2026):**
+  - analisis dengan `max_tokens` 16.000 selalu kosong, karena token berpikir menghabiskan seluruh jatahnya. Kini
+    32.000;
+  - keluaran `deepseek-chat` paling banyak 8K token. Tulis ulang yang lebih panjang terpotong, lalu dijawab cadangan
+    Workers AI dengan isi yang jauh lebih sedikit. Karena itu prompt kini memberi batas panjang (sekitar 2.000 kata)
+    dan hasil tulis ulang hanya dipakai bila tidak mengosongkan tema, poin kunci, tindak lanjut, atau peta draf dan
+    tidak mengurangi rekaman yang dirujuk; selain itu draf yang dipakai. Keterkaitan dan perbedaan boleh menjadi
+    kosong, karena tulis ulang wajib menghapus butir yang keliru;
+  - galat langkah brain di log kini memuat pesannya (nama model dan status saja, tanpa isi rekaman).
+
+  **Penyesuaian sebelum uji swarm 3 (25 Desember 2026, disetujui pemilik):**
+  - `perbedaan` hanya untuk dua rekaman yang menyebut hal yang sama dengan angka, tanggal, atau keputusan yang
+    berlainan, dan kedua versinya wajib ditulis beserta nomor rekamannya. Rincian tambahan di satu rekaman, salah
+    dengar, atau hal yang hanya disebut satu rekaman bukan perbedaan. Lebih baik kosong daripada mengarang. Butir
+    perbedaan yang merujuk kurang dari dua rekaman dibuang saat dirapikan;
+  - pemeriksaan kini juga memeriksa setiap butir `perbedaan` dan `keterkaitan` terhadap bahan;
+  - tulis ulang wajib menghapus atau membetulkan setiap butir yang disebut pemeriksa, tidak boleh mempertahankannya;
+  - analisis diminta mencari rantai sebab-akibat antara tema yang dibahas di rekaman berbeda (mis. hasil satu program
+    dipakai program lain).
+- **Bagian baru di rekap brain:**
+  - `keterkaitan`: hubungan antartema, misalnya sampah plastik → sedimen irigasi → panen;
+  - `perbedaan`: hal yang dikatakan berbeda antarrekaman, beserta rekaman terbarunya.
+
+  Keduanya opsional di skema, supaya rekap lama tetap terbaca, dan tampil sebagai dua bagian di halaman brain.
+- **Pemeriksaan mutu versi brain per rekaman:** summary versi brain (termasuk versi Team) kini melewati tahap 7, sama
+  seperti versi Main Brain, sehingga kolom `quality` terisi.
+
+Selesai jika: rekaman swarm diproses ulang dan rekap Team Brain disusun ulang, lalu dinilai subagent dengan kriteria
+yang sama. Hasilnya harus lebih baik dalam hal salah dengar nama, cakupan fakta, dan sintesis lintas rekaman.

@@ -115,10 +115,10 @@ Nomor FR dipakai sebagai rujukan. Kolom "Kode" menunjuk pintu masuk utamanya.
 | No. | Kebutuhan | Kode |
 |---|---|---|
 | FR-20 | Transkripsi berjalan otomatis setelah upload selesai | `src/lib/pipeline/stages/transcribe.ts` |
-| FR-21 | Bahasa Indonesia dan deteksi otomatis memakai Deepgram dengan label pembicara; Jawa dan Sunda memakai Whisper tanpa label | `src/lib/pipeline/stages/context.ts` |
+| FR-21 | Bahasa Indonesia dan deteksi otomatis memakai Deepgram dengan label pembicara; Jawa dan Sunda memakai Whisper tanpa label. Glosarium tidak dikirim ke Deepgram, karena membuat istilah glosarium muncul di tempat kata lain; ejaan baku dijaga di summary (FR-65). Bila Deepgram menolak kuncinya, rekaman upload ditranskripsi Whisper tanpa label dan halaman rekaman memberi tanda | `src/lib/pipeline/stages/context.ts`, `stages/transcribe.ts` |
 | FR-22 | Pengguna mengklik cap waktu untuk mendengar bagian aslinya, atau mendengar satu pembicara saja | `player.tsx`, `speaker-panel.tsx` |
 | FR-23 | Pemilik mengoreksi teks; kata yang diganti masuk kamus istilah dan membantu transkripsi Whisper berikutnya | `src/lib/glossary/` |
-| FR-24 | Pemilik memberi nama pembicara; nama itu dipakai di seluruh halaman | `src/lib/recordings/speakers.ts` |
+| FR-24 | Pemilik memberi nama pembicara; nama itu dipakai di seluruh halaman. Bila seseorang memperkenalkan diri di rekaman, kartu pembicaranya menampilkan usulan nama dan tombol "Pakai nama ini" | `src/lib/recordings/speakers.ts`, `speaker-panel.tsx` |
 
 ### 5.4 Summary
 
@@ -159,9 +159,9 @@ Nomor FR dipakai sebagai rujukan. Kolom "Kode" menunjuk pintu masuk utamanya.
 | FR-60 | Membuat, mengubah, dan menghapus Private Brain dan Collective Brain | `src/lib/brains/store.ts` |
 | FR-61 | Pemilik rekaman memasukkan atau mengeluarkan rekamannya. Mengeluarkan rekaman menghapus turunannya di brain itu | `recording-brains.tsx` |
 | FR-62 | Rekaman di Collective Brain mendapat versi summary sendiri, tanpa konteks pribadi siapa pun | `src/lib/brains/versions.ts` |
-| FR-63 | "Susun ringkasan brain" menggabungkan summary semua rekaman dan menyatukan konsep yang sama | `src/lib/pipeline/brain.ts` |
+| FR-63 | "Susun ringkasan brain" menggabungkan summary semua rekaman dan menyatukan konsep yang sama. Hasilnya memuat inti, 4–8 tema, keterkaitan antartema, perbedaan antarrekaman (angka, tanggal, atau rencana yang tidak sama, dengan kedua versinya), poin kunci, peta, dan tindak lanjut, dengan rujukan ke rekamannya. Sebelum disimpan, angka dan nama diperiksa terhadap bahan dan ditulis ulang sekali bila perlu; tetap satu jatah AI | `src/lib/pipeline/brain.ts` |
 | FR-64 | Pencarian di brain mencakup transkrip, judul rekaman, dan konsep | `src/lib/search/` |
-| FR-65 | Setiap brain punya kamus istilah | `src/lib/glossary/` |
+| FR-65 | Setiap brain punya kamus istilah. Istilah, ejaan lainnya, dan artinya dipakai AI untuk menulis ejaan baku di summary, ringkasan pembicara, dan summary brain; transkrip tidak diubah | `src/lib/glossary/` |
 | FR-66 | Undangan lewat link yang berlaku 7 hari, dengan peran editor atau viewer, dan bisa dicabut | `src/lib/brains/invites.ts` |
 | FR-67 | Setelah rekaman selesai, aplikasi menyarankan brain lain yang membahas hal serupa; saran bisa diterima atau ditolak | `src/lib/connections/` |
 

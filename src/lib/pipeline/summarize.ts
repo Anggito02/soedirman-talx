@@ -43,7 +43,7 @@ export async function summarizeWithCheck(
   };
   const check = async (layers: SummaryLayers) => {
     const result = await generator.generate({
-      ...qualityPrompt({ parts: extracted, summary: layers, transcript }),
+      ...qualityPrompt({ parts: extracted, summary: layers, transcript, kamus: base.kamus }),
       schema: qualitySchema,
       maxTokens: 2000,
     });

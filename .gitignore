@@ -31,3 +31,6 @@ public/tmp-*
 evals/set-uji.json
 evals/hasil-set-uji/
 docs/pratinjau/gambar/
+
+# Akun tes uji swarm (kata sandi lokal)
+/akun-uji.local.md

@@ -20,6 +20,7 @@ export function speakerCards(
       speaker: info.speaker,
       speakers: [],
       name: info.name,
+      suggestedName: null,
       label: speakerName(names, info.speaker, t),
       ranges: [],
       spokenMs: 0,
@@ -27,6 +28,8 @@ export function speakerCards(
       summary: null,
     };
     card.speakers.push(info.speaker);
+    // Usulan nama dari perkenalan diri (docs/PLAN.md bagian 43), hanya bila pengguna belum memberi nama.
+    if (!info.name && !card.suggestedName && info.summary?.nama) card.suggestedName = info.summary.nama;
     card.ranges.push(...own.map((s) => ({ startMs: s.startMs, endMs: s.endMs })));
     card.spokenMs += own.reduce((sum, s) => sum + (s.endMs - s.startMs), 0);
     card.segmentCount += own.length;

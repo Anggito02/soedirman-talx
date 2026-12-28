@@ -32,6 +32,7 @@ Rencana lengkap ada di `docs/PLAN.md` dan menjadi acuan utama; baca bagian yang 
   - DeepSeek `deepseek-chat` (`DEEPSEEK_API_KEY`, berbayar, disetujui pemilik): semua pekerjaan teks (ekstraksi,
     summary dan pemeriksaan mutunya, mind map/bagian khusus, ringkasan pembicara, naskah rekap, peta brain, saran
     koneksi), lewat `textGenerator(env)` di `src/lib/ai/text.ts`;
+  - DeepSeek `deepseek-reasoner` lewat `reasoner(env)`: langkah analisis summary brain (teks bebas, PLAN bagian 43);
   - Workers AI `gemma-sea-lion-v4-27b-it`: cadangan model teks bila DeepSeek gagal atau kuncinya kosong;
   - Workers AI `bge-m3`: embedding untuk menyatukan konsep brain dan saran koneksi;
   - Gemini `gemini-3.8-flash-tts`: suara rekap audio (`GEMINI_API_KEY`).

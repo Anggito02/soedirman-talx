@@ -96,3 +96,60 @@ export class DeepSeekJsonGenerator implements JsonGenerator {
     }
   }
 }
+
+export const DEEPSEEK_REASONER_MODEL = "deepseek-reasoner";
+
+/**
+ * Mode berpikir DeepSeek untuk analisis yang hasilnya teks bebas, bukan JSON (docs/PLAN.md bagian 43): dipakai langkah
+ * analisis summary brain sebelum penulisan. Galatnya sama dengan `DeepSeekJsonGenerator`.
+ */
+export class DeepSeekReasoner {
+  static readonly MODEL = `deepseek/${DEEPSEEK_REASONER_MODEL}`;
+
+  constructor(
+    private readonly apiKey: string,
+    private readonly options: { timeoutMs?: number; fetcher?: typeof fetch } = {},
+  ) {}
+
+  async generateText(request: { system: string; prompt: string; maxTokens?: number }): Promise<{ text: string; usage: AiUsage; model: string }> {
+    const model = DeepSeekReasoner.MODEL;
+    const fetcher = this.options.fetcher ?? fetch;
+    let response: Response;
+    let output: unknown;
+    try {
+      response = await fetcher(DEEPSEEK_URL, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${this.apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: DEEPSEEK_REASONER_MODEL,
+          messages: [
+            { role: "system", content: request.system },
+            { role: "user", content: request.prompt },
+          ],
+          // Batas ini mencakup rantai berpikirnya, jadi dibuat longgar.
+          max_tokens: request.maxTokens ?? 16_000,
+          stream: false,
+        }),
+        signal: AbortSignal.timeout(this.options.timeoutMs ?? 300_000),
+      });
+      if (response.ok) output = await response.json();
+    } catch (cause) {
+      console.error("[ai] panggilan gagal", model, cause instanceof Error ? cause.name : "unknown");
+      throw new AiProviderError(`Panggilan ke ${model} gagal`, model, true, { cause });
+    }
+    if (!response.ok) {
+      console.error("[ai] panggilan gagal", model, response.status);
+      if (response.status === 401 || response.status === 402) throw new DeepSeekAccountError(response.status);
+      throw new AiProviderError(`${model} membalas ${response.status}`, model, response.status === 429 || response.status >= 500);
+    }
+    const mapped = (() => {
+      try {
+        return mapDeepSeekOutput(output);
+      } catch (cause) {
+        throw new AiProviderError(`Keluaran ${model} tidak sesuai bentuk yang diharapkan`, model, false, { cause });
+      }
+    })();
+    if (!mapped.text) throw new AiProviderError(`Keluaran ${model} kosong`, model, mapped.finishReason !== "length");
+    return { text: mapped.text, usage: mapped.usage, model };
+  }
+}

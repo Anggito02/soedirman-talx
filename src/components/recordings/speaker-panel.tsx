@@ -24,6 +24,8 @@ export interface SpeakerCard {
   speaker: number;
   speakers: number[];
   name: string | null;
+  /** Usulan nama dari AI bila orang itu memperkenalkan diri dan pengguna belum memberi nama (bagian 43). */
+  suggestedName: string | null;
   /** Nama tampilan: nama dari pengguna atau "Pembicara N". */
   label: string;
   ranges: TimeRange[];
@@ -184,6 +186,19 @@ function Card({
           </button>
           )}
         </header>
+      )}
+
+      {!renaming && !shownName && card.suggestedName && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-secondary px-3 py-2 text-sm">
+          <span>
+            {t("Dari perkenalannya, kemungkinan {nama}.", { nama: card.suggestedName })}
+          </span>
+          {editable && (
+            <Button type="button" variant="outline" className="h-9 bg-card px-3" onClick={() => void save(card.suggestedName ?? "")}>
+              {t("Pakai nama ini")}
+            </Button>
+          )}
+        </div>
       )}
 
       {player && card.ranges.length > 0 && (

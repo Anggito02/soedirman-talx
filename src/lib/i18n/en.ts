@@ -505,6 +505,22 @@ export const EN: Record<string, string> = {
     " Showing the {v0} most mentioned of {v1} concepts.",
   "Tindak lanjut":
     "Follow-ups",
+  "Keterkaitan antartema":
+    "How the themes connect",
+  "Hubungan yang baru terlihat bila beberapa rekaman dibaca bersama.":
+    "Links that only show up when several recordings are read together.",
+  "Perbedaan antarrekaman":
+    "Differences between recordings",
+  "Angka, tanggal, atau rencana yang disebut berbeda di rekaman yang berbeda. Periksa rekaman aslinya sebelum memutuskan.":
+    "Figures, dates, or plans that differ from one recording to another. Check the original recordings before deciding.",
+  "Dari perkenalannya, kemungkinan {nama}.":
+    "From their introduction, this is probably {nama}.",
+  "Pakai nama ini":
+    "Use this name",
+  "Rekaman ini ditranskripsi tanpa pemisahan pembicara, karena layanan transkripsi utama sedang tidak bisa dipakai.":
+    "This recording was transcribed without telling speakers apart, because the main transcription service was unavailable.",
+  "Layanan transkripsi menolak kunci aksesnya. Hubungi pengelola aplikasi, lalu proses ulang.":
+    "The transcription service rejected its access key. Contact the app administrator, then process the recording again.",
   "Summary versi brain":
     "Brain version of the summary",
   "Sedang menyusun dari hasil olahan rekaman ini, tanpa memproses ulang audio. Biasanya satu sampai dua menit.":

@@ -159,6 +159,7 @@ export function coverageGaps(
 export function cleanSpeakerSummary(summary: SpeakerSummary, ownSeqs: ReadonlySet<number>): SpeakerSummary {
   const tidy = (items: SpeakerSummary["pokok"], max: number) => mergeSimilar(keepSupported(items, ownSeqs)).slice(0, max);
   return {
+    nama: summary.nama,
     pokok: tidy(summary.pokok, 6),
     kekhawatiran: tidy(summary.kekhawatiran, 6),
     usulan: tidy(summary.usulan, 6),
@@ -196,9 +197,26 @@ export function cleanBrainSummary(summary: BrainSummary, recordingCount: number)
 
   return {
     ...summary,
-    tema: supported(summary.tema, 6),
-    poinKunci: supported(summary.poinKunci, 10),
+    tema: supported(summary.tema, 8),
+    poinKunci: supported(summary.poinKunci, 12),
     tindakLanjut: supported(summary.tindakLanjut, 30),
+    keterkaitan: supported(summary.keterkaitan, 8),
+    // Perbedaan selalu antara dua rekaman atau lebih; butir dengan satu rujukan tidak bisa benar (bagian 43).
+    perbedaan: supported(summary.perbedaan, 8).filter((item) => item.rekaman.length >= 2),
     peta: { konsep, hubungan },
   };
+}
+
+/**
+ * Hasil tulis ulang summary brain hanya dipakai bila tidak membuang isi draf (docs/PLAN.md bagian 43): tema, poin
+ * kunci, tindak lanjut, dan peta yang terisi di draf tetap terisi, dan jumlah rekaman yang dirujuk tidak berkurang.
+ * Keterkaitan dan perbedaan boleh menjadi kosong, karena tulis ulang wajib menghapus butir yang keliru.
+ */
+export function keepsDraftContent(draft: BrainSummary, rewrite: BrainSummary): boolean {
+  const required = ["tema", "poinKunci", "tindakLanjut"] as const;
+  const sections = [...required, "keterkaitan", "perbedaan"] as const;
+  if (required.some((key) => draft[key].length > 0 && rewrite[key].length === 0)) return false;
+  if (draft.peta.konsep.length > 0 && rewrite.peta.konsep.length === 0) return false;
+  const cited = (s: BrainSummary) => new Set(sections.flatMap((key) => s[key].flatMap((item) => item.rekaman))).size;
+  return cited(rewrite) >= cited(draft);
 }

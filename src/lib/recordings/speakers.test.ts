@@ -45,6 +45,7 @@ describe("ringkasan pembicara", () => {
   it("hanya menyisakan butir yang bersumber dari ucapan orang itu", () => {
     const cleaned = cleanSpeakerSummary(
       {
+        nama: null,
         pokok: [
           { teks: "Jalan rusak.", sumber: [1] },
           { teks: "Dari orang lain.", sumber: [9] },

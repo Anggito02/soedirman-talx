@@ -65,6 +65,11 @@ sequenceDiagram
 | `stream` | Deepgram | Irisan berurutan dari satu berkas, supaya label pembicara konsisten |
 | `standalone` | Whisper (Jawa, Sunda) dan file upload kecil | Tiap potongan berkas utuh; rekaman langsung bertumpang-tindih 2 detik |
 
+**Bila Deepgram menolak kunci** (401, 402, atau 403; bagian 43): potongan `standalone` ditranskripsi ulang dengan
+Whisper tanpa label pembicara, `recordings.transcriber` mencatat Whisper, dan halaman rekaman memberi tanda. Rekaman
+`stream` tidak bisa beralih, karena irisannya bukan berkas utuh, jadi gagal dengan pesan yang meminta pengguna
+menghubungi pengelola lalu memproses ulang.
+
 ## 3. Pemrosesan rekaman yang berantai
 
 Satu pemanggilan Worker hanya boleh membuat 50 permintaan keluar. Karena itu setiap instance `RecordingPipeline`
@@ -175,14 +180,24 @@ sequenceDiagram
   W->>AI: embedding konsep (bge-m3)
   W->>AI: konfirmasi pasangan yang mirip
   W->>D: simpan konsep dan hubungan gabungan
-  W->>AI: tulis summary brain
+  opt lebih dari satu rekaman dan ada kunci DeepSeek
+    W->>AI: analisis lintas rekaman (deepseek-reasoner)
+  end
+  W->>AI: tulis summary brain dari bahan dan analisis
+  W->>AI: periksa angka, nama, dan rekaman yang terlewat
+  opt ada masalah
+    W->>AI: tulis ulang sekali dengan daftar masalah
+  end
   W->>D: simpan, tandai done
   loop sampai selesai
     U->>A: GET status
   end
 ```
 
-Peta rekaman yang sudah disunting manusia dipakai sebagai bahan, menggantikan peta otomatisnya. Kelas yang sama juga
+Peta rekaman yang sudah disunting manusia dipakai sebagai bahan, menggantikan peta otomatisnya. Bahan summary brain
+(bagian 43) memuat isi tiap topik, tindak lanjut, hubungan peta, pokok tiap pembicara, jenis sesi, dan kamus istilah
+brain. Setiap langkah memuat ulang bahan dari database, jadi keluaran langkah Workflow tetap kecil. Bila analisis atau
+pemeriksaan gagal, summary brain tetap disusun tanpa langkah itu. Kelas yang sama juga
 menyusun **versi brain** sebuah rekaman bila diberi `recordingId`.
 
 ## 7. Menyunting peta

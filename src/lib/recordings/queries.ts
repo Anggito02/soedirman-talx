@@ -88,6 +88,7 @@ const headerRow = listRow.extend({
   mine: z.boolean(),
   has_summary: z.boolean(),
   client_name: z.string().nullable(),
+  whisper_fallback: z.boolean(),
 });
 
 export interface RecordingHeader {
@@ -107,6 +108,8 @@ export interface RecordingHeader {
   hasSummary: boolean;
   /** Nama aplikasi Open API yang membuat rekaman ini (docs/PLAN.md bagian 41.3); `null` untuk rekaman dari web. */
   clientName: string | null;
+  /** Bahasa Indonesia ditranskripsi Whisper karena Deepgram menolak akun: tanpa pemisahan pembicara (bagian 43). */
+  whisperFallback: boolean;
 }
 
 /**
@@ -121,7 +124,9 @@ export async function getRecordingHeader(databaseUrl: string, userId: string, re
                         r.original_filename, r.layout, r.owner_id = current_setting('app.user_id', true) as mine,
                         exists (select 1 from summaries s join brains b on b.id = s.brain_id and b.type = 'main'
                                 where s.recording_id = r.id) as has_summary,
-                        case when r.client_id is not null then api_client_name(r.client_id) end as client_name
+                        case when r.client_id is not null then api_client_name(r.client_id) end as client_name,
+                        (coalesce(r.transcriber, '') like '%whisper%'
+                          and coalesce(r.language_hint, '') not in ('jv', 'su')) as whisper_fallback
                  from recordings r where r.id = ${recordingId}`,
   );
   if (rows.length === 0) return null;
@@ -141,6 +146,7 @@ export async function getRecordingHeader(databaseUrl: string, userId: string, re
     mine: r.mine,
     hasSummary: r.has_summary,
     clientName: r.client_name,
+    whisperFallback: r.whisper_fallback,
   };
 }
 

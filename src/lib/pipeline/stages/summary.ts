@@ -32,6 +32,7 @@ export async function summarizeRecording(ctx: StageContext): Promise<void> {
         context: own.context,
         parts: all,
         prefs: own.prefs,
+        kamus: job.kamus,
       },
       extracted: all,
       transcript: new Map(segments.map((s) => [s.seq, s.text])),
@@ -76,7 +77,7 @@ export async function buildSessionFormat(ctx: StageContext): Promise<void> {
           loadSummaryLayers(db, ownerId, recordingId, job.mainBrainId),
         ]);
         if (!layers) return;
-        const built = await buildKhusus(text, { sessionType, title: job.title, parts: all, summary: layers, validSeqs });
+        const built = await buildKhusus(text, { sessionType, title: job.title, parts: all, summary: layers, validSeqs, kamus: job.kamus });
         await logUsage(db, ownerId, { recordingId, stage: "format-jenis", model: built.model, usage: built.usage });
         await saveKhusus(db, ownerId, { recordingId, brainId: job.mainBrainId }, built.khusus);
       });

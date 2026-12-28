@@ -5,7 +5,8 @@ import { firstRow } from "@/lib/db/rows";
 import { brains, brainSummaries } from "@/lib/db/schema";
 import type { BrainSourceRecording } from "./prompts";
 import { DEFAULT_PREFS, readPrefs, type SummaryPrefs } from "@/lib/prefs/schemas";
-import { summarySchema, type BrainSummary } from "./schemas";
+import { speakerSummarySchema, summarySchema, type BrainSummary } from "./schemas";
+import { MAX_GLOSSARY_HINTS, type GlossaryEntry } from "@/lib/glossary/store";
 import { conceptDocSchema, type ConceptDoc } from "@/lib/maps/edit-doc";
 
 /** Akses database untuk summary tingkat brain, atas nama pemilik brain. */
@@ -23,6 +24,8 @@ export interface BrainSource {
   sourceAt: Date | null;
   /** Preferensi summary pemilik (dari Main Brain). */
   prefs: SummaryPrefs;
+  /** Kamus istilah brain ini (docs/PLAN.md bagian 43). */
+  kamus: GlossaryEntry[];
 }
 
 const brainRow = z.object({
@@ -34,10 +37,13 @@ const brainRow = z.object({
 const recordingRow = z.object({
   id: z.string(),
   title: z.string(),
+  session_type: z.enum(["learning", "interview", "meeting", "other"]),
   recorded_at: z.coerce.date(),
   layers: z.unknown(),
   summary_at: z.coerce.date(),
 });
+
+const speakerSourceRow = z.object({ recording_id: z.string(), speaker: z.number(), name: z.string().nullable(), summary: z.unknown() });
 
 const memberRow = z.object({ id: z.string(), summary_at: z.coerce.date() });
 
@@ -81,12 +87,12 @@ export async function loadBrainMembership(
 
 /** Bahan summary brain: summary Main Brain tiap rekaman yang selesai diproses. `null` bila brain tidak ada. */
 export async function loadBrainSource(databaseUrl: string, ownerId: string, brainId: string): Promise<BrainSource | null> {
-  const [brainRows, recordingRows, prefRows] = await Promise.all([
+  const [brainRows, recordingRows, prefRows, glossaryRows, speakerRows] = await Promise.all([
     readAsUser(databaseUrl, ownerId, (sql) => sql`select type, name, topic, description from brains where id = ${brainId}`),
     readAsUser(
       databaseUrl,
       ownerId,
-      (sql) => sql`select r.id, r.title, r.recorded_at, s.layers, s.created_at as summary_at
+      (sql) => sql`select r.id, r.title, r.session_type, r.recorded_at, s.layers, s.created_at as summary_at
                    from brain_recordings br
                    join recordings r on r.id = br.recording_id and r.status = 'done'
                    ${sql.unsafe(SOURCE_SUMMARY)}
@@ -99,6 +105,22 @@ export async function loadBrainSource(databaseUrl: string, ownerId: string, brai
       ownerId,
       (sql) => sql`select summary_prefs from brains where owner_id = ${ownerId} and type = 'main'`,
     ),
+    readAsUser(
+      databaseUrl,
+      ownerId,
+      (sql) => sql`select term, aliases, meaning from glossary_terms where brain_id = ${brainId}
+                   order by updated_at desc limit ${MAX_GLOSSARY_HINTS}`,
+    ),
+    // Pokok tiap pembicara: anggota brain boleh membacanya (aturan 7). Disaring ke rekaman brain ini di bawah.
+    readAsUser(
+      databaseUrl,
+      ownerId,
+      (sql) => sql`select rs.recording_id, rs.speaker, rs.name, rs.summary
+                   from recording_speakers rs
+                   join brain_recordings br on br.recording_id = rs.recording_id and br.brain_id = ${brainId}
+                   where rs.summary is not null
+                   order by rs.recording_id, rs.speaker`,
+    ),
   ]);
   const brain = firstRow(brainRow, brainRows);
   if (!brain) return null;
@@ -108,15 +130,44 @@ export async function loadBrainSource(databaseUrl: string, ownerId: string, brai
     .flatMap((r) => {
       const layers = summarySchema.safeParse(r.layers);
       return layers.success
-        ? [{ id: r.id, title: r.title, recordedOn: r.recorded_at.toISOString().slice(0, 10), layers: layers.data, summaryAt: r.summary_at }]
+        ? [
+            {
+              id: r.id,
+              title: r.title,
+              sessionType: r.session_type,
+              recordedOn: r.recorded_at.toISOString().slice(0, 10),
+              layers: layers.data,
+              summaryAt: r.summary_at,
+            },
+          ]
         : [];
     })
     .reverse();
+  const speakersBy = new Map<string, Array<{ label: string; pokok: string[] }>>();
+  for (const row of z.array(speakerSourceRow).parse(speakerRows)) {
+    const summary = speakerSummarySchema.safeParse(row.summary);
+    if (!summary.success || summary.data.pokok.length === 0) continue;
+    const label = row.name ?? summary.data.nama ?? `Pembicara ${row.speaker + 1}`;
+    const list = speakersBy.get(row.recording_id) ?? [];
+    list.push({ label, pokok: summary.data.pokok.map((p) => p.teks) });
+    speakersBy.set(row.recording_id, list);
+  }
   const latest = recordings.reduce<Date | null>((max, r) => (max && max > r.summaryAt ? max : r.summaryAt), null);
   const { type, ...info } = brain;
   return {
     ...info,
-    recordings: recordings.map((r) => ({ id: r.id, title: r.title, recordedOn: r.recordedOn, layers: r.layers })),
+    recordings: recordings.map((r) => ({
+      id: r.id,
+      title: r.title,
+      sessionType: r.sessionType,
+      recordedOn: r.recordedOn,
+      layers: r.layers,
+      pembicara: speakersBy.get(r.id) ?? [],
+    })),
+    kamus: z
+      .array(z.object({ term: z.string(), aliases: z.array(z.string()).nullable(), meaning: z.string().nullable() }))
+      .parse(glossaryRows)
+      .map((g) => ({ term: g.term, aliases: g.aliases ?? [], meaning: g.meaning })),
     sourceAt: latest,
     // Aturan 7: Collective Brain tidak memakai preferensi pribadi siapa pun.
     prefs:

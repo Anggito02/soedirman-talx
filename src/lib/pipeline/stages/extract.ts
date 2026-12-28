@@ -24,6 +24,7 @@ export async function extractParts(
         title: job.title,
         transcript: formatSegmentsForPrompt(segments),
         previousTitles,
+        kamus: job.kamus,
       });
       const result = await text.generate({ system, prompt, schema: extractionSchema });
       const data = cleanExtraction(result.data, seqSet(segments));

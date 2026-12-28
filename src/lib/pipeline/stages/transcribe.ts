@@ -1,6 +1,6 @@
-import { DeepgramTranscriber } from "@/lib/ai/deepgram";
+import { DeepgramAccountError, DeepgramTranscriber } from "@/lib/ai/deepgram";
 import type { Transcriber } from "@/lib/ai/types";
-import { WorkersAiTranscriber } from "@/lib/ai/workers-ai";
+import { WORKERS_AI_MODELS, WorkersAiTranscriber } from "@/lib/ai/workers-ai";
 import type { TranscriptionTurn } from "@/lib/quota/store";
 import type { Unit } from "../chain";
 import { placeChunkSegments, placeStreamSegments, splitIntoParts } from "../parts";
@@ -126,9 +126,16 @@ async function transcribeStream(ctx: StageContext): Promise<number> {
         audio: audio.stream,
         contentType: job.chunks[0].mimeType,
         languageHint: job.languageHint ?? undefined,
+        glossary: job.glossary,
       }),
       audio.done,
-    ]);
+    ]).catch((cause: unknown) => {
+      // Satu aliran tidak bisa dipecah untuk Whisper; pesannya diperjelas supaya pemilik tahu sebabnya (bagian 43).
+      if (cause instanceof DeepgramAccountError) {
+        throw new UserFacingError("Layanan transkripsi menolak kunci aksesnya. Hubungi pengelola aplikasi, lalu proses ulang.");
+      }
+      throw cause;
+    });
     await replaceTranscript(db, ownerId, recordingId, placeStreamSegments(job.chunks, transcription.segments));
     await logUsage(db, ownerId, { recordingId, stage: "transkripsi", model, audioMs: transcription.durationMs });
     return { durationMs: transcription.durationMs ?? 0 };
@@ -154,22 +161,37 @@ async function transcribeChunks(ctx: StageContext, chunkSeqs: number[]): Promise
         const previous = job.chunks[i - 1];
         const base = chunk.seq * SPEAKER_STRIDE;
         return step.do(`transkripsi-${chunk.seq}`, AI_STEP, async () => {
-          const object = await env.AUDIO.get(chunk.r2Key);
-          if (!object) throw new UserFacingError("Audio rekaman tidak ditemukan di penyimpanan.");
-          const transcriber: Transcriber = useDeepgram ? new DeepgramTranscriber(env.DEEPGRAM_API_KEY) : new WorkersAiTranscriber(ai);
-          const transcription = await transcriber.transcribe({
-            audio: object.body,
-            contentType: chunk.mimeType,
-            languageHint: job.languageHint ?? undefined,
-            // Hanya Whisper yang memakainya (initial_prompt); Deepgram nova-3 mengabaikannya.
-            glossary: job.glossary,
-          });
+          const run = async (transcriber: Transcriber) => {
+            const object = await env.AUDIO.get(chunk.r2Key);
+            if (!object) throw new UserFacingError("Audio rekaman tidak ditemukan di penyimpanan.");
+            return transcriber.transcribe({
+              audio: object.body,
+              contentType: chunk.mimeType,
+              languageHint: job.languageHint ?? undefined,
+              // Whisper memakainya sebagai initial_prompt; Deepgram mengabaikannya (keyterm dimatikan, bagian 43).
+              glossary: job.glossary,
+            });
+          };
+          let usedModel = model;
+          let fallback: string | undefined;
+          let transcription;
+          try {
+            transcription = await run(useDeepgram ? new DeepgramTranscriber(env.DEEPGRAM_API_KEY) : new WorkersAiTranscriber(ai));
+          } catch (cause) {
+            // Kunci Deepgram salah atau saldonya habis: rekaman tetap diproses dengan Whisper, tanpa pemisahan
+            // pembicara, daripada gagal seluruhnya (docs/PLAN.md bagian 43).
+            if (!(cause instanceof DeepgramAccountError)) throw cause;
+            console.error("Deepgram menolak akun, beralih ke Whisper", { recordingId, status: cause.status });
+            usedModel = fallback = WORKERS_AI_MODELS.transcribe;
+            transcription = await run(new WorkersAiTranscriber(ai));
+          }
           const segments = transcription.segments.map((seg) =>
             seg.speaker === undefined ? seg : { ...seg, speaker: base + Math.min(seg.speaker, SPEAKER_STRIDE - 1) },
           );
           await saveChunkSegments(db, ownerId, recordingId, chunk.seq, placeChunkSegments(chunk, next, segments, previous), {
-            usage: { stage: "transkripsi", model, audioMs: transcription.durationMs },
+            usage: { stage: "transkripsi", model: usedModel, audioMs: transcription.durationMs },
             progress: `Mentranskripsi bagian ${i + 1} dari ${job.chunks.length}`,
+            transcriber: fallback,
           });
           return { durationMs: transcription.durationMs ?? 0 };
         });

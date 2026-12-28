@@ -30,6 +30,31 @@ async function Sources({ refs, recordings }: { refs: number[]; recordings: Array
   );
 }
 
+/** Butir bersumber rekaman, dengan garis tepi berwarna supaya terbaca sebagai temuan lintas rekaman (bagian 43). */
+function ItemList({
+  items,
+  recordings,
+  tone = "kait",
+}: {
+  items: Array<{ teks: string; rekaman: number[] }>;
+  recordings: Array<{ id: string; title: string }>;
+  tone?: "kait" | "beda";
+}) {
+  return (
+    <ul className="flex flex-col gap-3">
+      {items.map((item, i) => (
+        <li
+          key={i}
+          className={`flex flex-col gap-1.5 border-l-4 py-1 pl-4 sm:flex-row sm:gap-3 ${tone === "beda" ? "border-kunyit" : "border-nila-pekat"}`}
+        >
+          <span className="leading-relaxed">{item.teks}</span>
+          <Sources refs={item.rekaman} recordings={recordings} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-4">
@@ -41,7 +66,10 @@ function Section({ id, title, children }: { id: string; title: string; children:
   );
 }
 
-/** Summary gabungan sebuah brain: inti, tema, poin kunci, peta, dan tindak lanjut, dengan rujukan ke rekamannya. */
+/**
+ * Summary gabungan sebuah brain: inti, tema, keterkaitan, perbedaan, poin kunci, peta, dan tindak lanjut, dengan
+ * rujukan ke rekamannya.
+ */
 export async function BrainSummaryView({
   layers,
   recordings,
@@ -75,6 +103,24 @@ export async function BrainSummaryView({
               </li>
             ))}
           </ul>
+        </Section>
+      )}
+
+      {layers.keterkaitan.length > 0 && (
+        <Section id="kait-brain" title={t("Keterkaitan antartema")}>
+          <p className="-mt-2 text-sm text-muted-foreground">
+            {t("Hubungan yang baru terlihat bila beberapa rekaman dibaca bersama.")}
+          </p>
+          <ItemList items={layers.keterkaitan} recordings={recordings} />
+        </Section>
+      )}
+
+      {layers.perbedaan.length > 0 && (
+        <Section id="beda-brain" title={t("Perbedaan antarrekaman")}>
+          <p className="-mt-2 text-sm text-muted-foreground">
+            {t("Angka, tanggal, atau rencana yang disebut berbeda di rekaman yang berbeda. Periksa rekaman aslinya sebelum memutuskan.")}
+          </p>
+          <ItemList items={layers.perbedaan} recordings={recordings} tone="beda" />
         </Section>
       )}
 

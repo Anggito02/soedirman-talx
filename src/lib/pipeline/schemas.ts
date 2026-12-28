@@ -223,6 +223,14 @@ export const QUALITY_EXAMPLE = {
 
 /** Ringkasan per pembicara (docs/PLAN.md bagian 19). */
 export const speakerSummarySchema = z.object({
+  /** Usulan nama dari perkenalan diri di transkrip (docs/PLAN.md bagian 43); nama dari pengguna tetap diutamakan. */
+  nama: z
+    .string()
+    .nullish()
+    .transform((v) => {
+      const name = (v ?? "").trim();
+      return name && name.length <= 60 && !/^(null|tidak ada|-)$/i.test(name) ? name : null;
+    }),
   pokok: z.array(cited({ teks }, ["teks"])),
   kekhawatiran: z.array(cited({ teks }, ["teks"])),
   usulan: z.array(cited({ teks }, ["teks"])),
@@ -231,6 +239,7 @@ export const speakerSummarySchema = z.object({
 export type SpeakerSummary = z.infer<typeof speakerSummarySchema>;
 
 export const SPEAKER_SUMMARY_EXAMPLE = {
+  nama: "Pak Wiryo",
   pokok: [{ teks: "Ia melaporkan jalan dekat jembatan bisa ambrol sebelum panen.", sumber: [1] }],
   kekhawatiran: [{ teks: "Ia khawatir dana desa yang tersisa, 95 juta rupiah, tidak cukup.", sumber: [4] }],
   usulan: [{ teks: "Ia mengusulkan memperbaiki dulu 150 meter yang paling parah.", sumber: [7] }],
@@ -281,6 +290,10 @@ export const brainSummarySchema = z.object({
     ),
   }),
   tindakLanjut: z.array(fromRecordings({ jenis: followUpKind, teks }, "teks")),
+  /** Hubungan antartema lintas rekaman (docs/PLAN.md bagian 43). Kosong di summary brain lama. */
+  keterkaitan: z.array(fromRecordings({ teks }, "teks")).default([]),
+  /** Hal yang dikatakan berbeda antarrekaman, beserta mana yang terbaru (bagian 43). Kosong di summary brain lama. */
+  perbedaan: z.array(fromRecordings({ teks }, "teks")).default([]),
   /** Ringkasan pendek isi brain, dipakai sebagai konteks AI pada pemrosesan berikutnya. */
   konteks: teks,
 });
@@ -298,7 +311,39 @@ export const BRAIN_SUMMARY_EXAMPLE = {
     hubungan: [{ dari: "Jalan dusun", ke: "Dana desa", label: "dibiayai" }],
   },
   tindakLanjut: [{ jenis: "keputusan", teks: "Gotong royong tiap Minggu mulai tanggal 9.", rekaman: [2] }],
+  keterkaitan: [
+    { teks: "Truk pasir yang lewat tiap hari mempercepat rusaknya jalan, jadi pengecoran perlu dibarengi batas tonase.", rekaman: [1, 3] },
+  ],
+  perbedaan: [{ teks: "Rekaman 1 menyebut kebutuhan 180 juta; rekaman 3, yang lebih baru, menyebut 165 juta setelah survei ulang.", rekaman: [1, 3] }],
   konteks: "Brain tentang perbaikan jalan dusun: dana desa 95 juta, kebutuhan 180 juta, pengecoran bertahap dimulai dari 150 meter terparah.",
+};
+
+/** Hasil pemeriksaan summary brain (docs/PLAN.md bagian 43): masalah yang harus diperbaiki saat tulis ulang. */
+export const brainCheckSchema = z.object({
+  masalah: z
+    .array(
+      z.object({
+        bagian: z.string().trim().default(""),
+        kutipan: z.string().trim().default(""),
+        masalah: teks,
+        perbaikan: z.string().trim().default(""),
+      }),
+    )
+    .default([]),
+  rekamanTerlewat: numberList(1).default([]),
+});
+export type BrainCheck = z.infer<typeof brainCheckSchema>;
+
+export const BRAIN_CHECK_EXAMPLE = {
+  masalah: [
+    {
+      bagian: "poinKunci",
+      kutipan: "Dana desa tersisa 59 juta.",
+      masalah: "Bahan rekaman 2 menyebut 95 juta, bukan 59 juta.",
+      perbaikan: "Dana desa tersisa 95 juta.",
+    },
+  ],
+  rekamanTerlewat: [4],
 };
 
 /** Balasan konfirmasi penyatuan konsep: nomor pasangan (mulai 1) yang dianggap sama. */

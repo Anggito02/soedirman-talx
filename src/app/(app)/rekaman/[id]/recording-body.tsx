@@ -195,7 +195,16 @@ export async function RecordingBody({
     segments.length > 0
       ? {
           id: "transkrip",
-          content: <TranscriptSection recordingId={recording.id} segments={segments} names={names} focusSeq={focusSeq} editable={owner} collapsible={false} />,
+          content: (
+            <>
+              {recording.whisperFallback && (
+                <p role="note" className="rounded-lg border border-kunyit/60 bg-kunyit/10 px-4 py-3 text-sm">
+                  {t("Rekaman ini ditranskripsi tanpa pemisahan pembicara, karena layanan transkripsi utama sedang tidak bisa dipakai.")}
+                </p>
+              )}
+              <TranscriptSection recordingId={recording.id} segments={segments} names={names} focusSeq={focusSeq} editable={owner} collapsible={false} />
+            </>
+          ),
         }
       : null,
     dangerZone ? { id: "zona-berbahaya", content: dangerZone } : null,

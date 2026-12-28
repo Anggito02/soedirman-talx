@@ -1,4 +1,4 @@
-import { DeepSeekJsonGenerator } from "./deepseek";
+import { DeepSeekJsonGenerator, DeepSeekReasoner } from "./deepseek";
 import { FallbackJsonGenerator } from "./fallback";
 import type { JsonGenerator } from "./types";
 import { aiRunner, WorkersAiJsonGenerator } from "./workers-ai";
@@ -16,4 +16,9 @@ export interface TextAiEnv {
 export function textGenerator(env: TextAiEnv): JsonGenerator {
   const workersAi = new WorkersAiJsonGenerator(aiRunner(env.AI));
   return env.DEEPSEEK_API_KEY ? new FallbackJsonGenerator(new DeepSeekJsonGenerator(env.DEEPSEEK_API_KEY), workersAi) : workersAi;
+}
+
+/** Model berpikir untuk analisis teks bebas (docs/PLAN.md bagian 43); `null` tanpa kunci DeepSeek. */
+export function reasoner(env: TextAiEnv): DeepSeekReasoner | null {
+  return env.DEEPSEEK_API_KEY ? new DeepSeekReasoner(env.DEEPSEEK_API_KEY) : null;
 }

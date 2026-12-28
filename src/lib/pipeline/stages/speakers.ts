@@ -51,6 +51,7 @@ export async function summarizeSpeakers(ctx: StageContext, speakers: number[]): 
           title: job.title,
           speaker: speakerLabel(speaker),
           transcript: formatSegmentsForPrompt(included.map((s) => ({ ...s, speaker: null }))),
+          kamus: job.kamus,
         }),
         schema: speakerSummarySchema,
         maxTokens: 3000,

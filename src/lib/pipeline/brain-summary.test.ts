@@ -60,7 +60,7 @@ describe("summary brain", () => {
       },
     });
     const cleaned = cleanBrainSummary(parsed, 1);
-    expect(cleaned.poinKunci).toHaveLength(10);
+    expect(cleaned.poinKunci).toHaveLength(12);
     expect(cleaned.peta.konsep.map((k) => k.nama)).toEqual(["Jalan", "Dana"]);
     expect(cleaned.peta.hubungan).toEqual([{ dari: "Jalan", ke: "Dana", label: "dibiayai" }]);
   });

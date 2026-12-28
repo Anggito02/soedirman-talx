@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ensureAccount } from "@/lib/account/bootstrap";
 import { withUser } from "@/lib/db/client";
 import { brainRecordings, glossaryTerms, recordings } from "@/lib/db/schema";
-import { glossaryHints, upsertLearnedTerms } from "@/lib/glossary/store";
+import { glossaryEntries, glossaryHints, upsertLearnedTerms } from "@/lib/glossary/store";
 
 /**
  * Kamus istilah per brain (docs/PLAN.md bagian 5 dan 10; Fase 2) terhadap Neon sungguhan.
@@ -106,5 +106,12 @@ describe.skipIf(!url)("Kamus istilah", () => {
   it("petunjuk transkripsi memuat istilah brain yang memuat rekaman, bukan milik orang lain", async () => {
     const hints = await withUser(url, sari.id, (tx) => glossaryHints(tx, recordingId));
     expect(hints.sort()).toEqual(["Aneh", "Banyak", "Hafizh", "Soedirman-Talx"]);
+  });
+
+  it("kamus prompt membawa ejaan lain tiap istilah (docs/PLAN.md bagian 43)", async () => {
+    const entries = await withUser(url, sari.id, (tx) => glossaryEntries(tx, recordingId));
+    const byTerm = new Map(entries.map((e) => [e.term, e.aliases]));
+    expect(byTerm.get("Soedirman-Talx")).toEqual(["Sudirman Talk", "Sudirman Tok"]);
+    expect(entries.map((e) => e.term).sort()).toEqual(["Aneh", "Banyak", "Hafizh", "Soedirman-Talx"]);
   });
 });

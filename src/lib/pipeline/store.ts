@@ -14,7 +14,7 @@ import {
   usageLog,
 } from "@/lib/db/schema";
 import { takeTranscriptionTurn, type TranscriptionTurn } from "@/lib/quota/store";
-import { glossaryHints } from "@/lib/glossary/store";
+import { glossaryEntries, type GlossaryEntry } from "@/lib/glossary/store";
 import { readPrefs, type SummaryPrefs } from "@/lib/prefs/schemas";
 import type { PlacedSegment, SegmentRef } from "./parts";
 import {
@@ -55,6 +55,8 @@ export interface Job {
   brainSummary: string | null;
   /** Istilah dari kamus brain yang memuat rekaman ini, untuk petunjuk transkripsi. */
   glossary: string[];
+  /** Istilah kamus beserta ejaan lain dan artinya, untuk prompt AI (bagian 43). Kosong di instance lama. */
+  kamus?: GlossaryEntry[];
   /** Preferensi summary pemilik (dari Main Brain). */
   prefs: SummaryPrefs;
   /** Summary sudah diminta; bila belum, rantai berhenti setelah transkripsi (docs/PLAN.md bagian 29). */
@@ -84,7 +86,7 @@ export async function loadJob(databaseUrl: string, ownerId: string, recordingId:
       .from(brains)
       .where(and(eq(brains.ownerId, ownerId), eq(brains.type, "main")));
     if (!main) throw new Error("Main Brain pemilik tidak ditemukan");
-    const glossary = await glossaryHints(tx, recordingId);
+    const kamus = await glossaryEntries(tx, recordingId);
     const [membership] = await tx
       .select({ brainId: brainRecordings.brainId })
       .from(brainRecordings)
@@ -100,7 +102,8 @@ export async function loadJob(databaseUrl: string, ownerId: string, recordingId:
       chunks,
       mainBrainId: main.id,
       brainSummary: main.contextSummary,
-      glossary,
+      glossary: kamus.map((e) => e.term),
+      kamus,
       prefs: readPrefs(main.summaryPrefs),
       // Summary diminta saat dibuat (pengaturan "Buat summary otomatis") atau lewat tombol (docs/PLAN.md bagian 29).
       summaryRequested: rec.summaryRequestedAt !== null,
@@ -137,7 +140,12 @@ export async function saveChunkSegments(
   recordingId: string,
   chunkSeq: number,
   segments: PlacedSegment[],
-  after: { usage: { stage: string; model: string; audioMs?: number | null }; progress: string },
+  after: {
+    usage: { stage: string; model: string; audioMs?: number | null };
+    progress: string;
+    /** Diisi bila potongan ini ditranskripsi cadangan Whisper karena Deepgram menolak akun (bagian 43). */
+    transcriber?: string;
+  },
 ): Promise<void> {
   await withUser(databaseUrl, ownerId, async (tx) => {
     await tx.insert(usageLog).values({
@@ -147,7 +155,10 @@ export async function saveChunkSegments(
       model: after.usage.model,
       audioMs: after.usage.audioMs ?? null,
     });
-    await tx.update(recordings).set({ progress: after.progress }).where(eq(recordings.id, recordingId));
+    await tx
+      .update(recordings)
+      .set({ progress: after.progress, ...(after.transcriber ? { transcriber: after.transcriber } : {}) })
+      .where(eq(recordings.id, recordingId));
     await tx
       .delete(transcriptSegments)
       .where(and(eq(transcriptSegments.recordingId, recordingId), eq(transcriptSegments.chunkSeq, chunkSeq)));

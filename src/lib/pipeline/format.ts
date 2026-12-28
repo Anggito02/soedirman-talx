@@ -1,3 +1,4 @@
+import type { GlossaryEntry } from "@/lib/glossary/store";
 import { and, eq, sql } from "drizzle-orm";
 import type { AiUsage, JsonGenerator } from "@/lib/ai/types";
 import { readAsUser, withUser } from "@/lib/db/client";
@@ -174,6 +175,7 @@ export interface KhususInput {
   parts: Array<{ partSeq: number; startMs: number; data: Extraction }>;
   summary: SummaryLayers;
   validSeqs: ReadonlySet<number>;
+  kamus?: readonly GlossaryEntry[];
 }
 
 /** Satu panggilan AI; keluarannya divalidasi Zod sesuai jenis sesi, lalu dirapikan. */
