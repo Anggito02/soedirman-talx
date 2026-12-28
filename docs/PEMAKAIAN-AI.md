@@ -13,7 +13,7 @@ rekaman dicatat lewat `logUsage` (`src/lib/pipeline/store.ts`) dengan nama tahap
 | Deepgram (API langsung) | `nova-3` (`deepgram/nova-3`) | `DeepgramTranscriber` (`deepgram.ts`) | `DEEPGRAM_API_KEY` | Transkripsi bahasa Indonesia dengan pemisahan pembicara. Glosarium tidak dikirim sebagai `keyterm`: uji swarm 2 menunjukkan Deepgram menyisipkan istilah glosarium di audio yang kurang jelas, jadi opsi `keyterms` bawaannya mati (bagian 43) |
 | Cloudflare Workers AI | `@cf/openai/whisper-large-v3-turbo` | `WorkersAiTranscriber` (`workers-ai.ts`) | binding `AI` | Transkripsi bahasa Jawa (`jv`) dan Sunda (`su`), atau semua bahasa bila `DEEPGRAM_API_KEY` kosong. Tanpa pemisahan pembicara; kamus istilah dikirim sebagai `initial_prompt` |
 | DeepSeek (API langsung, berbayar) | `deepseek-chat` (`deepseek/deepseek-chat`) | `DeepSeekJsonGenerator` (`deepseek.ts`) | `DEEPSEEK_API_KEY` | Semua pekerjaan teks: ekstraksi, summary, pemeriksaan mutu, bagian khusus/mind map, ringkasan pembicara, naskah rekap, peta brain, saran koneksi. Mode JSON |
-| DeepSeek (API langsung, berbayar) | `deepseek-reasoner` (`deepseek/deepseek-reasoner`) | `DeepSeekReasoner` (`deepseek.ts`), lewat `reasoner(env)` | `DEEPSEEK_API_KEY` | Mode berpikir untuk langkah analisis summary brain (teks bebas, bukan JSON; paling lama 300 detik; `max_tokens` 32.000, karena token berpikir ikut dihitung). Tanpa cadangan: bila gagal, summary brain disusun tanpa analisis |
+| DeepSeek (API langsung, berbayar) | `deepseek-reasoner` (`deepseek/deepseek-reasoner`) | `DeepSeekReasoner` (`deepseek.ts`), lewat `reasoner(env)` | `DEEPSEEK_API_KEY` | Mode berpikir untuk langkah analisis summary brain (teks bebas, bukan JSON; paling lama 15 menit; `max_tokens` 32.000, karena token berpikir ikut dihitung). Tanpa cadangan: bila gagal, summary brain disusun tanpa analisis |
 | Cloudflare Workers AI | `@cf/aisingapore/gemma-sea-lion-v4-27b-it` | `WorkersAiJsonGenerator` | binding `AI` | Cadangan model teks: dipakai bila DeepSeek gagal (jaringan, batas laju, saldo habis, balasan tidak sah) atau `DEEPSEEK_API_KEY` kosong |
 | Cloudflare Workers AI | `@cf/baai/bge-m3` | `WorkersAiEmbedder` | binding `AI` | Embedding untuk menyatukan konsep brain dan mencari saran koneksi |
 | Google Gemini | `gemini-3.8-flash-tts`, suara `Sulafat` | `GeminiSpeechSynthesizer` (`gemini-tts.ts`) | `GEMINI_API_KEY` | Suara rekap audio |
@@ -27,6 +27,10 @@ catatan pemakaian (`usage_log`) kolom model menunjukkan penyedia yang benar-bena
 Satu panggilan DeepSeek paling lama 120 detik. Bila DeepSeek membalas 401/402 (kunci salah atau saldo habis), DeepSeek
 tidak dicoba lagi selama instance itu, log mencatat "kunci atau saldo DeepSeek bermasalah", dan bila cadangan juga gagal
 pengguna melihat "Layanan AI sedang tidak tersedia…".
+Bila jawaban DeepSeek terpotong di batas `max_tokens` (`finish_reason` = `length`, galat `DeepSeekTruncatedError`),
+DeepSeek diminta sekali lagi dengan instruksi `SHORTER_INSTRUCTION` (tulis kira-kira separuh panjangnya), dan baru
+beralih ke Workers AI bila percobaan kedua juga gagal (bagian 43). Log mencatat "jawaban terpotong, diminta ulang lebih
+ringkas".
 
 **Cadangan transkripsi:** bila Deepgram membalas 401, 402, atau 403 (`DeepgramAccountError`), potongan rekaman
 ditranskripsi Whisper tanpa pemisahan pembicara. Kolom `recordings.transcriber` mencatat Whisper, dan halaman rekaman
@@ -67,7 +71,7 @@ DeepSeek dipilih pemilik tanpa set uji.
 | `analisis` | `deepseek-reasoner` | Analisis lintas rekaman dalam teks bebas (`brainAnalysisPrompt`): fakta per tema, keterkaitan antartema, perbedaan antarrekaman, dan cakupan tiap rekaman. Dilewati bila hanya satu rekaman atau tanpa kunci DeepSeek |
 | `susun` | model teks | Menulis summary brain dari bahan dan hasil analisis (`brainSummaryPrompt`, `brainSummarySchema`), termasuk `keterkaitan` dan `perbedaan`. Perbedaan wajib menyebut kedua versi dari dua rekaman atau lebih; butir dengan satu rujukan, atau yang dua angkanya hanya beda koma yang hilang (`isDecimalSlip`), dibuang |
 | `periksa` | model teks | Mencocokkan angka, nama, dan rujukan dengan bahan, serta memeriksa setiap butir keterkaitan dan perbedaan dan mencari rekaman yang terlewat (`brainCheckPrompt`, `brainCheckSchema`) |
-| `tulis-ulang` | model teks | Bila pemeriksaan menemukan masalah: summary brain ditulis ulang sekali dengan daftar masalahnya. Butir yang disebut pemeriksa wajib dibetulkan atau dihapus. Hasilnya hanya dipakai bila tidak mengosongkan tema, poin kunci, tindak lanjut, atau peta draf dan tidak mengurangi rekaman yang dirujuk (`keepsDraftContent`). Jadi 2–4 panggilan, tetap 1 jatah AI pengguna |
+| `tulis-ulang` | model teks | Bila pemeriksaan menemukan masalah: summary brain ditulis ulang sekali dengan daftar masalahnya. Butir yang disebut pemeriksa wajib dibetulkan atau dihapus. Hasilnya hanya dipakai bila tidak mengosongkan tema, keterkaitan, poin kunci, tindak lanjut, atau peta draf dan tidak mengurangi rekaman yang dirujuk (`keepsDraftContent`). Jadi 2–4 panggilan, tetap 1 jatah AI pengguna |
 | `sesuaikan` | model teks | Summary rekaman versi brain (termasuk versi tim Collective Brain) lewat `summarizeWithCheck`: summary, pemeriksaan mutu, dan tulis ulang bila perlu, ditambah bagian khususnya lewat `buildKhusus` |
 
 ### Rekap suara (`RecapPipeline`, `src/lib/pipeline/recap.ts`)

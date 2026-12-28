@@ -219,13 +219,13 @@ export function isDecimalSlip(text: string): boolean {
 }
 
 /**
- * Hasil tulis ulang summary brain hanya dipakai bila tidak membuang isi draf (docs/PLAN.md bagian 43): tema, poin
- * kunci, tindak lanjut, dan peta yang terisi di draf tetap terisi, dan jumlah rekaman yang dirujuk tidak berkurang.
- * Keterkaitan dan perbedaan boleh menjadi kosong, karena tulis ulang wajib menghapus butir yang keliru.
+ * Hasil tulis ulang summary brain hanya dipakai bila tidak membuang isi draf (docs/PLAN.md bagian 43): tema,
+ * keterkaitan, poin kunci, tindak lanjut, dan peta yang terisi di draf tetap terisi, dan jumlah rekaman yang dirujuk
+ * tidak berkurang. Hanya perbedaan yang boleh menjadi kosong, karena butir perbedaan paling sering keliru.
  */
 export function keepsDraftContent(draft: BrainSummary, rewrite: BrainSummary): boolean {
-  const required = ["tema", "poinKunci", "tindakLanjut"] as const;
-  const sections = [...required, "keterkaitan", "perbedaan"] as const;
+  const required = ["tema", "keterkaitan", "poinKunci", "tindakLanjut"] as const;
+  const sections = [...required, "perbedaan"] as const;
   if (required.some((key) => draft[key].length > 0 && rewrite[key].length === 0)) return false;
   if (draft.peta.konsep.length > 0 && rewrite.peta.konsep.length === 0) return false;
   const cited = (s: BrainSummary) => new Set(sections.flatMap((key) => s[key].flatMap((item) => item.rekaman))).size;

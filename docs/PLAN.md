@@ -2721,8 +2721,8 @@ Pemilik menyetujui rekomendasi berikut (25 Desember 2026). DeepSeek boleh dipaka
   - keluaran `deepseek-chat` paling banyak 8K token. Tulis ulang yang lebih panjang terpotong, lalu dijawab cadangan
     Workers AI dengan isi yang jauh lebih sedikit. Karena itu prompt kini memberi batas panjang (sekitar 2.000 kata)
     dan hasil tulis ulang hanya dipakai bila tidak mengosongkan tema, poin kunci, tindak lanjut, atau peta draf dan
-    tidak mengurangi rekaman yang dirujuk; selain itu draf yang dipakai. Keterkaitan dan perbedaan boleh menjadi
-    kosong, karena tulis ulang wajib menghapus butir yang keliru;
+    tidak mengurangi rekaman yang dirujuk; selain itu draf yang dipakai. Perbedaan boleh menjadi kosong, karena tulis
+    ulang wajib menghapus butir yang keliru (keterkaitan sempat ikut dibolehkan, lalu dikembalikan setelah uji 3);
   - galat langkah brain di log kini memuat pesannya (nama model dan status saja, tanpa isi rekaman).
 
   **Penyesuaian sebelum uji swarm 3 (25 Desember 2026, disetujui pemilik):**
@@ -2734,6 +2734,18 @@ Pemilik menyetujui rekomendasi berikut (25 Desember 2026). DeepSeek boleh dipaka
     dibuang otomatis bila dua angkanya hanya berbeda karena koma atau titik yang hilang ("1,12 miliar" dan "112
     miliar"), karena itu tanda salah dengar, bukan perbedaan. Prompt tulis dan periksa juga menyebut bahwa angka yang
     sama di kedua versi bukan perbedaan;
+  - **jawaban terpotong (28 Desember 2026, disetujui pemilik):** saat rekap uji 3 disusun ulang, JSON `deepseek-chat`
+    terpotong di batas 8K token (26.970 karakter) walau prompt meminta sekitar 2.000 kata, sehingga rekap ditulis
+    cadangan Workers AI. Analisis reasoner juga sekali melewati batas waktu 300 detik. Perbaikannya:
+    - `DeepSeekJsonGenerator` mengenali jawaban terpotong (`finish_reason` = `length`) sebagai galat tersendiri;
+    - `FallbackJsonGenerator` lalu meminta DeepSeek sekali lagi dengan instruksi tambahan untuk menulis jauh lebih
+      ringkas, dan baru beralih ke cadangan bila percobaan kedua juga gagal. Ini berlaku untuk semua pekerjaan teks;
+    - batas panjang rekap brain menjadi sekitar 1.500 kata: penjelasan tema 2 sampai 4 kalimat, poin kunci paling
+      banyak 10, dan tindak lanjut paling banyak 10;
+    - batas waktu panggilan reasoner menjadi 15 menit (langkah Workflow `analisis` berbatas 30 menit);
+    - hasil uji: semua langkah dijawab DeepSeek, tetapi tulis ulang mengosongkan seluruh keterkaitan yang benar di
+      draf. Karena itu hanya `perbedaan` yang boleh menjadi kosong saat tulis ulang; keterkaitan kembali wajib tetap
+      terisi seperti tema, poin kunci, dan tindak lanjut;
   - pemeriksaan kini juga memeriksa setiap butir `perbedaan` dan `keterkaitan` terhadap bahan;
   - tulis ulang wajib menghapus atau membetulkan setiap butir yang disebut pemeriksa, tidak boleh mempertahankannya;
   - analisis diminta mencari rantai sebab-akibat antara tema yang dibahas di rekaman berbeda (mis. hasil satu program

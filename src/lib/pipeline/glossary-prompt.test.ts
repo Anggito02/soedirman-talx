@@ -130,6 +130,7 @@ describe("penjaga tulis ulang summary brain", () => {
   it("menolak tulis ulang yang mengosongkan bagian draf", () => {
     expect(keepsDraftContent(draft, { ...draft, poinKunci: [] })).toBe(false);
     expect(keepsDraftContent(draft, { ...draft, tema: [] })).toBe(false);
+    expect(keepsDraftContent(draft, { ...draft, keterkaitan: [] })).toBe(false);
   });
   it("membolehkan tulis ulang yang menghapus perbedaan keliru", () => {
     expect(keepsDraftContent(draft, { ...draft, perbedaan: [] })).toBe(true);

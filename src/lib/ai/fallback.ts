@@ -1,6 +1,12 @@
-import { DEEPSEEK_ACCOUNT_MESSAGE, DeepSeekAccountError } from "./deepseek";
+import { DEEPSEEK_ACCOUNT_MESSAGE, DeepSeekAccountError, DeepSeekTruncatedError } from "./deepseek";
 import type { JsonGenerator, JsonRequest, JsonResult } from "./types";
 import { AiProviderError } from "./workers-ai";
+
+/** Instruksi tambahan saat jawaban penyedia utama terpotong karena terlalu panjang (docs/PLAN.md bagian 43). */
+export const SHORTER_INSTRUCTION =
+  "PENTING: jawaban sebelumnya terpotong karena terlalu panjang. Tulis ulang seluruh jawaban jauh lebih ringkas, " +
+  "kira-kira separuh panjangnya: kalimat lebih pendek dan butir lebih sedikit, tanpa membuang fakta terpenting. " +
+  "Tetap balas dengan satu objek JSON yang utuh dengan bentuk yang sama.";
 
 /**
  * Mencoba penyedia utama, lalu cadangan bila gagal (docs/PLAN.md bagian 37: DeepSeek, lalu Workers AI).
@@ -22,7 +28,18 @@ export class FallbackJsonGenerator implements JsonGenerator {
     if (!this.primaryDisabled) {
       try {
         return await this.primary.generate(request);
-      } catch (cause) {
+      } catch (first) {
+        let cause = first;
+        // Terpotong: penyedia utama biasanya bisa menjawab bila diminta lebih ringkas, dan mutunya lebih baik
+        // daripada cadangan. Dicoba sekali saja.
+        if (cause instanceof DeepSeekTruncatedError) {
+          console.error("[ai] jawaban terpotong, diminta ulang lebih ringkas", cause.model, cause.length);
+          try {
+            return await this.primary.generate({ ...request, system: `${request.system}\n\n${SHORTER_INSTRUCTION}` });
+          } catch (second) {
+            cause = second;
+          }
+        }
         if (cause instanceof DeepSeekAccountError) {
           this.primaryDisabled = true;
           console.error("[ai] kunci atau saldo DeepSeek bermasalah, memakai Workers AI", cause.status);

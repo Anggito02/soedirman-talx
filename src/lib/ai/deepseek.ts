@@ -35,6 +35,17 @@ export class DeepSeekAccountError extends AiProviderError {
   }
 }
 
+/**
+ * Jawaban terpotong di batas `max_tokens` (`finish_reason` = `length`), sehingga JSON-nya tidak utuh.
+ * `FallbackJsonGenerator` meminta ulang dengan instruksi lebih ringkas sebelum beralih ke cadangan (bagian 43).
+ */
+export class DeepSeekTruncatedError extends AiProviderError {
+  constructor(readonly length: number, options?: { cause?: unknown }) {
+    super(`Keluaran ${DeepSeekJsonGenerator.MODEL} terpotong`, DeepSeekJsonGenerator.MODEL, false, options);
+    this.name = "DeepSeekTruncatedError";
+  }
+}
+
 export class DeepSeekJsonGenerator implements JsonGenerator {
   static readonly MODEL = `deepseek/${DEEPSEEK_MODEL}`;
 
@@ -84,14 +95,17 @@ export class DeepSeekJsonGenerator implements JsonGenerator {
       throw new AiProviderError(`${model} membalas ${response.status}`, model, response.status === 429 || response.status >= 500);
     }
     let length = 0;
+    let finishReason: string | null = null;
     try {
       const mapped = mapDeepSeekOutput(output);
       length = mapped.text.length;
+      finishReason = mapped.finishReason;
       return { data: request.schema.parse(extractJson(mapped.text)), usage: mapped.usage, model };
     } catch (cause) {
       // Hanya lokasi dan kode galat, tanpa pesan (pesan JSON.parse atau enum Zod bisa memuat potongan balasan).
       const issues = cause instanceof z.ZodError ? cause.issues.slice(0, 5).map((i) => `${i.path.join(".")}: ${i.code}`) : [cause instanceof Error ? cause.name : "unknown"];
-      console.error("[ai] keluaran tidak sesuai", model, issues.join(" | "), "| panjang:", length);
+      console.error("[ai] keluaran tidak sesuai", model, issues.join(" | "), "| panjang:", length, "| selesai:", finishReason ?? "-");
+      if (finishReason === "length") throw new DeepSeekTruncatedError(length, { cause });
       throw new AiProviderError(`Keluaran ${model} tidak sesuai bentuk yang diharapkan`, model, false, { cause });
     }
   }
@@ -130,7 +144,8 @@ export class DeepSeekReasoner {
           max_tokens: request.maxTokens ?? 16_000,
           stream: false,
         }),
-        signal: AbortSignal.timeout(this.options.timeoutMs ?? 300_000),
+        // 15 menit: berpikir dengan 32K token bisa melewati 5 menit; langkah Workflow-nya berbatas 30 menit (bagian 43).
+        signal: AbortSignal.timeout(this.options.timeoutMs ?? 900_000),
       });
       if (response.ok) output = await response.json();
     } catch (cause) {

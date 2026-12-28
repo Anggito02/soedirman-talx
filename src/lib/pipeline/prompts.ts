@@ -17,7 +17,7 @@ import {
  * Instruksi AI alur pemrosesan. Mengubah isi file ini wajib menjalankan set uji (CLAUDE.md,
  * docs/PLAN.md bagian 16) dan menaikkan versinya. Versi disimpan bersama setiap summary.
  */
-export const PROMPT_VERSION = "2026-12-28.1";
+export const PROMPT_VERSION = "2026-12-28.2";
 
 export type SessionType = "learning" | "interview" | "meeting" | "other";
 
@@ -583,7 +583,7 @@ Bahan yang kamu terima adalah summary tiap rekaman (bernomor mulai 1) dan, bila 
 Gabungkan, jangan menyalin satu per satu:
 - inti: 3 sampai 5 kalimat tentang apa isi brain ini secara keseluruhan, apa masalah pokoknya, dan di mana
   perkembangan terakhirnya.
-- tema: 4 sampai 8 tema lintas rekaman. Tiap tema: judul dan penjelasan 3 sampai 5 kalimat yang memuat angka dan nama
+- tema: 4 sampai 8 tema lintas rekaman. Tiap tema: judul dan penjelasan 2 sampai 4 kalimat yang memuat angka dan nama
   penting dari semua rekaman terkait.
 - keterkaitan: 2 sampai 6 hubungan antartema yang dikatakan di bahan, masing-masing satu atau dua kalimat yang
   menyebut kedua tema (misalnya "Sampah plastik dari sungai mengendapkan saluran irigasi, sehingga panen turun.").
@@ -593,7 +593,7 @@ Gabungkan, jangan menyalin satu per satu:
   minimal dua nomor. Rincian tambahan di satu rekaman, hal yang hanya disebut satu rekaman, atau salah dengar bukan
   perbedaan. Bukan perbedaan juga: kedua versi menyebut angka yang sama, atau angkanya hanya berbeda karena koma yang
   hilang di transkrip ("1,12 miliar" dan "112 miliar"). Lebih baik kosong daripada mengarang.
-- poinKunci: 6 sampai 12 butir terpenting dari seluruh rekaman, diurutkan dari yang paling penting.
+- poinKunci: 6 sampai 10 butir terpenting dari seluruh rekaman, diurutkan dari yang paling penting.
 - peta: peta konsep gabungan yang mudah dibaca orang awam.
   - Paling banyak 12 konsep, nama satu sampai tiga kata. Satukan konsep yang sama dengan nama berbeda.
   - Tentukan satu konsep pusat dan tulis lebih dulu di daftar. Seluruh peta harus tersambung.
@@ -602,8 +602,8 @@ Gabungkan, jangan menyalin satu per satu:
 - tindakLanjut: keputusan, tugas (sebut penanggung jawab dan tenggat bila ada), dan pertanyaan yang belum terjawab.
   Buang yang sudah terjawab atau berubah di rekaman yang lebih baru.
 - konteks: 4 sampai 6 kalimat padat tentang isi brain, untuk dipakai sebagai latar saat memproses rekaman berikutnya.
-Jaga panjangnya: seluruh jawaban paling banyak sekitar 2.000 kata, karena jawaban yang lebih panjang terpotong. Tulis
-padat; tindakLanjut paling banyak 12 butir, dan satu kalimat per butir poin kunci, keterkaitan, dan perbedaan.
+Jaga panjangnya: seluruh jawaban paling banyak sekitar 1.500 kata, karena jawaban yang lebih panjang terpotong. Tulis
+padat; tindakLanjut paling banyak 10 butir, dan satu kalimat per butir poin kunci, keterkaitan, dan perbedaan.
 Setiap rekaman harus terwakili di minimal satu tema atau poin kunci. Setiap butir tema, keterkaitan, perbedaan,
 poinKunci, dan tindakLanjut wajib punya "rekaman": daftar nomor rekaman sumbernya, sebagai kolom tersendiri (jangan
 ditulis di dalam teks).

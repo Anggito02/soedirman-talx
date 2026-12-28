@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { DEEPSEEK_ACCOUNT_MESSAGE, DEEPSEEK_URL, DeepSeekAccountError, DeepSeekJsonGenerator, mapDeepSeekOutput } from "./deepseek";
-import { FallbackJsonGenerator } from "./fallback";
+import { DEEPSEEK_ACCOUNT_MESSAGE, DEEPSEEK_URL, DeepSeekAccountError, DeepSeekJsonGenerator, DeepSeekTruncatedError, mapDeepSeekOutput } from "./deepseek";
+import { FallbackJsonGenerator, SHORTER_INSTRUCTION } from "./fallback";
 import { textGenerator } from "./text";
-import type { JsonGenerator } from "./types";
+import type { JsonGenerator, JsonRequest } from "./types";
 import { AiProviderError, aiRunner, WorkersAiJsonGenerator } from "./workers-ai";
 
 const schema = z.object({ sama: z.array(z.number()) });
@@ -46,7 +46,7 @@ describe("DeepSeek", () => {
     const cut = () =>
       new Response(JSON.stringify({ choices: [{ message: { content: '{"sama":[1,' }, finish_reason: "length" }] }), { status: 200 });
     const truncated = new DeepSeekJsonGenerator("k", { fetcher: (async () => cut()) as typeof fetch });
-    await expect(truncated.generate(request)).rejects.toMatchObject({ name: "AiProviderError", retryable: false });
+    await expect(truncated.generate(request)).rejects.toMatchObject({ name: "DeepSeekTruncatedError", retryable: false, length: 11 });
   });
 
   it("kunci salah dan saldo habis menjadi galat akun; batas laju dan galat server diulang", async () => {
@@ -103,6 +103,30 @@ describe("cadangan dan pemilih penyedia", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect((await new FallbackJsonGenerator(fixed("utama"), fixed("cadangan")).generate(request)).model).toBe("utama");
     expect((await new FallbackJsonGenerator(broken, fixed("cadangan")).generate(request)).model).toBe("cadangan");
+  });
+
+  it("jawaban terpotong diminta ulang sekali ke penyedia utama dengan instruksi lebih ringkas", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const systems: string[] = [];
+    const cutOnce: JsonGenerator = {
+      generate: async <T,>(req: JsonRequest<T>) => {
+        systems.push(req.system);
+        if (systems.length === 1) throw new DeepSeekTruncatedError(26970);
+        return { data: { sama: [1] } as T, usage: {}, model: "utama" };
+      },
+    };
+    expect((await new FallbackJsonGenerator(cutOnce, fixed("cadangan")).generate(request)).model).toBe("utama");
+    expect(systems).toEqual([request.system, `${request.system}\n\n${SHORTER_INSTRUCTION}`]);
+
+    let calls = 0;
+    const alwaysCut: JsonGenerator = {
+      generate: async () => {
+        calls++;
+        throw new DeepSeekTruncatedError(30000);
+      },
+    };
+    expect((await new FallbackJsonGenerator(alwaysCut, fixed("cadangan")).generate(request)).model).toBe("cadangan");
+    expect(calls).toBe(2);
   });
 
   it("setelah kunci atau saldo bermasalah, penyedia utama tidak dicoba lagi", async () => {
