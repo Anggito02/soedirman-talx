@@ -2730,6 +2730,10 @@ Pemilik menyetujui rekomendasi berikut (25 Desember 2026). DeepSeek boleh dipaka
     berlainan, dan kedua versinya wajib ditulis beserta nomor rekamannya. Rincian tambahan di satu rekaman, salah
     dengar, atau hal yang hanya disebut satu rekaman bukan perbedaan. Lebih baik kosong daripada mengarang. Butir
     perbedaan yang merujuk kurang dari dua rekaman dibuang saat dirapikan;
+  - **setelah uji 3 (28 Desember 2026):** 3 dari 5 butir perbedaan masih keliru. Karena itu butir perbedaan juga
+    dibuang otomatis bila dua angkanya hanya berbeda karena koma atau titik yang hilang ("1,12 miliar" dan "112
+    miliar"), karena itu tanda salah dengar, bukan perbedaan. Prompt tulis dan periksa juga menyebut bahwa angka yang
+    sama di kedua versi bukan perbedaan;
   - pemeriksaan kini juga memeriksa setiap butir `perbedaan` dan `keterkaitan` terhadap bahan;
   - tulis ulang wajib menghapus atau membetulkan setiap butir yang disebut pemeriksa, tidak boleh mempertahankannya;
   - analisis diminta mencari rantai sebab-akibat antara tema yang dibahas di rekaman berbeda (mis. hasil satu program

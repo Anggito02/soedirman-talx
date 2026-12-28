@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DeepgramAccountError, DeepgramTranscriber, deepgramUrl, pickKeyterms } from "@/lib/ai/deepgram";
 import { brainAnalysisPrompt, brainCheckPrompt, brainSummaryPrompt, extractionPrompt, kamusBlock } from "./prompts";
-import { cleanBrainSummary, keepsDraftContent } from "./postprocess";
+import { cleanBrainSummary, isDecimalSlip, keepsDraftContent } from "./postprocess";
 import { BRAIN_SUMMARY_EXAMPLE, brainCheckSchema, brainSummarySchema, speakerSummarySchema, SUMMARY_EXAMPLE, summarySchema } from "./schemas";
 
 /** Glosarium untuk Deepgram dan prompt, serta summary brain tiga langkah (docs/PLAN.md bagian 43). */
@@ -137,6 +137,14 @@ describe("penjaga tulis ulang summary brain", () => {
   it("membuang perbedaan yang hanya merujuk satu rekaman", () => {
     const one = { ...draft, perbedaan: [{ teks: "x", rekaman: [1] }, ...draft.perbedaan] };
     expect(cleanBrainSummary(one, 3).perbedaan).toEqual(draft.perbedaan);
+  });
+  it("membuang perbedaan yang hanya beda koma yang hilang", () => {
+    expect(isDecimalSlip("Rekaman 2 menyebut Rp1,12 miliar, sedangkan rekaman 10 menyebut 112 miliar.")).toBe(true);
+    expect(isDecimalSlip("Rekaman 2 menyebut Musdes 15 Januari; rekaman 4 menyebut tanggal 20.")).toBe(false);
+    expect(isDecimalSlip("Rekaman 1 menyebut 180 juta; rekaman 3 menyebut 165 juta.")).toBe(false);
+    expect(isDecimalSlip("Rekaman 1 dan rekaman 1,5 ton")).toBe(false);
+    const slip = { ...draft, perbedaan: [{ teks: "Rekaman 1 menyebut 9,2 kg; rekaman 3 menyebut 92 kg.", rekaman: [1, 3] }] };
+    expect(cleanBrainSummary(slip, 3).perbedaan).toEqual([]);
   });
   it("prompt meminta kedua versi perbedaan dan pemeriksaan butir perbedaan", () => {
     const write = brainSummaryPrompt({ ...source }).system;

@@ -17,7 +17,7 @@ import {
  * Instruksi AI alur pemrosesan. Mengubah isi file ini wajib menjalankan set uji (CLAUDE.md,
  * docs/PLAN.md bagian 16) dan menaikkan versinya. Versi disimpan bersama setiap summary.
  */
-export const PROMPT_VERSION = "2026-12-25.3";
+export const PROMPT_VERSION = "2026-12-28.1";
 
 export type SessionType = "learning" | "interview" | "meeting" | "other";
 
@@ -591,7 +591,8 @@ Gabungkan, jangan menyalin satu per satu:
 - perbedaan: hanya hal yang sama yang disebut dengan angka, tanggal, atau keputusan berlainan di dua rekaman atau
   lebih. Tiap butir menyebut kedua versi persis seperti di bahan, dan versi mana yang terbaru; "rekaman" memuat
   minimal dua nomor. Rincian tambahan di satu rekaman, hal yang hanya disebut satu rekaman, atau salah dengar bukan
-  perbedaan. Lebih baik kosong daripada mengarang.
+  perbedaan. Bukan perbedaan juga: kedua versi menyebut angka yang sama, atau angkanya hanya berbeda karena koma yang
+  hilang di transkrip ("1,12 miliar" dan "112 miliar"). Lebih baik kosong daripada mengarang.
 - poinKunci: 6 sampai 12 butir terpenting dari seluruh rekaman, diurutkan dari yang paling penting.
 - peta: peta konsep gabungan yang mudah dibaca orang awam.
   - Paling banyak 12 konsep, nama satu sampai tiga kata. Satukan konsep yang sama dengan nama berbeda.
@@ -631,8 +632,9 @@ Laporkan hanya masalah nyata:
 - keputusan yang ditulis padahal di bahan masih berupa usulan atau pertanyaan;
 - kata hasil salah dengar yang disalin mentah, padahal ejaan bakunya ada di kamus istilah;
 - rujukan "rekaman" yang tidak memuat isi butir itu;
-- butir perbedaan yang bukan perbedaan nyata: kedua versi tidak sama-sama ada di bahan rekaman yang dirujuk, atau
-  hanya rincian tambahan atau salah dengar;
+- butir perbedaan yang bukan perbedaan nyata: kedua versi tidak sama-sama ada di bahan rekaman yang dirujuk, kedua
+  versi sebenarnya sama (angka yang sama, atau hanya beda koma yang hilang), atau hanya rincian tambahan atau salah
+  dengar;
 - butir keterkaitan yang hubungannya tidak dikatakan di bahan.
 Periksa setiap butir keterkaitan dan perbedaan satu per satu terhadap bahan.
 Untuk tiap masalah: bagian (inti, tema, keterkaitan, perbedaan, poinKunci, atau tindakLanjut), kutipan singkat dari

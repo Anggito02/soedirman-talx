@@ -201,10 +201,21 @@ export function cleanBrainSummary(summary: BrainSummary, recordingCount: number)
     poinKunci: supported(summary.poinKunci, 12),
     tindakLanjut: supported(summary.tindakLanjut, 30),
     keterkaitan: supported(summary.keterkaitan, 8),
-    // Perbedaan selalu antara dua rekaman atau lebih; butir dengan satu rujukan tidak bisa benar (bagian 43).
-    perbedaan: supported(summary.perbedaan, 8).filter((item) => item.rekaman.length >= 2),
+    // Perbedaan selalu antara dua rekaman atau lebih; butir dengan satu rujukan tidak bisa benar, dan angka yang hanya
+    // berbeda karena koma yang hilang adalah salah dengar (bagian 43).
+    perbedaan: supported(summary.perbedaan, 8).filter((item) => item.rekaman.length >= 2 && !isDecimalSlip(item.teks)),
     peta: { konsep, hubungan },
   };
+}
+
+/**
+ * Butir perbedaan yang dua angkanya hanya berbeda karena pemisah desimal, misalnya "1,12 miliar" dan "112 miliar":
+ * tanda transkrip kehilangan koma, bukan perbedaan antarrekaman (docs/PLAN.md bagian 43).
+ */
+export function isDecimalSlip(text: string): boolean {
+  const numbers = [...new Set(text.replace(/rekaman\s+\d+/gi, "").match(/\d+(?:[.,]\d+)*/g) ?? [])];
+  const digitsOnly = (n: string) => n.replace(/[.,]/g, "").replace(/^0+(?=\d)/, "");
+  return numbers.some((a, i) => numbers.slice(i + 1).some((b) => digitsOnly(a) === digitsOnly(b)));
 }
 
 /**
