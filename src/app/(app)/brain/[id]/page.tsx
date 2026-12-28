@@ -85,7 +85,7 @@ export default async function BrainPage({
       {brain.recordingCount > 0 && <BrainSearch brainId={brain.id} />}
 
       <Suspense fallback={<BlockSkeleton label={t("Memuat summary brain…")} className="min-h-40" />}>
-        <BrainSummarySection brain={brain} me={me} />
+        <BrainSummarySection brain={brain} me={me} requestedTab={typeof query.bagian === "string" ? query.bagian : undefined} />
       </Suspense>
 
       {main && (
@@ -119,7 +119,7 @@ export default async function BrainPage({
   );
 }
 
-async function BrainSummarySection({ brain, me }: { brain: BrainDetail; me: Me }) {
+async function BrainSummarySection({ brain, me, requestedTab }: { brain: BrainDetail; me: Me; requestedTab?: string }) {
   const t = await getT();
   const [summary, graph, ownFeedback, { readyCount, titles }] = await Promise.all([
     getBrainSummary(me.databaseUrl, me.id, brain.id),
@@ -131,7 +131,7 @@ async function BrainSummarySection({ brain, me }: { brain: BrainDetail; me: Me }
   return (
     <>
       <BrainSummaryPanel brainId={brain.id} summary={summary} readyCount={readyCount} canEdit={canEdit(brain.role)} />
-      {summary?.layers && <BrainSummaryView layers={summary.layers} recordings={sources} graph={graph} />}
+      {summary?.layers && <BrainSummaryView layers={summary.layers} recordings={sources} graph={graph} requestedTab={requestedTab} />}
       {summary?.layers && summary.status === "done" && (
         <SummaryFeedback key={summary.updatedAt} endpoint={`/api/brains/${brain.id}/feedback`} initial={ownFeedback} />
       )}

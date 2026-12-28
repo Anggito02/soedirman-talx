@@ -2760,3 +2760,24 @@ Pemilik menyetujui rekomendasi berikut (25 Desember 2026). DeepSeek boleh dipaka
 
 Selesai jika: rekaman swarm diproses ulang dan rekap Team Brain disusun ulang, lalu dinilai subagent dengan kriteria
 yang sama. Hasilnya harus lebih baik dalam hal salah dengar nama, cakupan fakta, dan sintesis lintas rekaman.
+
+
+## 44. Rekap brain bertab dan poin kunci yang lebih rapi (28 Desember 2026)
+
+Latar: di rekap Team Brain, chip "Rekaman N" pada poin kunci menumpuk menjadi kolom kotak tinggi di kanan dan
+menyempitkan teksnya. Selain itu semua bagian rekap tampil memanjang dalam satu halaman. Pemilik menyetujui
+rekomendasi berikut (28 Desember 2026):
+
+- **Poin kunci bernomor:** butir diberi nomor, karena urutannya dari yang terpenting. Teks memakai lebar penuh, dan
+  chip rekaman sumbernya menjadi kecil dalam satu baris di bawah teks. Daftar bersumber lain (keterkaitan,
+  perbedaan, tindak lanjut) memakai tata letak chip yang sama supaya seragam.
+- **Lima tab**, memakai bilah tab yang sama dengan halaman rekaman (bagian 40). Inti tetap di atas, di luar tab:
+  1. Poin Kunci;
+  2. Ringkasan (tema);
+  3. Keterkaitan & Perbedaan;
+  4. Tindak Lanjut;
+  5. Peta Pengetahuan.
+- **Tab awal** Poin Kunci. Tab terpilih ditulis ke alamat (`?bagian=`) seperti halaman rekaman, sehingga tautan dan
+  muat ulang membuka tab yang sama.
+- **Tanpa pengaturan tab:** semua tab selalu tampil; tab yang isinya kosong tidak ditampilkan.
+- **Cakupan:** semua rekap brain (Main, Private, dan Team), karena memakai satu komponen.

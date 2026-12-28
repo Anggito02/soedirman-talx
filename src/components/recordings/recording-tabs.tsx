@@ -6,15 +6,15 @@ import { TAB_LABEL, type RecordingTab } from "@/lib/prefs/tabs";
 import { cn } from "@/lib/utils";
 import { TimeJumpContext } from "./time-jump";
 
-export interface TabPanel {
-  id: RecordingTab;
+export interface TabPanel<T extends string = RecordingTab> {
+  id: T;
   content: ReactNode;
   /** Cap waktu di tab ini membuka tab Transkrip di bagian itu. */
   jumps?: boolean;
 }
 
 /** Menulis tab terpilih ke alamat tanpa memuat ulang halaman, supaya tombol kembali dan link tetap mengarah ke sini. */
-function writeTab(tab: RecordingTab) {
+function writeTab(tab: string) {
   const url = new URL(window.location.href);
   url.searchParams.set("bagian", tab);
   url.searchParams.delete("segmen");
@@ -31,29 +31,47 @@ function segmentAt(root: HTMLElement, ms: number): HTMLElement | null {
   return found;
 }
 
-/**
- * Navbar tab halaman rekaman (docs/PLAN.md bagian 40). Semua isi dirender server; komponen ini hanya memilih yang
- * terlihat, jadi isian dan penyunting di tab lain tidak hilang saat berpindah.
- */
+/** Navbar tab halaman rekaman (docs/PLAN.md bagian 40). */
 export function RecordingTabs({ panels, initial }: { panels: TabPanel[]; initial: RecordingTab }) {
   const t = useT();
+  const labels = Object.fromEntries(panels.map((p) => [p.id, t(TAB_LABEL[p.id])])) as Record<RecordingTab, string>;
+  return <ContentTabs panels={panels} initial={initial} labels={labels} ariaLabel={t("Bagian rekaman")} />;
+}
+
+/**
+ * Navbar tab umum: halaman rekaman (bagian 40) dan rekap brain (bagian 44). Semua isi dirender server; komponen ini
+ * hanya memilih yang terlihat, jadi isian dan penyunting di tab lain tidak hilang saat berpindah. `labels` sudah
+ * diterjemahkan.
+ */
+export function ContentTabs<T extends string>({
+  panels,
+  initial,
+  labels,
+  ariaLabel,
+}: {
+  panels: TabPanel<T>[];
+  initial: T;
+  labels: Record<T, string>;
+  ariaLabel: string;
+}) {
   // Tab pilihan pengguna. Bila tab itu hilang (versi lain tanpa summary, atau setelah data dimuat ulang), halaman
   // kembali ke tab awal yang baru, supaya isi tidak kosong.
-  const [picked, setPicked] = useState<RecordingTab | null>(null);
+  const [picked, setPicked] = useState<T | null>(null);
   const active = picked !== null && panels.some((p) => p.id === picked) ? picked : initial;
   const [jumpTo, setJumpTo] = useState<{ ms: number; n: number } | null>(null);
-  const buttons = useRef(new Map<RecordingTab, HTMLButtonElement>());
+  const buttons = useRef(new Map<T, HTMLButtonElement>());
   const transcript = useRef<HTMLDivElement>(null);
   const hasTranscript = panels.some((p) => p.id === "transkrip");
 
-  const choose = useCallback((tab: RecordingTab) => {
+  const choose = useCallback((tab: T) => {
     setPicked(tab);
     writeTab(tab);
   }, []);
 
   const jump = useCallback(
     (ms: number) => {
-      choose("transkrip");
+      // Cap waktu hanya aktif bila ada tab Transkrip (`hasTranscript`).
+      choose("transkrip" as T);
       setJumpTo((previous) => ({ ms, n: (previous?.n ?? 0) + 1 }));
     },
     [choose],
@@ -113,7 +131,7 @@ export function RecordingTabs({ panels, initial }: { panels: TabPanel[]; initial
   return (
     <div className="flex flex-col gap-8">
       <div className="sticky top-0 z-20 -mx-5 border-b border-border bg-background/95 px-5 backdrop-blur sm:-mx-8 sm:px-8">
-        <div ref={list} role="tablist" aria-label={t("Bagian rekaman")} onKeyDown={onKeyDown} className="relative -mb-px flex gap-1 overflow-x-auto [scrollbar-width:none]">
+        <div ref={list} role="tablist" aria-label={ariaLabel} onKeyDown={onKeyDown} className="relative -mb-px flex gap-1 overflow-x-auto [scrollbar-width:none]">
           {panels.map((panel) => {
             const selected = panel.id === active;
             return (
@@ -136,7 +154,7 @@ export function RecordingTabs({ panels, initial }: { panels: TabPanel[]; initial
                   panel.id === "zona-berbahaya" && !selected && "hover:text-destructive",
                 )}
               >
-                {t(TAB_LABEL[panel.id])}
+                {labels[panel.id]}
               </button>
             );
           })}

@@ -1624,6 +1624,12 @@ export const EN: Record<string, string> = {
     "Loading what was said…",
   "Ucapan tidak bisa dimuat.":
     "Couldn't load what was said.",
+  "Ringkasan":
+    "Overview",
+  "Keterkaitan & Perbedaan":
+    "Links & Differences",
+  "Bagian rekap brain":
+    "Brain summary sections",
   "Poin Kunci":
     "Key Points",
   "Tindak Lanjut":
